@@ -522,7 +522,7 @@ export default function VisitPadPage({
               patient={patient}
               onBack={() => setActiveRail('Case History')}
             />
-          ) : activeRail !== 'Case History' && (
+          ) : activeRail !== 'Case History' ? (
             <div
               style={{
                 background: '#ffffff',
@@ -559,6 +559,28 @@ export default function VisitPadPage({
                 Back to Case History
               </button>
             </div>
+          ) : (
+            assignedForms.length > 0 && (
+              <AssignedDoctorFormsPanel
+                assignedForms={assignedForms}
+                formResponses={formResponses}
+                onChangeField={(tplFilename, fieldKey, value) =>
+                  setFormResponses((prev) => ({
+                    ...prev,
+                    [tplFilename]: {
+                      ...(prev[tplFilename] || {}),
+                      [fieldKey]: value,
+                    },
+                  }))
+                }
+                onSaveForms={handleSaveAssignedForms}
+                saving={savingForms}
+                patient={patient}
+                appointment={data?.appointment}
+                onBack={() => setActiveRail('Case History')}
+                inlineMode={true}
+              />
+            )
           )}
 
           {/* PAST VISITS TIMELINE + DETAIL SHEET (matching screenshot) */}
@@ -840,7 +862,9 @@ function AssignedDoctorFormsPanel({
   onSaveForms,
   saving,
   patient,
+  appointment,
   onBack,
+  inlineMode = false,
 }) {
   const splitMultiParts = (text) => {
     const colonMatches = [...text.matchAll(/([A-Za-z0-9\s/().-]+?:)/g)];
@@ -890,23 +914,25 @@ function AssignedDoctorFormsPanel({
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button
-            type="button"
-            onClick={onBack}
-            style={{
-              height: '34px',
-              padding: '0 12px',
-              borderRadius: '8px',
-              border: '1px solid #cbd5e1',
-              background: '#ffffff',
-              color: '#334155',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            Back to Case History
-          </button>
+          {!inlineMode && (
+            <button
+              type="button"
+              onClick={onBack}
+              style={{
+                height: '34px',
+                padding: '0 12px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#334155',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Back to Case History
+            </button>
+          )}
           {assignedForms.length > 0 && (
             <button
               type="button"
@@ -962,14 +988,55 @@ function AssignedDoctorFormsPanel({
                 gap: '12px',
               }}
             >
-              <div style={{ borderBottom: '2px solid #0f4c5c', paddingBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, #0f2544 0%, #164e63 100%)',
+                  borderRadius: '10px',
+                  padding: '14px 18px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '14px',
+                  flexWrap: 'wrap',
+                  color: '#ffffff',
+                }}
+              >
                 <div>
-                  <div style={{ fontSize: '15px', fontWeight: 800, color: '#0f2544' }}>{form.template_title}</div>
-                  <div style={{ fontSize: '11.5px', color: '#0f4c5c', fontWeight: 600 }}>{form.category}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span
+                      style={{
+                        width: '24px',
+                        height: '24px',
+                        borderRadius: '7px',
+                        background: 'linear-gradient(135deg, #10b981, #06b6d4)',
+                        display: 'grid',
+                        placeItems: 'center',
+                        fontWeight: 900,
+                        fontSize: '14px',
+                        color: '#ffffff',
+                      }}
+                    >
+                      +
+                    </span>
+                    <span style={{ fontSize: '15px', fontWeight: 800 }}>
+                      UtageHealthCare Clinical Assessment Form
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '6px', paddingLeft: '32px' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#6ee7b7' }}>{form.template_title}</span>
+                    <span style={{ padding: '2px 8px', borderRadius: '999px', background: 'rgba(255,255,255,0.14)', fontSize: '11px', fontWeight: 600, color: '#e2e8f0' }}>
+                      {form.category}
+                    </span>
+                  </div>
                 </div>
-                <span style={{ fontSize: '11px', color: '#059669', fontWeight: 700, background: '#ecfdf5', padding: '3px 9px', borderRadius: '999px', border: '1px solid #a7f3d0' }}>
-                  {enabledFields.length} customized fields
-                </span>
+                {appointment && (
+                  <div style={{ fontSize: '11px', color: '#e2e8f0', background: 'rgba(255,255,255,0.1)', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)' }}>
+                    <div style={{ fontWeight: 700, fontSize: '12px', color: '#ffffff' }}>{appointment.doctor_name}</div>
+                    <div style={{ marginTop: '2px', color: '#cbd5e1' }}>
+                      Code: <strong style={{ color: '#6ee7b7' }}>{appointment.doctor_code}</strong> • {appointment.clinic_name}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '10px' }}>
