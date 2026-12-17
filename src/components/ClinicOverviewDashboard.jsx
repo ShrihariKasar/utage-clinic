@@ -517,22 +517,24 @@ export default function ClinicOverviewDashboard({
             Appointments Queue
           </button>
 
-          <button
-            type="button"
-            onClick={onSwitchClinic}
-            style={{
-              padding: '9px 14px',
-              borderRadius: '8px',
-              border: '1px solid rgba(255,255,255,0.25)',
-              background: 'transparent',
-              color: '#ffffff',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            Switch Center
-          </button>
+          {onSwitchClinic && user?.role === 'super_admin' && (
+            <button
+              type="button"
+              onClick={onSwitchClinic}
+              style={{
+                padding: '9px 14px',
+                borderRadius: '8px',
+                border: '1px solid rgba(255,255,255,0.25)',
+                background: 'transparent',
+                color: '#ffffff',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Switch Center
+            </button>
+          )}
         </div>
       </motion.div>
 
