@@ -1,0 +1,148 @@
+import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { fetchMe } from './api/client';
+import LoginPage from './components/LoginPage';
+import SelectClinicPage from './components/SelectClinicPage';
+import DashboardPage from './components/DashboardPage';
+import SuperAdminDashboard from './components/SuperAdminDashboard';
+
+export default function App() {
+  const [user, setUser] = useState(() => {
+    const saved = localStorage.getItem('uh_user');
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [selectedClinic, setSelectedClinic] = useState(() => {
+    const saved = localStorage.getItem('uh_clinic');
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [bootstrapping, setBootstrapping] = useState(() =>
+    Boolean(localStorage.getItem('uh_access_token'))
+  );
+
+  useEffect(() => {
+    const token = localStorage.getItem('uh_access_token');
+    if (!token) {
+      setBootstrapping(false);
+      return;
+    }
+
+    fetchMe()
+      .then((me) => {
+        setUser(me);
+        localStorage.setItem('uh_user', JSON.stringify(me));
+        if ((me.role === 'center_admin' || me.role === 'doctor') && me.assigned_clinic) {
+          localStorage.setItem('uh_clinic', JSON.stringify(me.assigned_clinic));
+          setSelectedClinic(me.assigned_clinic);
+        }
+      })
+      .catch(() => {
+        localStorage.removeItem('uh_access_token');
+        localStorage.removeItem('uh_refresh_token');
+        localStorage.removeItem('uh_user');
+        localStorage.removeItem('uh_clinic');
+        setUser(null);
+        setSelectedClinic(null);
+      })
+      .finally(() => setBootstrapping(false));
+  }, []);
+
+  const handleLoginSuccess = (authPayload) => {
+    const loggedUser = authPayload.user;
+    localStorage.setItem('uh_access_token', authPayload.access);
+    localStorage.setItem('uh_refresh_token', authPayload.refresh);
+    localStorage.setItem('uh_user', JSON.stringify(loggedUser));
+    setUser(loggedUser);
+    if ((loggedUser?.role === 'center_admin' || loggedUser?.role === 'doctor') && loggedUser?.assigned_clinic) {
+      localStorage.setItem('uh_clinic', JSON.stringify(loggedUser.assigned_clinic));
+      setSelectedClinic(loggedUser.assigned_clinic);
+      window.history.replaceState(
+        {},
+        '',
+        loggedUser.role === 'center_admin' ? '/center-admin-portal' : '/doctor-portal'
+      );
+    } else {
+      localStorage.removeItem('uh_clinic');
+      setSelectedClinic(null);
+      window.history.replaceState({}, '', loggedUser?.role === 'super_admin' ? '/super-admin' : '/');
+    }
+  };
+
+  const handleClinicSelected = (clinic) => {
+    localStorage.setItem('uh_clinic', JSON.stringify(clinic));
+    setSelectedClinic(clinic);
+  };
+
+  const handleSwitchClinic = () => {
+    localStorage.removeItem('uh_clinic');
+    setSelectedClinic(null);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('uh_access_token');
+    localStorage.removeItem('uh_refresh_token');
+    localStorage.removeItem('uh_user');
+    localStorage.removeItem('uh_clinic');
+    setUser(null);
+    setSelectedClinic(null);
+    window.history.replaceState({}, '', '/');
+  };
+
+  if (bootstrapping) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'grid',
+          placeItems: 'center',
+          background: '#16213e',
+          color: '#ffffff',
+          fontSize: '14px',
+        }}
+      >
+        Loading clinical workspace...
+      </div>
+    );
+  }
+
+  const isSuperAdmin = user?.role === 'super_admin';
+  const viewKey = !user
+    ? 'login'
+    : !selectedClinic
+    ? isSuperAdmin
+      ? 'super-admin'
+      : 'select-clinic'
+    : 'dashboard';
+
+  return (
+    <motion.div
+      key={viewKey}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.18 }}
+    >
+      {viewKey === 'login' && <LoginPage onLoginSuccess={handleLoginSuccess} />}
+      {viewKey === 'super-admin' && (
+        <SuperAdminDashboard
+          user={user}
+          onOpenCenterPortal={handleClinicSelected}
+          onLogout={handleLogout}
+        />
+      )}
+      {viewKey === 'select-clinic' && (
+        <SelectClinicPage
+          user={user}
+          onClinicSelected={handleClinicSelected}
+          onLogout={handleLogout}
+        />
+      )}
+      {viewKey === 'dashboard' && (
+        <DashboardPage
+          user={user}
+          clinic={selectedClinic}
+          onSwitchClinic={user?.role === 'center_admin' || user?.role === 'doctor' ? null : handleSwitchClinic}
+          onLogout={handleLogout}
+        />
+      )}
+    </motion.div>
+  );
+}

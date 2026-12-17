@@ -1,0 +1,238 @@
+import axios from 'axios';
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('uh_access_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+export const loginDoctor = async ({ username, password }) => {
+  const { data } = await api.post('/auth/login/', { username, password });
+  return data;
+};
+
+export const fetchMe = async () => {
+  const { data } = await api.get('/auth/me/');
+  return data;
+};
+
+export const fetchClinics = async () => {
+  const { data } = await api.get('/clinics/');
+  return data.clinics;
+};
+
+export const selectClinic = async (clinicId) => {
+  const { data } = await api.post(`/clinics/${clinicId}/select/`);
+  return data;
+};
+
+export const fetchClinicOverview = async (clinicId, dateStr) => {
+  const params = dateStr ? { date: dateStr } : {};
+  const { data } = await api.get(`/clinics/${clinicId}/overview/`, { params });
+  return data;
+};
+
+export const fetchHiddenRanges = async (clinicId, fromDate, toDate) => {
+  const params = {};
+  if (fromDate && toDate) {
+    params.from_date = fromDate;
+    params.to_date = toDate;
+  }
+  const { data } = await api.get(`/clinics/${clinicId}/hidden-ranges/`, { params });
+  return data;
+};
+
+export const createHiddenRange = async (clinicId, payload) => {
+  const { data } = await api.post(`/clinics/${clinicId}/hidden-ranges/`, payload);
+  return data;
+};
+
+export const toggleHiddenRange = async (clinicId, rangeId, isActive) => {
+  const { data } = await api.patch(`/clinics/${clinicId}/hidden-ranges/${rangeId}/`, {
+    is_active: isActive,
+  });
+  return data;
+};
+
+export const deleteHiddenRange = async (clinicId, rangeId) => {
+  const { data } = await api.delete(`/clinics/${clinicId}/hidden-ranges/${rangeId}/`);
+  return data;
+};
+
+export const fetchDashboard = async ({ clinicId, date, category, status, search }) => {
+  const params = { clinic_id: clinicId, date, category };
+  if (status) params.status = status;
+  if (search) params.search = search;
+  const { data } = await api.get('/dashboard/', { params });
+  return data;
+};
+
+export const fetchConsultations = async ({
+  clinicId,
+  fromDate,
+  toDate,
+  search,
+  page = 1,
+  pageSize = 50,
+}) => {
+  const params = {
+    clinic_id: clinicId,
+    from_date: fromDate,
+    to_date: toDate,
+    page,
+    page_size: pageSize,
+  };
+  if (search) params.search = search;
+  const { data } = await api.get('/consultations/', { params });
+  return data;
+};
+
+export const createAppointment = async (payload) => {
+  const { data } = await api.post('/appointments/', payload);
+  return data;
+};
+
+export const updateAppointmentStatus = async (appointmentId, payload) => {
+  const { data } = await api.patch(`/appointments/${appointmentId}/status/`, payload);
+  return data;
+};
+
+export const summarizeAppointmentConversation = async (appointmentId, payload) => {
+  const { data } = await api.post(`/appointments/${appointmentId}/ai-summarize/`, payload);
+  return data;
+};
+
+export const sendAppointmentSession = async (appointmentId, payload) => {
+  const { data } = await api.post(`/appointments/${appointmentId}/send-session/`, payload);
+  return data;
+};
+
+export const fetchVisitPad = async (appointmentId) => {
+  const { data } = await api.get(`/appointments/${appointmentId}/visit-pad/`);
+  return data;
+};
+
+export const createVisitRecord = async (appointmentId, payload) => {
+  const { data } = await api.post(`/appointments/${appointmentId}/visit-pad/`, payload);
+  return data;
+};
+
+export const updatePatientTags = async (patientId, tags) => {
+  const { data } = await api.patch(`/patients/${patientId}/tags/`, { tags });
+  return data;
+};
+
+export const fetchPatientAccount = async (patientId) => {
+  const { data } = await api.get(`/patients/${patientId}/account/`);
+  return data;
+};
+
+export const updatePatientDetails = async (patientId, payload) => {
+  const { data } = await api.patch(`/patients/${patientId}/account/`, payload);
+  return data;
+};
+
+export const addPatientBill = async (patientId, payload) => {
+  const { data } = await api.post(`/patients/${patientId}/bills/`, payload);
+  return data;
+};
+
+export const payPatientBill = async (patientId, billId, amount) => {
+  const { data } = await api.post(`/patients/${patientId}/bills/${billId}/pay/`, { amount });
+  return data;
+};
+
+export const sendPatientReminder = async (patientId, payload) => {
+  const { data } = await api.post(`/patients/${patientId}/reminders/`, payload);
+  return data;
+};
+
+export const searchPatients = async (clinicId, query) => {
+  const { data } = await api.get('/patients/', {
+    params: { clinic_id: clinicId, q: query },
+  });
+  return data.patients;
+};
+
+export const uploadPatientList = async (payload) => {
+  const { data } = await api.post('/patients/upload/', payload);
+  return data;
+};
+
+export const fetchReports = async (clinicId) => {
+  const { data } = await api.get('/reports/', { params: { clinic_id: clinicId } });
+  return data;
+};
+
+export const fetchCenterAdmins = async () => {
+  const { data } = await api.get('/super-admin/center-admins/');
+  return data.admins;
+};
+
+export const createCenterAdmin = async (payload) => {
+  const { data } = await api.post('/super-admin/center-admins/', payload);
+  return data;
+};
+
+export const updateCenterAdmin = async (userId, payload) => {
+  const { data } = await api.patch(`/super-admin/center-admins/${userId}/`, payload);
+  return data;
+};
+
+export const fetchFormatTemplates = async () => {
+  const { data } = await api.get('/super-admin/format-templates/');
+  return data.templates;
+};
+
+export const downloadFormatTemplate = async (filename) => {
+  const response = await api.get(
+    `/super-admin/format-templates/${encodeURIComponent(filename)}/download/`,
+    { responseType: 'blob' }
+  );
+  const url = window.URL.createObjectURL(new Blob([response.data]));
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+};
+
+export const fetchDoctorFormAssignments = async (doctorId) => {
+  const params = doctorId ? { doctor_id: doctorId } : {};
+  const { data } = await api.get('/super-admin/form-assignments/', { params });
+  return data;
+};
+
+export const saveDoctorFormAssignment = async (payload) => {
+  const { data } = await api.post('/super-admin/form-assignments/', payload);
+  return data;
+};
+
+export const deleteDoctorFormAssignment = async (assignmentId) => {
+  const { data } = await api.delete(`/super-admin/form-assignments/${assignmentId}/`);
+  return data;
+};
+
+export const fetchDoctors = async (clinicId) => {
+  const params = clinicId ? { clinic_id: clinicId } : {};
+  const { data } = await api.get('/doctors/', { params });
+  return data.doctors || [];
+};
+
+export const updateDoctor = async (userId, payload) => {
+  const { data } = await api.patch(`/doctors/${userId}/`, payload);
+  return data;
+};
+
+export default api;

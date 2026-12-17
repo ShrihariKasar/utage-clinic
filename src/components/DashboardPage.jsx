@@ -1,0 +1,2165 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  BarChart3,
+  Bell,
+  Building2,
+  Calendar,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Download,
+  EyeOff,
+  FileText,
+  Headphones,
+  Info,
+  LayoutDashboard,
+  LayoutGrid,
+  LogOut,
+  Phone,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  Sparkles,
+  Stethoscope,
+  Table2,
+  Upload,
+  User,
+  UserPlus,
+  Users,
+  Video,
+  X,
+} from 'lucide-react';
+import {
+  downloadFormatTemplate,
+  fetchDashboard,
+  fetchFormatTemplates,
+  updateAppointmentStatus,
+} from '../api/client';
+import AddDoctorWizardModal from './AddDoctorWizardModal';
+import AppointmentsTableView from './AppointmentsTableView';
+import ClinicOverviewDashboard from './ClinicOverviewDashboard';
+import ConsultationsTableView from './ConsultationsTableView';
+import DoctorsManagementView from './DoctorsManagementView';
+import HideDataTabView from './HideDataTabView';
+import PatientAccountPage from './PatientAccountPage';
+import VisitPadPage from './VisitPadPage';
+import {
+  ConsultSessionModal,
+  NewPatientModal,
+  ReportsModal,
+  UploadPatientsModal,
+} from './DashboardModals';
+
+function formatDisplayDate(isoDate) {
+  if (!isoDate) return '';
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3) return isoDate;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  const day = String(d.getDate()).padStart(2, '0');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${day} ${months[d.getMonth()]},${d.getFullYear()}`;
+}
+
+function shiftIsoDate(isoDate, deltaDays) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const next = new Date(y, m - 1, d + deltaDays);
+  const yy = next.getFullYear();
+  const mm = String(next.getMonth() + 1).padStart(2, '0');
+  const dd = String(next.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+function formatTime12h(timeStr) {
+  if (!timeStr) return '';
+  const [hStr, mStr] = timeStr.split(':');
+  const h = Number(hStr);
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return `${String(h12).padStart(2, '0')}:${mStr} ${suffix}`;
+}
+
+function AnimatedCounter({ value }) {
+  return (
+    <motion.span
+      key={value}
+      initial={{ opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      style={{ fontWeight: 700, color: '#1e293b', display: 'inline-block', minWidth: '14px' }}
+    >
+      {value}
+    </motion.span>
+  );
+}
+
+export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }) {
+  const todayIso = useMemo(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }, []);
+
+  const [selectedDate, setSelectedDate] = useState(todayIso);
+  const [activeCategory, setActiveCategory] = useState('overview');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dashboardData, setDashboardData] = useState({
+    doctor_code: user?.doctor_code || 'HPL6338',
+    counts: { total: 0, pending: 0, complete: 0 },
+    tab_counts: { appointments: 0, consults: 0, tele_consults: 0 },
+    appointments: [],
+  });
+  const [loading, setLoading] = useState(true);
+
+  // Popovers & Modals
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [doctorsRefreshKey, setDoctorsRefreshKey] = useState(0);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [doctorInfoOpen, setDoctorInfoOpen] = useState(false);
+  const [newModalOpen, setNewModalOpen] = useState(false);
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [reportsModalOpen, setReportsModalOpen] = useState(false);
+  const [activeSession, setActiveSession] = useState(null);
+  const [visitPadAppointment, setVisitPadAppointment] = useState(null);
+  const [accountPatientId, setAccountPatientId] = useState(null);
+  const [updatingId, setUpdatingId] = useState(null);
+  const [toastMessage, setToastMessage] = useState('');
+  const [addDocOpen, setAddDocOpen] = useState(false);
+  const [gridHoverOpen, setGridHoverOpen] = useState(false);
+  const [formsModalOpen, setFormsModalOpen] = useState(false);
+  const [centerForms, setCenterForms] = useState([]);
+  const [loadingCenterForms, setLoadingCenterForms] = useState(false);
+  const [formsSearch, setFormsSearch] = useState('');
+
+  const dateInputRef = useRef(null);
+
+  const loadDashboard = useCallback(async () => {
+    if (!clinic?.id) return;
+    setLoading(true);
+    try {
+      const data = await fetchDashboard({
+        clinicId: clinic.id,
+        date: selectedDate,
+        category:
+          activeCategory === 'overview' || activeCategory === 'hide_data'
+            ? 'tele_consult'
+            : activeCategory,
+        status: statusFilter,
+        search: searchQuery,
+      });
+      setDashboardData(data);
+    } catch (err) {
+      console.error('Failed to fetch dashboard:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [clinic?.id, selectedDate, activeCategory, statusFilter, searchQuery]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadDashboard();
+    }, searchQuery ? 220 : 0);
+    return () => clearTimeout(timer);
+  }, [loadDashboard, searchQuery]);
+
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (!e.target.closest('[data-popover="true"]')) {
+        setOptionsOpen(false);
+        setSupportOpen(false);
+        setNotifOpen(false);
+        setProfileOpen(false);
+        setGridHoverOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  const handleToggleComplete = async (appt) => {
+    const isDone = appt.status === 'reviewed' || appt.status === 'complete';
+    const nextStatus = isDone ? 'booked' : 'reviewed';
+    setUpdatingId(appt.id);
+    try {
+      await updateAppointmentStatus(appt.id, { status: nextStatus });
+      await loadDashboard();
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleStatusChange = async (apptId, newStatus) => {
+    setUpdatingId(apptId);
+    try {
+      await updateAppointmentStatus(apptId, { status: newStatus });
+      await loadDashboard();
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleDoctorAssign = async (apptId, doctorId) => {
+    setUpdatingId(apptId);
+    try {
+      await updateAppointmentStatus(apptId, { doctor_id: doctorId });
+      await loadDashboard();
+      showToast('Appointment assigned to doctor!');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handlePatientCreated = async (created, actionType) => {
+    if (created?.scheduled_date && created.scheduled_date !== selectedDate) {
+      setSelectedDate(created.scheduled_date);
+    }
+    if (actionType === 'appointment' && activeCategory !== 'appointment') {
+      setActiveCategory('appointment');
+    }
+    await loadDashboard();
+    if (actionType === 'rx' && created) {
+      setVisitPadAppointment(created);
+      setToastMessage(`Patient ${created.patient_name} added - Visit Pad ready.`);
+    } else if (actionType === 'bill' && created) {
+      setToastMessage(`Patient ${created.patient_name} (${created.patient_code}) added & Bill initiated.`);
+    } else if (created) {
+      setToastMessage(`Appointment #${created.token_number} booked for ${created.patient_name}.`);
+    }
+    setTimeout(() => setToastMessage(''), 4000);
+  };
+
+  const hasPerm = (permKey) => {
+    if (user?.role === 'super_admin') return true;
+    const perms = user?.permissions;
+    if (!perms || Object.keys(perms).length === 0) return true;
+    return perms[permKey] !== false;
+  };
+
+  const navItems = [
+    {
+      key: 'overview',
+      label: 'Dashboard',
+      icon: LayoutDashboard,
+      badge: 0,
+      visible: true,
+    },
+    {
+      key: 'appointment',
+      label: 'Appointments',
+      icon: CalendarDays,
+      badge: dashboardData.tab_counts?.appointments ?? 0,
+      visible: hasPerm('appointments'),
+    },
+    {
+      key: 'consult',
+      label: 'Consults',
+      icon: Users,
+      badge: dashboardData.tab_counts?.consults ?? 0,
+      visible: hasPerm('consultations'),
+    },
+    {
+      key: 'tele_consult',
+      label: 'Tele Consults',
+      icon: Video,
+      badge: dashboardData.tab_counts?.tele_consults ?? 0,
+      visible: hasPerm('tele_consult'),
+    },
+    {
+      key: 'hide_data',
+      label: 'Hide Data',
+      icon: EyeOff,
+      badge: dashboardData.hidden_ranges_count ?? 0,
+      visible: user?.role === 'super_admin' || user?.role === 'center_admin',
+    },
+    {
+      key: 'doctors',
+      label: 'Doctors',
+      icon: Stethoscope,
+      badge: 0,
+      visible: user?.role === 'super_admin' || user?.role === 'center_admin',
+    },
+  ].filter((item) => item.visible);
+
+  const doctorCode = dashboardData.doctor_code || user?.doctor_code || 'HPL6338';
+
+  return (
+    <div
+      style={{
+        minHeight: '100vh',
+        background: '#eef2f6',
+        display: 'grid',
+        gridTemplateColumns: `${sidebarCollapsed ? '72px' : '232px'} minmax(0, 1fr)`,
+        transition: 'grid-template-columns 0.2s ease',
+      }}
+    >
+      {/* LEFT SIDEBAR (Matches Super Admin) */}
+      <aside
+        style={{
+          background: 'linear-gradient(180deg, #0b1930 0%, #16294b 100%)',
+          color: '#ffffff',
+          padding: sidebarCollapsed ? '16px 10px' : '18px 14px',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          position: 'sticky',
+          top: 0,
+          height: '100vh',
+          boxShadow: '4px 0 24px rgba(15, 23, 42, 0.14)',
+          zIndex: 45,
+          overflow: 'visible',
+        }}
+      >
+        <div>
+          {/* Brand + Minimize Toggle */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: sidebarCollapsed ? 'center' : 'space-between',
+              gap: '8px',
+              padding: sidebarCollapsed ? '4px 0 14px' : '4px 6px 16px',
+              borderBottom: '1px solid rgba(255,255,255,0.1)',
+            }}
+          >
+            {!sidebarCollapsed && (
+              <div
+                onClick={() => {
+                  setVisitPadAppointment(null);
+                  setAccountPatientId(null);
+                  setActiveCategory('overview');
+                }}
+                style={{ display: 'flex', alignItems: 'center', gap: '9px', cursor: 'pointer' }}
+              >
+                <div
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '10px',
+                    background: 'linear-gradient(135deg, #2dd4bf 0%, #059669 100%)',
+                    border: '1.5px solid rgba(255,255,255,0.4)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Plus size={16} strokeWidth={3} color="#ffffff" />
+                </div>
+                <div style={{ lineHeight: 1.15 }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: 700 }}>UtageHealthCare</div>
+                  <div
+                    style={{
+                      display: 'inline-block',
+                      marginTop: '2px',
+                      background: '#f5c451',
+                      color: '#1e293b',
+                      fontSize: '8.5px',
+                      fontWeight: 800,
+                      padding: '1px 5px',
+                      borderRadius: '4px',
+                    }}
+                  >
+                    {user?.role === 'super_admin'
+                      ? 'CLINICAL PORTAL'
+                      : user?.role === 'center_admin'
+                      ? 'CENTER ADMIN'
+                      : 'DOCTOR PORTAL'}
+                  </div>
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((v) => !v)}
+              title={sidebarCollapsed ? 'Expand Sidebar' : 'Minimize Sidebar'}
+              style={{
+                width: '30px',
+                height: '30px',
+                borderRadius: '8px',
+                border: '1px solid rgba(255,255,255,0.18)',
+                background: 'rgba(255,255,255,0.08)',
+                color: '#e2e8f0',
+                display: 'grid',
+                placeItems: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              {sidebarCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+            </button>
+          </div>
+
+          {/* Sidebar Nav Items */}
+          <nav style={{ marginTop: '16px', display: 'grid', gap: '6px' }}>
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeCategory === item.key && !visitPadAppointment && !accountPatientId;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  title={item.label}
+                  onClick={() => {
+                    setVisitPadAppointment(null);
+                    setAccountPatientId(null);
+                    setActiveCategory(item.key);
+                    setStatusFilter('');
+                  }}
+                  style={{
+                    position: 'relative',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: sidebarCollapsed ? 'center' : 'space-between',
+                    gap: '10px',
+                    width: '100%',
+                    padding: sidebarCollapsed ? '11px 0' : '11px 12px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    background: isActive
+                      ? 'linear-gradient(90deg, rgba(16, 185, 129, 0.22), rgba(14, 165, 233, 0.16))'
+                      : 'transparent',
+                    color: isActive ? '#ffffff' : '#cbd5e1',
+                    fontSize: '13.5px',
+                    fontWeight: isActive ? 600 : 500,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    boxShadow: isActive ? 'inset 3px 0 0 #34d399' : 'none',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                    <Icon size={17} color={isActive ? '#34d399' : '#94a3b8'} />
+                    {!sidebarCollapsed && <span>{item.label}</span>}
+                  </span>
+                  {item.badge > 0 && (
+                    <span
+                      style={{
+                        position: sidebarCollapsed ? 'absolute' : 'static',
+                        top: sidebarCollapsed ? '4px' : undefined,
+                        right: sidebarCollapsed ? '8px' : undefined,
+                        background: isActive ? '#00c896' : 'rgba(255,255,255,0.2)',
+                        color: '#ffffff',
+                        fontSize: '9.5px',
+                        fontWeight: 700,
+                        padding: '1px 5px',
+                        borderRadius: '999px',
+                        lineHeight: '14px',
+                      }}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Bottom: Options Popover + Logout */}
+        <div style={{ display: 'grid', gap: '8px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '12px' }}>
+          <div data-popover="true" style={{ position: 'relative' }}>
+            <button
+              type="button"
+              title="Options"
+              onClick={() => setOptionsOpen((v) => !v)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: sidebarCollapsed ? 'center' : 'space-between',
+                gap: '8px',
+                width: '100%',
+                padding: sidebarCollapsed ? '9px 0' : '9px 12px',
+                borderRadius: '9px',
+                border: '1px solid rgba(255,255,255,0.16)',
+                background: 'rgba(255,255,255,0.06)',
+                color: '#e2e8f0',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                <SlidersHorizontal size={15} />
+                {!sidebarCollapsed && <span>Options</span>}
+              </span>
+              {!sidebarCollapsed && <ChevronDown size={13} />}
+            </button>
+
+            <AnimatePresence>
+              {optionsOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 6 }}
+                  style={{
+                    ...dropdownMenuStyle,
+                    top: 'auto',
+                    bottom: 'calc(100% + 6px)',
+                    left: sidebarCollapsed ? 'calc(100% + 8px)' : 0,
+                  }}
+                >
+                  {onSwitchClinic && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOptionsOpen(false);
+                        onSwitchClinic();
+                      }}
+                      style={dropdownItemStyle}
+                    >
+                      <Building2 size={15} /> Switch Clinic Branch
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOptionsOpen(false);
+                      loadDashboard();
+                    }}
+                    style={dropdownItemStyle}
+                  >
+                    <RefreshCw size={15} /> Refresh Queue
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOptionsOpen(false);
+                      setReportsModalOpen(true);
+                    }}
+                    style={dropdownItemStyle}
+                  >
+                    <Table2 size={15} /> Clinic Analytics
+                  </button>
+                  {(user?.role === 'super_admin' || user?.role === 'center_admin') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOptionsOpen(false);
+                        setAddDocOpen(true);
+                      }}
+                      style={dropdownItemStyle}
+                    >
+                      <UserPlus size={15} /> Add Doctor
+                    </button>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <button
+            type="button"
+            title="Logout"
+            onClick={onLogout}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+              gap: '8px',
+              width: '100%',
+              padding: sidebarCollapsed ? '9px 0' : '9px 12px',
+              borderRadius: '9px',
+              border: '1px solid rgba(248, 113, 113, 0.3)',
+              background: 'rgba(239, 68, 68, 0.14)',
+              color: '#fecaca',
+              fontSize: '12.5px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <LogOut size={15} />
+            {!sidebarCollapsed && <span>Logout</span>}
+          </button>
+        </div>
+      </aside>
+
+      {/* RIGHT COLUMN: TOP HEADER (Profile, Notifications, Msgs/Support, Search, +New) + CONTENT */}
+      <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+      {/* PRIMARY TOP NAVBAR */}
+      <header
+        style={{
+          background: 'linear-gradient(90deg, #1f2d52 0%, #263661 100%)',
+          color: '#ffffff',
+          padding: '0 20px',
+          position: 'sticky',
+          top: 0,
+          zIndex: 40,
+          boxShadow: '0 4px 18px rgba(15, 23, 42, 0.18)',
+        }}
+      >
+        <div className="dash-container dash-header-inner">
+        {/* Left: Brand Logo & Portal Badge */}
+        <div className="dash-nav-group">
+          <motion.div
+            whileHover={{ scale: 1.03 }}
+            onClick={() => {
+              setVisitPadAppointment(null);
+              setAccountPatientId(null);
+              setActiveCategory('overview');
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              cursor: 'pointer',
+              paddingRight: '8px',
+            }}
+          >
+            <div
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '10px',
+                background: 'linear-gradient(135deg, #2dd4bf 0%, #059669 100%)',
+                border: '1.5px solid rgba(255,255,255,0.4)',
+                display: 'grid',
+                placeItems: 'center',
+                boxShadow: '0 2px 10px rgba(45, 212, 191, 0.4)',
+                flexShrink: 0,
+              }}
+            >
+              <Plus size={17} strokeWidth={3} color="#ffffff" />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
+              <span style={{ fontSize: '14px', fontWeight: 700, letterSpacing: '-0.01em' }}>
+                UtageHealthCare
+              </span>
+              <span
+                style={{
+                  alignSelf: 'flex-start',
+                  marginTop: '2px',
+                  background: '#f5c451',
+                  color: '#1e293b',
+                  fontSize: '9px',
+                  fontWeight: 800,
+                  padding: '1px 6px',
+                  borderRadius: '4px',
+                  letterSpacing: '0.03em',
+                }}
+              >
+                {user?.role === 'super_admin'
+                  ? 'CLINICAL PORTAL'
+                  : user?.role === 'center_admin'
+                  ? 'CENTER ADMIN PORTAL'
+                  : 'DOCTOR PORTAL'}
+              </span>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Right: + New, Search Patient, Support, Bell, Grid, Profile Avatar */}
+        <div className="dash-actions-group">
+          {/* + New Button */}
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => setNewModalOpen(true)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#ffffff',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '2px',
+              cursor: 'pointer',
+              padding: '4px 6px',
+            }}
+          >
+            <UserPlus size={17} />
+            <span style={{ fontSize: '11.5px', fontWeight: 500 }}>New</span>
+          </motion.button>
+
+          {/* Pill Search Patient Input */}
+          <div style={{ position: 'relative', width: '190px' }}>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search Patient"
+              aria-label="Search Patient"
+              style={{
+                width: '100%',
+                height: '36px',
+                borderRadius: '999px',
+                border: '1px solid rgba(255,255,255,0.12)',
+                background: 'rgba(15, 23, 42, 0.34)',
+                color: '#ffffff',
+                padding: '0 36px 0 15px',
+                fontSize: '12.5px',
+                outline: 'none',
+              }}
+            />
+            <Search
+              size={15}
+              color="#f472b6"
+              style={{
+                position: 'absolute',
+                right: '13px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                pointerEvents: 'none',
+              }}
+            />
+          </div>
+
+          {/* Support Button */}
+          <div data-popover="true" style={{ position: 'relative' }}>
+            <button
+              type="button"
+              onClick={() => setSupportOpen((v) => !v)}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#ffffff',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '2px',
+                cursor: 'pointer',
+              }}
+            >
+              <div
+                style={{
+                  width: '22px',
+                  height: '22px',
+                  borderRadius: '50%',
+                  background: 'rgba(255,255,255,0.14)',
+                  display: 'grid',
+                  placeItems: 'center',
+                }}
+              >
+                <Headphones size={14} color="#fda4af" />
+              </div>
+              <span style={{ fontSize: '11.5px', fontWeight: 500 }}>Support</span>
+            </button>
+
+            <AnimatePresence>
+              {supportOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 6 }}
+                  style={{ ...dropdownMenuStyle, right: 0, left: 'auto', width: '240px', padding: '14px' }}
+                >
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>
+                    Clinical Desk Support
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px', lineHeight: 1.5 }}>
+                    Helpline: +91 800-419-6338
+                    <br />
+                    Email: support@utagehealthcare.in
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Notification Bell */}
+          <div style={{ position: 'relative' }}>
+            <button
+              type="button"
+              onClick={() => setNotifOpen((v) => !v)}
+              aria-label="Notifications"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#ffffff',
+                cursor: 'pointer',
+                position: 'relative',
+                padding: '4px',
+              }}
+            >
+              <Bell size={18} />
+              <span
+                className="pulse-dot"
+                style={{
+                  position: 'absolute',
+                  top: '3px',
+                  right: '3px',
+                  width: '7px',
+                  height: '7px',
+                  borderRadius: '50%',
+                  background: '#34d399',
+                  color: '#34d399',
+                }}
+              />
+            </button>
+
+            <AnimatePresence>
+              {notifOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 6 }}
+                  style={{ ...dropdownMenuStyle, right: 0, left: 'auto', width: '260px', padding: '14px' }}
+                >
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: '6px' }}>
+                    Notifications
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.5 }}>
+                    • {dashboardData.counts.pending} patients waiting in {clinic?.city || 'Clinic'} queue.
+                    <br />• Tele-Consult video bridge is online.
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Quick Actions Grid (hover expands Add Doc, View Reports, View Forms, New Patient, Upload) */}
+          <div
+            data-popover="true"
+            onMouseEnter={() => setGridHoverOpen(true)}
+            onMouseLeave={() => setGridHoverOpen(false)}
+            style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
+          >
+            <AnimatePresence>
+              {gridHoverOpen && (
+                <motion.div
+                  initial={{ opacity: 0, x: 10, scale: 0.96 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={{ opacity: 0, x: 10, scale: 0.96 }}
+                  transition={{ duration: 0.16 }}
+                  style={{
+                    position: 'absolute',
+                    right: '100%',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    paddingRight: '10px',
+                    zIndex: 60,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '8px 11px',
+                      borderRadius: '14px',
+                      background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.97), rgba(30, 58, 95, 0.96))',
+                      backdropFilter: 'blur(12px)',
+                      border: '1px solid rgba(255,255,255,0.24)',
+                      boxShadow: '0 16px 38px rgba(15, 23, 42, 0.45)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {[
+                      ...(user?.role === 'super_admin' || user?.role === 'center_admin'
+                        ? [
+                            {
+                              label: 'Add Doc',
+                              icon: UserPlus,
+                              bg: 'linear-gradient(145deg, #3b82f6, #1d4ed8)',
+                              shadow: '0 3px 0 #1e3a8a',
+                              onClick: () => {
+                                setGridHoverOpen(false);
+                                setAddDocOpen(true);
+                              },
+                            },
+                          ]
+                        : []),
+                      {
+                        label: 'View Reports',
+                        icon: BarChart3,
+                        bg: 'linear-gradient(145deg, #10b981, #047857)',
+                        shadow: '0 3px 0 #065f46',
+                        onClick: () => {
+                          setGridHoverOpen(false);
+                          setReportsModalOpen(true);
+                        },
+                      },
+                      {
+                        label: 'View Forms',
+                        icon: FileText,
+                        bg: 'linear-gradient(145deg, #8b5cf6, #6d28d9)',
+                        shadow: '0 3px 0 #4c1d95',
+                        onClick: () => {
+                          setGridHoverOpen(false);
+                          setFormsModalOpen(true);
+                          setLoadingCenterForms(true);
+                          fetchFormatTemplates()
+                            .then((list) => setCenterForms(list || []))
+                            .catch(() => setCenterForms([]))
+                            .finally(() => setLoadingCenterForms(false));
+                        },
+                      },
+                      {
+                        label: 'New Patient',
+                        icon: Users,
+                        bg: 'linear-gradient(145deg, #f59e0b, #d97706)',
+                        shadow: '0 3px 0 #92400e',
+                        onClick: () => {
+                          setGridHoverOpen(false);
+                          setNewModalOpen(true);
+                        },
+                      },
+                      {
+                        label: 'Upload',
+                        icon: Upload,
+                        bg: 'linear-gradient(145deg, #14b8a6, #0f766e)',
+                        shadow: '0 3px 0 #115e59',
+                        onClick: () => {
+                          setGridHoverOpen(false);
+                          setUploadModalOpen(true);
+                        },
+                      },
+                    ].map((btn) => {
+                      const Icon = btn.icon;
+                      return (
+                        <button
+                          key={btn.label}
+                          type="button"
+                          onClick={btn.onClick}
+                          style={{
+                            minWidth: '64px',
+                            height: '52px',
+                            padding: '5px 8px',
+                            borderRadius: '11px',
+                            border: '1px solid rgba(255,255,255,0.28)',
+                            background: btn.bg,
+                            boxShadow: `${btn.shadow}, inset 0 1px 0 rgba(255,255,255,0.35)`,
+                            color: '#ffffff',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '3px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Icon size={18} />
+                          <span style={{ fontSize: '9.5px', fontWeight: 700, lineHeight: 1 }}>{btn.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <motion.button
+              type="button"
+              whileHover={{ rotate: 90 }}
+              transition={{ duration: 0.25 }}
+              onClick={() => setAddDocOpen(true)}
+              title="Quick Actions (Add Doc, Reports, Forms)"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#ffffff',
+                cursor: 'pointer',
+                padding: '4px',
+                display: 'grid',
+                placeItems: 'center',
+              }}
+            >
+              <LayoutGrid size={18} />
+            </motion.button>
+          </div>
+
+          {/* Gold Profile Circle */}
+          <div style={{ position: 'relative' }}>
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.07 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setProfileOpen((v) => !v)}
+              title="Doctor Profile"
+              style={{
+                width: '34px',
+                height: '34px',
+                borderRadius: '50%',
+                background: '#f5cf5e',
+                border: '2px solid rgba(255,255,255,0.35)',
+                color: '#1e293b',
+                display: 'grid',
+                placeItems: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <User size={17} />
+            </motion.button>
+
+            <AnimatePresence>
+              {profileOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 6 }}
+                  style={{ ...dropdownMenuStyle, right: 0, left: 'auto', width: '240px' }}
+                >
+                  <div style={{ padding: '12px 14px', borderBottom: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a' }}>
+                      {user?.full_name || 'Dr. Rajesh Utage'}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                      Doctor Code: <strong>{doctorCode}</strong>
+                    </div>
+                  </div>
+                  {onSwitchClinic && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        onSwitchClinic();
+                      }}
+                      style={dropdownItemStyle}
+                    >
+                      <Building2 size={15} />
+                      Change Clinic
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    style={{ ...dropdownItemStyle, color: '#dc2626' }}
+                  >
+                    <LogOut size={15} />
+                    Sign Out
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+        </div>
+      </header>
+
+      {visitPadAppointment ? (
+        <VisitPadPage
+          appointment={visitPadAppointment}
+          onBack={() => setVisitPadAppointment(null)}
+          onOpenAIScribe={(appt) => setActiveSession(appt)}
+          onVisitSaved={loadDashboard}
+        />
+      ) : accountPatientId ? (
+        <PatientAccountPage
+          patientId={accountPatientId}
+          onClose={() => setAccountPatientId(null)}
+          onOpenClinicalVisitPad={(appt) => setVisitPadAppointment(appt)}
+        />
+      ) : activeCategory === 'overview' ? (
+        <ClinicOverviewDashboard
+          clinic={clinic}
+          user={user}
+          selectedDate={selectedDate}
+          doctorCode={doctorCode}
+          onNavigateTab={(tabKey) => setActiveCategory(tabKey)}
+          onSwitchClinic={onSwitchClinic}
+          onOpenNewPatient={() => setNewModalOpen(true)}
+          onOpenVisitPad={(appt) => setVisitPadAppointment(appt)}
+          onOpenPatientAccount={(pid) => setAccountPatientId(pid)}
+        />
+      ) : activeCategory === 'appointment' ? (
+        <main style={{ width: '100%', padding: '14px 20px 32px' }}>
+          <div style={{ marginBottom: '10px' }}>
+            <button
+              type="button"
+              onClick={() => setActiveCategory('overview')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#1e293b',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <ChevronLeft size={14} />
+              Back to Dashboard
+            </button>
+          </div>
+          <AppointmentsTableView
+            appointments={dashboardData.appointments}
+            doctors={dashboardData.doctors || []}
+            counts={dashboardData.counts}
+            selectedDate={selectedDate}
+            todayIso={todayIso}
+            searchQuery={searchQuery}
+            statusFilter={statusFilter}
+            loading={loading}
+            onSearchChange={setSearchQuery}
+            onStatusFilterChange={setStatusFilter}
+            onDateApply={(nextDate) => setSelectedDate(nextDate)}
+            onRefresh={loadDashboard}
+            onOpenDetails={() => setReportsModalOpen(true)}
+            onOpenVisitPad={(appt) => setVisitPadAppointment(appt)}
+            onStatusChange={handleStatusChange}
+            onDoctorAssign={handleDoctorAssign}
+            showAssignedDoctor={user?.role === 'super_admin' || user?.role === 'center_admin'}
+          />
+        </main>
+      ) : activeCategory === 'consult' ? (
+        <main style={{ width: '100%', padding: '14px 20px 32px' }}>
+          <div style={{ marginBottom: '10px' }}>
+            <button
+              type="button"
+              onClick={() => setActiveCategory('overview')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#1e293b',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <ChevronLeft size={14} />
+              Back to Dashboard
+            </button>
+          </div>
+          <ConsultationsTableView
+            clinicId={clinic?.id}
+            searchQuery={searchQuery}
+            onOpenVisitPad={(appt) => setAccountPatientId(appt.patient)}
+          />
+        </main>
+      ) : activeCategory === 'hide_data' ? (
+        <div>
+          <div style={{ padding: '12px 20px 0' }}>
+            <button
+              type="button"
+              onClick={() => setActiveCategory('overview')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#1e293b',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <ChevronLeft size={14} />
+              Back to Dashboard
+            </button>
+          </div>
+          <HideDataTabView
+            clinic={clinic}
+            onRulesChanged={() => loadDashboard()}
+          />
+        </div>
+      ) : activeCategory === 'doctors' ? (
+        <main style={{ width: '100%', padding: '14px 20px 32px' }}>
+          <div style={{ marginBottom: '10px' }}>
+            <button
+              type="button"
+              onClick={() => setActiveCategory('overview')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#1e293b',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <ChevronLeft size={14} />
+              Back to Dashboard
+            </button>
+          </div>
+          <DoctorsManagementView
+            clinicId={clinic?.id}
+            canChangeCenter={false}
+            onAddDoctor={() => setAddDocOpen(true)}
+            refreshTrigger={doctorsRefreshKey}
+          />
+        </main>
+      ) : (
+      <>
+      <div style={{ padding: '10px 20px 0', background: '#ffffff' }}>
+        <button
+          type="button"
+          onClick={() => setActiveCategory('overview')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '5px 11px',
+            borderRadius: '8px',
+            border: '1px solid #cbd5e1',
+            background: '#f8fafc',
+            color: '#1e293b',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          <ChevronLeft size={14} />
+          Back to Dashboard
+        </button>
+      </div>
+      {/* SECONDARY TOOLBAR */}
+      <div
+        style={{
+          background: '#ffffff',
+          borderBottom: '1px solid #dce3ec',
+          padding: '10px 20px',
+        }}
+      >
+        <div className="dash-container dash-subbar-inner">
+        {/* Left: Date Selector + Total / Pending / Complete */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <button
+              type="button"
+              onClick={() => setSelectedDate((d) => shiftIsoDate(d, -1))}
+              title="Previous Day"
+              style={dateArrowBtnStyle}
+            >
+              <ChevronLeft size={15} />
+            </button>
+
+            <div
+              onClick={() => dateInputRef.current?.showPicker?.() || dateInputRef.current?.click()}
+              style={{
+                position: 'relative',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '9px',
+                padding: '7px 14px',
+                borderRadius: '4px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                fontSize: '13.5px',
+                fontWeight: 500,
+                color: '#334155',
+                cursor: 'pointer',
+              }}
+            >
+              <Calendar size={15} color="#64748b" />
+              <span>{formatDisplayDate(selectedDate)}</span>
+              <input
+                ref={dateInputRef}
+                type="date"
+                value={selectedDate}
+                onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+                style={{
+                  position: 'absolute',
+                  opacity: 0,
+                  inset: 0,
+                  cursor: 'pointer',
+                }}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSelectedDate((d) => shiftIsoDate(d, 1))}
+              title="Next Day"
+              style={dateArrowBtnStyle}
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+
+          {/* Total / Pending / Complete Counters matching Image 2 */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '13.5px' }}>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('')}
+              style={{
+                ...statFilterBtnStyle,
+                background: statusFilter === '' ? '#f1f5f9' : 'transparent',
+              }}
+            >
+              <span style={{ color: '#475569' }}>Total :</span>{' '}
+              <AnimatedCounter value={dashboardData.counts.total} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStatusFilter((s) => (s === 'pending' ? '' : 'pending'))}
+              style={{
+                ...statFilterBtnStyle,
+                background: statusFilter === 'pending' ? '#fef3c7' : 'transparent',
+              }}
+            >
+              <span style={{ color: '#475569' }}>Pending :</span>{' '}
+              <AnimatedCounter value={dashboardData.counts.pending} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStatusFilter((s) => (s === 'complete' ? '' : 'complete'))}
+              style={{
+                ...statFilterBtnStyle,
+                background: statusFilter === 'complete' ? '#dcfce7' : 'transparent',
+              }}
+            >
+              <span style={{ color: '#475569' }}>Complete :</span>{' '}
+              <AnimatedCounter value={dashboardData.counts.complete} />
+            </button>
+          </div>
+        </div>
+
+        {/* Right: Upload Patient List, View Reports, Settings Gear */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <motion.button
+            type="button"
+            whileHover={{ y: -1 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => setUploadModalOpen(true)}
+            style={toolbarActionBtnStyle}
+          >
+            <Upload size={14} color="#334155" />
+            Upload Patient List
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileHover={{ y: -1 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => setReportsModalOpen(true)}
+            style={toolbarActionBtnStyle}
+          >
+            <Table2 size={14} color="#334155" />
+            View Reports
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileHover={{ rotate: 45 }}
+            onClick={loadDashboard}
+            title="Refresh & Sync Settings"
+            style={{
+              ...toolbarActionBtnStyle,
+              padding: '8px 11px',
+            }}
+          >
+            <Settings size={15} color="#334155" />
+          </motion.button>
+        </div>
+        </div>
+      </div>
+
+      {/* MAIN CONTENT AREA */}
+      <main className="dash-main-grid">
+        {/* Left: Clinic Context & Patient Queue */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {/* Active Clinic Strip */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            style={{
+              background: '#ffffff',
+              border: '1px solid #dce3ec',
+              borderRadius: '10px',
+              padding: '14px 18px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              flexWrap: 'wrap',
+              boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div
+                style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, #ecfdf5, #d1fae5)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  color: '#059669',
+                }}
+              >
+                <Building2 size={19} />
+              </div>
+              <div>
+                <div style={{ fontSize: '14.5px', fontWeight: 700, color: '#1e293b' }}>
+                  {clinic?.name}
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                  {clinic?.address}
+                </div>
+              </div>
+            </div>
+
+            {onSwitchClinic && (
+              <button
+                type="button"
+                onClick={onSwitchClinic}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: '7px',
+                  border: '1px solid #cbd5e1',
+                  background: '#f8fafc',
+                  color: '#1f2d52',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Switch Clinic
+              </button>
+            )}
+          </motion.div>
+
+          {/* Queue Cards */}
+          {loading ? (
+            <div style={{ display: 'grid', gap: '10px' }}>
+              {[1, 2, 3].map((sk) => (
+                <motion.div
+                  key={sk}
+                  animate={{ opacity: [0.5, 0.85, 0.5] }}
+                  transition={{ duration: 1.2, repeat: Infinity }}
+                  style={{
+                    height: '86px',
+                    background: '#ffffff',
+                    borderRadius: '10px',
+                    border: '1px solid #e2e8f0',
+                  }}
+                />
+              ))}
+            </div>
+          ) : dashboardData.appointments.length === 0 ? (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              style={{
+                background: '#ffffff',
+                border: '1px dashed #cbd5e1',
+                borderRadius: '12px',
+                padding: '44px 24px',
+                textAlign: 'center',
+              }}
+            >
+              <Sparkles size={28} color="#94a3b8" style={{ marginBottom: '10px' }} />
+              <div style={{ fontSize: '15.5px', fontWeight: 700, color: '#334155' }}>
+                No patients in this queue
+              </div>
+              <div style={{ fontSize: '13px', color: '#64748b', marginTop: '4px', marginBottom: '16px' }}>
+                Schedule a new patient or switch date/tab to view appointments.
+              </div>
+              <button
+                type="button"
+                onClick={() => setNewModalOpen(true)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '9px 16px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: '#1f2d52',
+                  color: '#ffffff',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <Plus size={15} />
+                Add New Patient
+              </button>
+            </motion.div>
+          ) : activeCategory === 'consult' ? (
+        <main style={{ width: '100%', padding: '14px 20px 32px' }}>
+          <div style={{ marginBottom: '10px' }}>
+            <button
+              type="button"
+              onClick={() => setActiveCategory('overview')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#1e293b',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <ChevronLeft size={14} />
+              Back to Dashboard
+            </button>
+          </div>
+          <ConsultationsTableView
+            clinicId={clinic?.id}
+            searchQuery={searchQuery}
+            onOpenVisitPad={(appt) => setAccountPatientId(appt.patient)}
+          />
+        </main>
+      ) : activeCategory === 'hide_data' ? (
+        <HideDataTabView
+          clinic={clinic}
+          onRulesChanged={() => loadDashboard()}
+        />
+      ) : (
+            <AnimatePresence mode="popLayout">
+              {dashboardData.appointments.map((appt, index) => {
+                const isComplete = appt.status === 'reviewed' || appt.status === 'complete';
+                const isInProgress = appt.status === 'on_going' || appt.status === 'in_progress';
+                return (
+                  <motion.div
+                    key={appt.id}
+                    layout
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.97 }}
+                    transition={{ duration: 0.26, delay: index * 0.04 }}
+                    whileHover={{ y: -2, boxShadow: '0 10px 24px rgba(31, 45, 82, 0.08)' }}
+                    style={{
+                      background: '#ffffff',
+                      border: '1px solid #dce3ec',
+                      borderLeft: `4px solid ${
+                        isComplete ? '#10b981' : isInProgress ? '#0ea5e9' : '#f59e0b'
+                      }`,
+                      borderRadius: '10px',
+                      padding: '15px 18px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '14px',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: '250px' }}>
+                      <div
+                        style={{
+                          width: '44px',
+                          height: '44px',
+                          borderRadius: '12px',
+                          background: '#f1f5f9',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: '#1f2d52',
+                          fontWeight: 800,
+                          fontSize: '13.5px',
+                          flexShrink: 0,
+                        }}
+                      >
+                        #{appt.token_number}
+                      </div>
+
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>
+                            {appt.patient_name}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              padding: '2px 7px',
+                              borderRadius: '6px',
+                              background: '#eef2ff',
+                              color: '#3730a3',
+                            }}
+                          >
+                            {appt.patient_code}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              background: isComplete
+                                ? '#dcfce7'
+                                : isInProgress
+                                ? '#e0f2fe'
+                                : '#fef3c7',
+                              color: isComplete
+                                ? '#15803d'
+                                : isInProgress
+                                ? '#0369a1'
+                                : '#b45309',
+                            }}
+                          >
+                            {appt.status_label}
+                          </span>
+                        </div>
+
+                        <div
+                          style={{
+                            fontSize: '12.5px',
+                            color: '#64748b',
+                            marginTop: '4px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '12px',
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <span>
+                            {appt.patient_age} yrs • {appt.patient_gender}
+                          </span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Clock size={12} />
+                            {formatTime12h(appt.scheduled_time)}
+                          </span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Phone size={12} />
+                            {appt.patient_phone}
+                          </span>
+                        </div>
+
+                        {appt.chief_complaint && (
+                          <div style={{ fontSize: '12.5px', color: '#334155', marginTop: '5px' }}>
+                            <strong>Focus:</strong> {appt.chief_complaint}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <motion.button
+                        type="button"
+                        whileHover={{ scale: 1.03 }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => setActiveSession(appt)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '8px 13px',
+                          borderRadius: '8px',
+                          border: '1px solid #cbd5e1',
+                          background: '#ffffff',
+                          color: '#1f2d52',
+                          fontSize: '12.5px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Video size={14} color="#059669" />
+                        {appt.category === 'tele_consult' ? 'Start Tele-Consult' : 'Consult Notes'}
+                      </motion.button>
+
+                      <motion.button
+                        type="button"
+                        disabled={updatingId === appt.id}
+                        whileHover={{ scale: 1.03 }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => handleToggleComplete(appt)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          padding: '8px 13px',
+                          borderRadius: '8px',
+                          border: 'none',
+                          background: isComplete ? '#e2e8f0' : '#1f2d52',
+                          color: isComplete ? '#334155' : '#ffffff',
+                          fontSize: '12.5px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <CheckCircle2 size={14} />
+                        {isComplete ? 'Reopen' : 'Complete'}
+                      </motion.button>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          )}
+        </div>
+
+        {/* Right Side Panel: Exact Doctor Code Card from Screenshot 2 */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <motion.div
+            initial={{ opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.4 }}
+            style={{
+              background: '#ffffff',
+              border: '1px solid #dce3ec',
+              borderRadius: '4px',
+              padding: '22px 18px',
+              textAlign: 'center',
+              boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
+              position: 'relative',
+            }}
+          >
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '14px',
+                color: '#334155',
+                fontWeight: 500,
+              }}
+            >
+              <span>
+                Doctor Code : <strong style={{ color: '#0f172a' }}>{doctorCode}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setDoctorInfoOpen((v) => !v)}
+                aria-label="Doctor Code Details"
+                style={{
+                  background: '#334155',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: '17px',
+                  height: '17px',
+                  display: 'grid',
+                  placeItems: 'center',
+                  cursor: 'pointer',
+                  padding: 0,
+                }}
+              >
+                <Info size={11} />
+              </button>
+            </div>
+
+            <AnimatePresence>
+              {doctorInfoOpen && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  style={{
+                    marginTop: '14px',
+                    paddingTop: '12px',
+                    borderTop: '1px solid #e2e8f0',
+                    fontSize: '12px',
+                    color: '#64748b',
+                    textAlign: 'left',
+                    lineHeight: 1.55,
+                  }}
+                >
+                  <div>
+                    <strong>Physician:</strong> {user?.full_name || 'Dr. Rajesh Utage'}
+                  </div>
+                  <div>
+                    <strong>Specialty:</strong> {user?.specialization || 'Child Development'}
+                  </div>
+                  <div>
+                    <strong>Clinic Code:</strong> {clinic?.clinic_code}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+
+          {/* Compact Quick Tele-Consult Status Card */}
+          <motion.div
+            initial={{ opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.45, delay: 0.08 }}
+            style={{
+              background: '#ffffff',
+              border: '1px solid #dce3ec',
+              borderRadius: '8px',
+              padding: '16px',
+              boxShadow: '0 2px 6px rgba(15, 23, 42, 0.03)',
+            }}
+          >
+            <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: '10px' }}>
+              Today&apos;s Quick Actions
+            </div>
+            <div style={{ display: 'grid', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => setNewModalOpen(true)}
+                style={{
+                  width: '100%',
+                  padding: '9px 12px',
+                  borderRadius: '7px',
+                  border: '1px solid #cbd5e1',
+                  background: '#f8fafc',
+                  color: '#1f2d52',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <UserPlus size={15} color="#059669" />
+                Register &amp; Book Patient
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportsModalOpen(true)}
+                style={{
+                  width: '100%',
+                  padding: '9px 12px',
+                  borderRadius: '7px',
+                  border: '1px solid #cbd5e1',
+                  background: '#f8fafc',
+                  color: '#1f2d52',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <Table2 size={15} color="#0284c7" />
+                Open Clinic Reports
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      </main>
+      </>
+      )}
+
+      {/* Modals */}
+      <NewPatientModal
+        isOpen={newModalOpen}
+        onClose={() => setNewModalOpen(false)}
+        clinic={clinic}
+        defaultDate={selectedDate}
+        defaultCategory={activeCategory}
+        onCreated={handlePatientCreated}
+      />
+
+      <UploadPatientsModal
+        isOpen={uploadModalOpen}
+        onClose={() => setUploadModalOpen(false)}
+        clinic={clinic}
+        targetDate={selectedDate}
+        category={activeCategory}
+        onUploaded={loadDashboard}
+      />
+
+      <ReportsModal
+        isOpen={reportsModalOpen}
+        onClose={() => setReportsModalOpen(false)}
+        clinic={clinic}
+      />
+
+      <ConsultSessionModal
+        key={activeSession?.id || 'none'}
+        appointment={activeSession}
+        onClose={() => setActiveSession(null)}
+        onUpdated={loadDashboard}
+      />
+
+      <AddDoctorWizardModal
+        isOpen={addDocOpen}
+        onClose={() => setAddDocOpen(false)}
+        defaultClinic={clinic}
+        onCreated={() => {
+          setDoctorsRefreshKey((k) => k + 1);
+          loadDashboard();
+          showToast('Doctor added to center successfully!');
+        }}
+      />
+
+      {formsModalOpen && (
+        <div
+          onClick={() => setFormsModalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.55)',
+            display: 'grid',
+            placeItems: 'center',
+            padding: '20px',
+            zIndex: 70,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '720px',
+              maxHeight: '84vh',
+              background: '#ffffff',
+              borderRadius: '14px',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 24px 60px rgba(15, 23, 42, 0.3)',
+            }}
+          >
+            <div
+              style={{
+                padding: '13px 18px',
+                background: 'linear-gradient(90deg, #1f2d52, #0f4c5c)',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700 }}>
+                <FileText size={17} />
+                Clinical Forms ({centerForms.length})
+              </div>
+              <button
+                type="button"
+                onClick={() => setFormsModalOpen(false)}
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: 'rgba(255,255,255,0.15)',
+                  color: '#ffffff',
+                  display: 'grid',
+                  placeItems: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div style={{ padding: '12px 16px', borderBottom: '1px solid #e2e8f0', background: '#f8fafc' }}>
+              <input
+                value={formsSearch}
+                onChange={(e) => setFormsSearch(e.target.value)}
+                placeholder="Search clinical forms..."
+                style={{ width: '100%', boxSizing: 'border-box', height: '34px', padding: '0 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+              />
+            </div>
+            <div style={{ padding: '14px 16px', overflowY: 'auto', display: 'grid', gap: '8px', flex: 1 }}>
+              {(user?.assigned_forms || []).length > 0 && (
+                <div style={{ display: 'grid', gap: '6px', marginBottom: '6px' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Assigned to {user?.full_name || 'You'} ({user.assigned_forms.length})
+                  </div>
+                  {user.assigned_forms.map((af) => {
+                    const enabledCnt = (af.field_config || []).filter((fc) => fc.enabled !== false).length;
+                    return (
+                      <div
+                        key={`assigned-${af.id}`}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '10px',
+                          padding: '10px 12px',
+                          borderRadius: '10px',
+                          border: '1.5px solid #86efac',
+                          background: '#f0fdf4',
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a' }}>{af.template_title}</div>
+                          <div style={{ fontSize: '11.5px', color: '#166534', fontWeight: 600 }}>
+                            Assigned Form • {enabledCnt} / {(af.field_config || []).length} customized fields ON
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => downloadFormatTemplate(af.template_filename)}
+                          style={{
+                            height: '32px',
+                            padding: '0 12px',
+                            borderRadius: '8px',
+                            border: 'none',
+                            background: '#059669',
+                            color: '#ffffff',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Download size={13} />
+                          Download
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {loadingCenterForms ? (
+                <div style={{ fontSize: '13px', color: '#64748b' }}>Loading forms...</div>
+              ) : (
+                centerForms
+                  .filter((f) => {
+                    const q = formsSearch.trim().toLowerCase();
+                    return !q || f.title.toLowerCase().includes(q) || f.category.toLowerCase().includes(q);
+                  })
+                  .map((f) => (
+                    <div
+                      key={f.filename}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        border: '1px solid #e2e8f0',
+                        background: '#ffffff',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a' }}>{f.title}</div>
+                        <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                          {f.category} • {f.line_count} fields
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => downloadFormatTemplate(f.filename)}
+                        style={{
+                          height: '32px',
+                          padding: '0 12px',
+                          borderRadius: '8px',
+                          border: 'none',
+                          background: '#0f4c5c',
+                          color: '#ffffff',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Download size={13} />
+                        Download
+                      </button>
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            style={{
+              position: 'fixed',
+              bottom: '22px',
+              right: '22px',
+              background: '#1f2d52',
+              color: '#ffffff',
+              padding: '12px 18px',
+              borderRadius: '10px',
+              fontSize: '13px',
+              fontWeight: 600,
+              boxShadow: '0 14px 34px rgba(15, 23, 42, 0.25)',
+              zIndex: 80,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
+          >
+            <CheckCircle2 size={16} color="#34d399" />
+            <span>{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+const dropdownMenuStyle = {
+  position: 'absolute',
+  top: 'calc(100% + 6px)',
+  left: 0,
+  minWidth: '205px',
+  background: '#ffffff',
+  borderRadius: '10px',
+  border: '1px solid #e2e8f0',
+  boxShadow: '0 16px 36px rgba(15, 23, 42, 0.18)',
+  padding: '6px',
+  zIndex: 55,
+  color: '#1e293b',
+};
+
+const dropdownItemStyle = {
+  width: '100%',
+  padding: '9px 11px',
+  borderRadius: '7px',
+  border: 'none',
+  background: 'transparent',
+  color: '#334155',
+  fontSize: '13px',
+  fontWeight: 500,
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  cursor: 'pointer',
+  textAlign: 'left',
+};
+
+const dateArrowBtnStyle = {
+  width: '28px',
+  height: '32px',
+  borderRadius: '4px',
+  border: '1px solid #dce3ec',
+  background: '#f8fafc',
+  color: '#475569',
+  display: 'grid',
+  placeItems: 'center',
+  cursor: 'pointer',
+};
+
+const statFilterBtnStyle = {
+  border: 'none',
+  borderRadius: '6px',
+  padding: '5px 9px',
+  cursor: 'pointer',
+  fontSize: '13.5px',
+  transition: 'background 0.2s',
+};
+
+const toolbarActionBtnStyle = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '7px',
+  padding: '8px 14px',
+  borderRadius: '4px',
+  border: '1px solid #e2e8f0',
+  background: '#f8fafc',
+  color: '#334155',
+  fontSize: '13px',
+  fontWeight: 500,
+  cursor: 'pointer',
+};

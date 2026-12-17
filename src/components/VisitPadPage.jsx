@@ -1,0 +1,1179 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ArrowLeft,
+  ClipboardList,
+  FileCheck,
+  FileText,
+  FlaskConical,
+  History,
+  Mail,
+  Mic,
+  Phone,
+  Printer,
+  User,
+  X,
+} from 'lucide-react';
+import { createVisitRecord, fetchVisitPad, updatePatientTags } from '../api/client';
+import CreateVisitEditor from './CreateVisitEditor';
+
+function formatVisitDate(isoDate) {
+  if (!isoDate) return '--';
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3) return isoDate;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  const day = String(d.getDate()).padStart(2, '0');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${day}-${months[d.getMonth()]}-${d.getFullYear()}`;
+}
+
+function getDateParts(isoDate) {
+  if (!isoDate) return { day: '--', month: '' };
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3) return { day: isoDate, month: '' };
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return {
+    day: String(d.getDate()).padStart(2, '0'),
+    month: months[d.getMonth()],
+  };
+}
+
+function ordinal(n) {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
+}
+
+export default function VisitPadPage({
+  appointment,
+  onBack,
+  onOpenAIScribe,
+  onVisitSaved,
+}) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedVisitId, setSelectedVisitId] = useState(null);
+  const [showAllDates, setShowAllDates] = useState(false);
+  const [activeRail, setActiveRail] = useState('Case History');
+  const [creatingVisit, setCreatingVisit] = useState(false);
+  const [tagInputOpen, setTagInputOpen] = useState(false);
+  const [newTagText, setNewTagText] = useState('');
+  const [actionToast, setActionToast] = useState('');
+  const [savingVisit, setSavingVisit] = useState(false);
+  const [formResponses, setFormResponses] = useState({});
+  const [savingForms, setSavingForms] = useState(false);
+
+  const loadVisitPad = useCallback(async () => {
+    if (!appointment?.id) return;
+    setLoading(true);
+    try {
+      const res = await fetchVisitPad(appointment.id);
+      setData(res);
+      setFormResponses(res.latest_form_responses || {});
+      if (res.past_visits?.length > 0) {
+        setSelectedVisitId((prev) =>
+          res.past_visits.some((v) => v.id === prev) ? prev : res.past_visits[0].id
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [appointment?.id]);
+
+  useEffect(() => {
+    loadVisitPad();
+  }, [loadVisitPad]);
+
+  const showToast = (msg) => {
+    setActionToast(msg);
+    setTimeout(() => setActionToast(''), 3200);
+  };
+
+  const handleAddTag = async (e) => {
+    e.preventDefault();
+    if (!newTagText.trim() || !data?.patient) return;
+    const nextTags = Array.from(new Set([...(data.patient.tags || []), newTagText.trim()]));
+    const res = await updatePatientTags(data.patient.id, nextTags);
+    setData((prev) => ({
+      ...prev,
+      patient: { ...prev.patient, tags: res.tags },
+    }));
+    setNewTagText('');
+    setTagInputOpen(false);
+  };
+
+  const handleRemoveTag = async (tagToRemove) => {
+    if (!data?.patient) return;
+    const nextTags = (data.patient.tags || []).filter((t) => t !== tagToRemove);
+    const res = await updatePatientTags(data.patient.id, nextTags);
+    setData((prev) => ({
+      ...prev,
+      patient: { ...prev.patient, tags: res.tags },
+    }));
+  };
+
+  const handleSaveNewVisit = async (payload, endConsultation) => {
+    setSavingVisit(true);
+    try {
+      const res = await createVisitRecord(appointment.id, {
+        ...payload,
+        form_responses: formResponses,
+      });
+      setData(res);
+      setFormResponses(res.latest_form_responses || formResponses);
+      if (res.past_visits?.length > 0) {
+        setSelectedVisitId(res.past_visits[0].id);
+      }
+      onVisitSaved?.();
+      if (endConsultation) {
+        setCreatingVisit(false);
+        showToast('Consultation ended & visit saved.');
+      } else {
+        setCreatingVisit(false);
+        showToast('Visit & Rx saved successfully.');
+      }
+    } finally {
+      setSavingVisit(false);
+    }
+  };
+
+  if (loading && !data) {
+    return (
+      <div style={{ padding: '48px 24px', textAlign: 'center', color: '#64748b' }}>
+        Loading patient Visit Pad...
+      </div>
+    );
+  }
+
+  const patient = data?.patient || {};
+  const assignedForms = data?.assigned_forms || [];
+  const visitSummary = data?.visit_summary || { visit_number: 1, past_visits_count: 0, late_days: 0 };
+  const pastVisits = data?.past_visits || [];
+  const activeVisit = pastVisits.find((v) => v.id === selectedVisitId) || pastVisits[0] || null;
+
+  const handleSaveAssignedForms = async () => {
+    setSavingForms(true);
+    try {
+      const res = await createVisitRecord(appointment.id, {
+        chief_complaints: activeVisit?.chief_complaints || 'Clinical Form Assessment',
+        diagnosis: activeVisit?.diagnosis || '',
+        prescriptions: activeVisit?.prescriptions || [],
+        advice: activeVisit?.advice || '',
+        tests_requested: activeVisit?.tests_requested || '',
+        form_responses: formResponses,
+        mark_reviewed: false,
+      });
+      setData(res);
+      setFormResponses(res.latest_form_responses || formResponses);
+      onVisitSaved?.();
+      showToast('Form data saved for patient - it will carry forward on future visits.');
+    } finally {
+      setSavingForms(false);
+    }
+  };
+
+  const visibleVisits = showAllDates ? pastVisits : pastVisits.slice(0, 3);
+  const remainingCount = Math.max(0, pastVisits.length - 3);
+
+  const railItems = [
+    { label: 'Documents', icon: FileText },
+    { label: 'Case History', icon: ClipboardList },
+    { label: 'Tests', icon: FlaskConical },
+    { label: 'Forms', icon: FileCheck },
+    { label: 'Patient Logs', icon: History },
+  ];
+
+  return (
+    <div style={{ width: '100%', minHeight: 'calc(100vh - 62px)', display: 'flex', flexDirection: 'column', background: '#e5e9f0' }}>
+      {/* TOP PATIENT HEADER BAR (matching uploaded screenshot) */}
+      <div
+        style={{
+          background: '#ffffff',
+          borderBottom: '1px solid #d5dde7',
+          padding: '10px 18px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '14px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <User size={18} color="#475569" />
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>
+                {patient.full_name} ({patient.age} Y, {patient.gender})
+              </div>
+              <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                {patient.patient_code} | {patient.phone}
+              </div>
+            </div>
+          </div>
+
+          {/* Patient Tags + "+ tag" button */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', position: 'relative' }}>
+            {(patient.tags || []).map((tag) => (
+              <span
+                key={tag}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '3px 9px',
+                  borderRadius: '999px',
+                  background: '#eff6ff',
+                  border: '1px solid #bfdbfe',
+                  color: '#1d4ed8',
+                  fontSize: '11.5px',
+                  fontWeight: 600,
+                }}
+              >
+                {tag}
+                <button
+                  type="button"
+                  onClick={() => handleRemoveTag(tag)}
+                  style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: '#1d4ed8', display: 'grid' }}
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => setTagInputOpen((v) => !v)}
+              style={{
+                padding: '3px 10px',
+                borderRadius: '999px',
+                border: '1px solid #cbd5e1',
+                background: '#f8fafc',
+                color: '#475569',
+                fontSize: '11.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              + tag
+            </button>
+
+            {tagInputOpen && (
+              <form
+                onSubmit={handleAddTag}
+                style={{
+                  position: 'absolute',
+                  top: '110%',
+                  left: 0,
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '8px',
+                  padding: '6px',
+                  display: 'flex',
+                  gap: '6px',
+                  boxShadow: '0 10px 24px rgba(15, 23, 42, 0.14)',
+                  zIndex: 30,
+                }}
+              >
+                <input
+                  value={newTagText}
+                  onChange={(e) => setNewTagText(e.target.value)}
+                  placeholder="Add tag..."
+                  autoFocus
+                  style={{
+                    width: '120px',
+                    padding: '4px 8px',
+                    borderRadius: '6px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '12px',
+                    outline: 'none',
+                  }}
+                />
+                <button
+                  type="submit"
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    background: '#2563eb',
+                    color: '#fff',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Add
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* Call Pill Button */}
+          <a
+            href={`tel:${patient.phone}`}
+            onClick={(e) => {
+              e.preventDefault();
+              showToast(`Calling ${patient.full_name} at ${patient.phone}`);
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '5px 14px',
+              borderRadius: '6px',
+              border: '1px solid #93c5fd',
+              background: '#eff6ff',
+              color: '#2563eb',
+              fontSize: '12px',
+              fontWeight: 600,
+              textDecoration: 'none',
+            }}
+          >
+            <Phone size={12} />
+            Call
+          </a>
+        </div>
+
+        {/* Right Controls: AI Voice Scribe + Back */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => onOpenAIScribe(data?.appointment || appointment)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '7px 14px',
+              borderRadius: '7px',
+              border: 'none',
+              background: 'linear-gradient(135deg, #1f2d52, #059669)',
+              color: '#ffffff',
+              fontSize: '12.5px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <Mic size={14} />
+            AI Voice Scribe
+          </motion.button>
+
+          <button
+            type="button"
+            onClick={onBack}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '7px 13px',
+              borderRadius: '7px',
+              border: '1px solid #cbd5e1',
+              background: '#ffffff',
+              color: '#334155',
+              fontSize: '12.5px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <ArrowLeft size={14} />
+            Back
+          </button>
+        </div>
+      </div>
+
+      {/* BODY: Left Slim Rail + Right Visit Pad Canvas */}
+      <div style={{ flex: 1, display: 'flex', alignItems: 'stretch' }}>
+        {/* Left Slim Icon Sidebar */}
+        <aside
+          style={{
+            width: '70px',
+            background: '#ffffff',
+            borderRight: '1px solid #d5dde7',
+            padding: '10px 4px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            flexShrink: 0,
+          }}
+        >
+          {railItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeRail === item.label;
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => setActiveRail(item.label)}
+                style={{
+                  padding: '8px 4px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: active ? '#eff6ff' : 'transparent',
+                  color: active ? '#2563eb' : '#475569',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '4px',
+                  cursor: 'pointer',
+                  fontSize: '10.5px',
+                  fontWeight: active ? 700 : 500,
+                  textAlign: 'center',
+                  lineHeight: 1.2,
+                }}
+              >
+                <Icon size={17} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </aside>
+
+        {/* Right Main Visit Pad Area */}
+        {creatingVisit ? (
+          <CreateVisitEditor
+            visitNumber={visitSummary.visit_number}
+            latestVisit={pastVisits[0] || null}
+            saving={savingVisit}
+            onViewPast={() => setCreatingVisit(false)}
+            onSaveVisit={handleSaveNewVisit}
+            onNotify={showToast}
+          />
+        ) : (
+        <div style={{ flex: 1, padding: '14px 18px 28px', display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
+          {/* Top Centered Create New Visit Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            style={{
+              background: '#ffffff',
+              borderRadius: '8px',
+              border: '1px solid #d5dde7',
+              padding: '20px 18px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '12px',
+              boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
+            }}
+          >
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => setCreatingVisit(true)}
+              style={{
+                padding: '9px 22px',
+                borderRadius: '6px',
+                border: 'none',
+                background: '#059669',
+                color: '#ffffff',
+                fontSize: '13.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                boxShadow: '0 4px 12px rgba(5, 150, 105, 0.28)',
+              }}
+            >
+              Create New Visit
+            </motion.button>
+
+            <div style={{ fontSize: '13px', color: '#475569', textAlign: 'center' }}>
+              <span>{ordinal(visitSummary.visit_number)} Visit</span>
+              <span style={{ margin: '0 8px', color: '#cbd5e1' }}>|</span>
+              <span>
+                Since : <strong style={{ color: '#1e293b' }}>{formatVisitDate(visitSummary.since_date)}</strong>
+              </span>
+              {visitSummary.next_visit_date && (
+                <>
+                  <span style={{ margin: '0 8px', color: '#cbd5e1' }}>|</span>
+                  <span>
+                    Next Visit :{' '}
+                    <strong style={{ color: '#1e293b' }}>
+                      {formatVisitDate(visitSummary.next_visit_date)}
+                    </strong>{' '}
+                    {visitSummary.late_days > 0 && (
+                      <span style={{ color: '#dc2626', fontWeight: 600 }}>
+                        (Patient is late by {visitSummary.late_days} Days)
+                      </span>
+                    )}
+                  </span>
+                </>
+              )}
+            </div>
+          </motion.div>
+
+          {/* Contextual Left Rail Banner / Interactive Assigned Forms */}
+          {activeRail === 'Forms' ? (
+            <AssignedDoctorFormsPanel
+              assignedForms={assignedForms}
+              formResponses={formResponses}
+              onChangeField={(tplFilename, fieldKey, value) =>
+                setFormResponses((prev) => ({
+                  ...prev,
+                  [tplFilename]: {
+                    ...(prev[tplFilename] || {}),
+                    [fieldKey]: value,
+                  },
+                }))
+              }
+              onSaveForms={handleSaveAssignedForms}
+              saving={savingForms}
+              patient={patient}
+              onBack={() => setActiveRail('Case History')}
+            />
+          ) : activeRail !== 'Case History' && (
+            <div
+              style={{
+                background: '#ffffff',
+                border: '1px solid #d5dde7',
+                borderRadius: '8px',
+                padding: '12px 16px',
+                fontSize: '13px',
+                color: '#334155',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div>
+                <strong>{activeRail}:</strong>{' '}
+                {activeRail === 'Tests'
+                  ? activeVisit?.tests_requested || 'No tests requested yet.'
+                  : activeRail === 'Patient Logs'
+                  ? `Total ${pastVisits.length} recorded clinical visits since ${formatVisitDate(visitSummary.since_date)}.`
+                  : `Viewing ${activeRail} summary for ${patient.full_name} (${patient.patient_code}).`}
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveRail('Case History')}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  color: '#2563eb',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Back to Case History
+              </button>
+            </div>
+          )}
+
+          {/* PAST VISITS TIMELINE + DETAIL SHEET (matching screenshot) */}
+          <div>
+            <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#334155', marginBottom: '10px' }}>
+              Past Visits
+            </div>
+
+            {pastVisits.length === 0 ? (
+              <div
+                style={{
+                  background: '#ffffff',
+                  border: '1px solid #d5dde7',
+                  borderRadius: '8px',
+                  padding: '32px',
+                  textAlign: 'center',
+                  color: '#64748b',
+                  fontSize: '13.5px',
+                }}
+              >
+                No past visits recorded yet. Click <strong>Create New Visit</strong> above to record the first clinical visit.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
+                {/* Left Vertical Date Pills */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flexShrink: 0 }}>
+                  {visibleVisits.map((visit) => {
+                    const { day, month } = getDateParts(visit.visit_date);
+                    const isSelected = activeVisit?.id === visit.id;
+                    return (
+                      <motion.button
+                        key={visit.id}
+                        type="button"
+                        whileHover={{ scale: 1.04 }}
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() => setSelectedVisitId(visit.id)}
+                        style={{
+                          width: '54px',
+                          height: '56px',
+                          borderRadius: '8px',
+                          border: isSelected ? '1.5px solid #2563eb' : '1px solid #d5dde7',
+                          background: '#ffffff',
+                          color: isSelected ? '#2563eb' : '#334155',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          boxShadow: isSelected ? '0 4px 12px rgba(37, 99, 235, 0.14)' : 'none',
+                        }}
+                      >
+                        <span style={{ fontSize: '14px', fontWeight: 700, lineHeight: 1.15 }}>{day}</span>
+                        <span style={{ fontSize: '11.5px', fontWeight: 500 }}>{month}</span>
+                      </motion.button>
+                    );
+                  })}
+
+                  {remainingCount > 0 && !showAllDates && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllDates(true)}
+                      style={{
+                        width: '54px',
+                        height: '46px',
+                        borderRadius: '8px',
+                        border: '1px solid #d5dde7',
+                        background: '#ffffff',
+                        color: '#2563eb',
+                        fontSize: '12.5px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      + {remainingCount}
+                    </button>
+                  )}
+                </div>
+
+                {/* Main Past Visit Card */}
+                {activeVisit && (
+                  <motion.div
+                    key={activeVisit.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22 }}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      background: '#ffffff',
+                      border: '1px solid #d5dde7',
+                      borderRadius: '8px',
+                      boxShadow: '0 2px 10px rgba(15, 23, 42, 0.05)',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {/* Visit Header: Date By Doctor + Print / Email */}
+                    <div
+                      style={{
+                        padding: '13px 18px',
+                        borderBottom: '1px solid #e2e8f0',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#334155' }}>
+                        {formatVisitDate(activeVisit.visit_date)} By : {activeVisit.doctor_name}
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          style={sheetActionBtnStyle}
+                        >
+                          <Printer size={14} />
+                          Print
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => showToast(`Prescription emailed to ${patient.full_name}.`)}
+                          style={sheetActionBtnStyle}
+                        >
+                          <Mail size={14} />
+                          Email
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Visit Body */}
+                    <div style={{ padding: '16px 18px', display: 'grid', gap: '14px', fontSize: '12.5px', color: '#334155' }}>
+                      {/* Chief Complaints */}
+                      <div>
+                        <div style={sectionTitleStyle}>Chief Complaints:</div>
+                        <div style={{ whiteSpace: 'pre-line', lineHeight: 1.55, color: '#475569' }}>
+                          {activeVisit.chief_complaints || '--'}
+                        </div>
+                      </div>
+
+                      {/* Diagnosis */}
+                      <div>
+                        <div style={sectionTitleStyle}>Diagnosis:</div>
+                        <div style={{ whiteSpace: 'pre-line', lineHeight: 1.55, color: '#475569' }}>
+                          {activeVisit.diagnosis || '--'}
+                        </div>
+                      </div>
+
+                      {/* Rx Table */}
+                      <div>
+                        <div style={sectionTitleStyle}>Rx:</div>
+                        <div style={{ width: '100%', overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '4px' }}>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '780px', textAlign: 'left' }}>
+                            <thead>
+                              <tr style={{ background: '#edf2fb', borderBottom: '1px solid #dce3ec' }}>
+                                {['#', 'Type', 'Medicine', 'Dosage', 'Unit', 'When', 'Frequency', 'Duration', 'Qty', 'Notes'].map((col) => (
+                                  <th
+                                    key={col}
+                                    style={{
+                                      padding: '8px 10px',
+                                      fontSize: '12px',
+                                      fontWeight: 600,
+                                      color: '#334155',
+                                    }}
+                                  >
+                                    {col}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(activeVisit.prescriptions || []).length === 0 ? (
+                                <tr>
+                                  <td colSpan={10} style={{ padding: '12px', textAlign: 'center', color: '#94a3b8' }}>
+                                    No medicines prescribed in this visit.
+                                  </td>
+                                </tr>
+                              ) : (
+                                activeVisit.prescriptions.map((med, idx) => (
+                                  <tr key={idx} style={{ borderBottom: '1px solid #eef2f7' }}>
+                                    <td style={rxCellStyle}>{idx + 1}</td>
+                                    <td style={rxCellStyle}>{med.type}</td>
+                                    <td style={{ ...rxCellStyle, fontWeight: 700, color: '#1e293b' }}>{med.medicine}</td>
+                                    <td style={rxCellStyle}>{med.dosage}</td>
+                                    <td style={rxCellStyle}>{med.unit}</td>
+                                    <td style={rxCellStyle}>{med.when}</td>
+                                    <td style={rxCellStyle}>{med.frequency}</td>
+                                    <td style={rxCellStyle}>{med.duration}</td>
+                                    <td style={rxCellStyle}>{med.qty || ''}</td>
+                                    <td style={rxCellStyle}>{med.notes || ''}</td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      {/* Advice */}
+                      <div>
+                        <span style={{ ...sectionTitleStyle, display: 'inline', marginRight: '6px' }}>Advice:</span>
+                        <span style={{ color: '#334155' }}>{activeVisit.advice || '--'}</span>
+                      </div>
+
+                      {/* Referred to */}
+                      <div>
+                        <div style={sectionTitleStyle}>Referred to:</div>
+                        <div style={{ color: '#475569' }}>{activeVisit.referred_to || '--'}</div>
+                      </div>
+
+                      {/* Tests Requested */}
+                      <div>
+                        <div style={sectionTitleStyle}>Tests Requested:</div>
+                        <div style={{ color: '#475569' }}>{activeVisit.tests_requested || '--'}</div>
+                      </div>
+
+                      {/* Next Visit */}
+                      <div>
+                        <div style={sectionTitleStyle}>Next Visit:</div>
+                        <div style={{ color: '#334155' }}>{formatVisitDate(activeVisit.next_visit_date)}</div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+        )}
+      </div>
+
+      {/* Toast */}
+      <AnimatePresence>
+        {actionToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            style={{
+              position: 'fixed',
+              bottom: '20px',
+              right: '20px',
+              background: '#1f2d52',
+              color: '#ffffff',
+              padding: '10px 16px',
+              borderRadius: '8px',
+              fontSize: '13px',
+              fontWeight: 600,
+              boxShadow: '0 12px 28px rgba(15, 23, 42, 0.25)',
+              zIndex: 70,
+            }}
+          >
+            {actionToast}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+const sectionTitleStyle = {
+  fontWeight: 700,
+  color: '#1e293b',
+  marginBottom: '4px',
+  fontSize: '12.5px',
+};
+
+const rxCellStyle = {
+  padding: '9px 10px',
+  fontSize: '12px',
+  color: '#334155',
+};
+
+function AssignedDoctorFormsPanel({
+  assignedForms,
+  formResponses,
+  onChangeField,
+  onSaveForms,
+  saving,
+  patient,
+  onBack,
+}) {
+  const splitMultiParts = (text) => {
+    const colonMatches = [...text.matchAll(/([A-Za-z0-9\s/().-]+?:)/g)];
+    if (colonMatches.length >= 2) {
+      return colonMatches.map((m) => m[1].replace(/:$/, '').trim()).filter(Boolean);
+    }
+    const trimmed = text.trim();
+    if (/[-–—]\s*$/.test(trimmed)) {
+      const dashParts = trimmed
+        .split(/\s+[-–—]+(?:\s+|$)|[-–—]+$/)
+        .map((p) => p.replace(/[:;]+$/, '').trim())
+        .filter(Boolean);
+      if (dashParts.length >= 2) return dashParts;
+    }
+    return null;
+  };
+
+  const isSectionHeading = (text) => {
+    const trimmed = text.trim();
+    if (/[:\-–—;]$/.test(trimmed)) return false;
+    if (/^(\d+\.|[A-Z]\.|[IVX]+\.)\s+/.test(trimmed)) return true;
+    const letters = trimmed.replace(/[^A-Za-z]/g, '');
+    return letters.length >= 4 && letters === letters.toUpperCase() && !trimmed.includes(':');
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: '14px' }}>
+      <div
+        style={{
+          background: '#ffffff',
+          border: '1px solid #d5dde7',
+          borderRadius: '10px',
+          padding: '12px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0f172a' }}>
+            Assigned Clinical Forms ({assignedForms.length})
+          </div>
+          <div style={{ fontSize: '12px', color: '#64748b' }}>
+            Saved responses for {patient.full_name} ({patient.patient_code}) automatically carry forward to future visits.
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={onBack}
+            style={{
+              height: '34px',
+              padding: '0 12px',
+              borderRadius: '8px',
+              border: '1px solid #cbd5e1',
+              background: '#ffffff',
+              color: '#334155',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Back to Case History
+          </button>
+          {assignedForms.length > 0 && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onSaveForms}
+              style={{
+                height: '34px',
+                padding: '0 14px',
+                borderRadius: '8px',
+                border: 'none',
+                background: '#059669',
+                color: '#ffffff',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                cursor: saving ? 'wait' : 'pointer',
+              }}
+            >
+              {saving ? 'Saving...' : 'Save Form for Patient'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {assignedForms.length === 0 ? (
+        <div
+          style={{
+            background: '#ffffff',
+            border: '1px solid #d5dde7',
+            borderRadius: '10px',
+            padding: '28px',
+            textAlign: 'center',
+            color: '#64748b',
+            fontSize: '13px',
+          }}
+        >
+          No custom clinical forms are assigned to this doctor yet. Super Admin can assign forms in Settings -&gt; Clinical Format Templates.
+        </div>
+      ) : (
+        assignedForms.map((form) => {
+          const enabledFields = (form.field_config || []).filter((f) => f.enabled !== false);
+          const tplKey = form.template_filename;
+          const savedVals = formResponses[tplKey] || {};
+
+          return (
+            <div
+              key={form.id || tplKey}
+              style={{
+                background: '#ffffff',
+                border: '1px solid #cbd5e1',
+                borderRadius: '10px',
+                padding: '18px 20px',
+                display: 'grid',
+                gap: '12px',
+              }}
+            >
+              <div style={{ borderBottom: '2px solid #0f4c5c', paddingBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                <div>
+                  <div style={{ fontSize: '15px', fontWeight: 800, color: '#0f2544' }}>{form.template_title}</div>
+                  <div style={{ fontSize: '11.5px', color: '#0f4c5c', fontWeight: 600 }}>{form.category}</div>
+                </div>
+                <span style={{ fontSize: '11px', color: '#059669', fontWeight: 700, background: '#ecfdf5', padding: '3px 9px', borderRadius: '999px', border: '1px solid #a7f3d0' }}>
+                  {enabledFields.length} customized fields
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '10px' }}>
+                {enabledFields.map((field) => {
+                  const label = (field.label || '').trim();
+                  if (!/[A-Za-z0-9]/.test(label)) return null;
+                  const fType = field.fieldType || 'auto';
+                  const spanCols = field.width === 'third' ? 2 : field.width === 'half' ? 3 : 6;
+                  const boxHeight = field.customHeightPx
+                    ? `${field.customHeightPx}px`
+                    : field.size === 'sm'
+                    ? '28px'
+                    : field.size === 'lg'
+                    ? '68px'
+                    : '34px';
+                  const boxWidth = field.customWidthPct ? `${field.customWidthPct}%` : '100%';
+                  const multiParts = fType === 'auto' ? splitMultiParts(label) : null;
+
+                  if (multiParts) {
+                    return (
+                      <div
+                        key={field.id}
+                        style={{
+                          gridColumn: `span ${spanCols}`,
+                          display: 'grid',
+                          gridTemplateColumns: `repeat(${Math.min(multiParts.length, 3)}, minmax(0, 1fr))`,
+                          gap: '10px',
+                        }}
+                      >
+                        {multiParts.map((part, idx) => {
+                          const pKey = `${field.id}__${idx}`;
+                          const savedPart = field.partSizes?.[idx] || {};
+                          const pW = savedPart.widthPct ? `${savedPart.widthPct}%` : '100%';
+                          const pH = savedPart.heightPx ? `${savedPart.heightPx}px` : boxHeight;
+                          return (
+                            <div key={pKey} style={{ display: 'grid', gap: '4px' }}>
+                              <label style={{ fontSize: '11.5px', fontWeight: 700, color: '#334155' }}>{part}</label>
+                              <input
+                                type="text"
+                                value={savedVals[pKey] || ''}
+                                onChange={(e) => onChangeField(tplKey, pKey, e.target.value)}
+                                placeholder={`Enter ${part.toLowerCase()}...`}
+                                style={{
+                                  width: pW,
+                                  maxWidth: '100%',
+                                  height: pH,
+                                  borderRadius: '6px',
+                                  border: '1px solid #cbd5e1',
+                                  padding: '4px 8px',
+                                  fontSize: '12.5px',
+                                  boxSizing: 'border-box',
+                                }}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  }
+
+                  if (fType === 'heading' || (fType === 'auto' && isSectionHeading(label))) {
+                    return (
+                      <div
+                        key={field.id}
+                        style={{
+                          gridColumn: `span ${spanCols}`,
+                          padding: '7px 12px',
+                          borderRadius: '6px',
+                          background: 'linear-gradient(90deg, #eff6ff 0%, #f0fdfa 100%)',
+                          borderLeft: '4px solid #0d9488',
+                          fontSize: '12.5px',
+                          fontWeight: 800,
+                          color: '#0f2544',
+                        }}
+                      >
+                        {label}
+                      </div>
+                    );
+                  }
+
+                  const hasTrailingDelim = /[:\-–—;]+$/.test(label);
+                  const inlineDashMatch = label.match(/^([A-Za-z0-9\s/().]+?)\s*[-–—]\s+([A-Za-z0-9\s/().,]+)$/);
+                  const isInputLike =
+                    fType === 'textarea' ||
+                    fType === 'input' ||
+                    (fType === 'auto' && (hasTrailingDelim || inlineDashMatch || label.includes('=') || label.includes('__')));
+
+                  if (isInputLike) {
+                    const cleanLabel = inlineDashMatch
+                      ? inlineDashMatch[1].trim()
+                      : label.replace(/[:\-–—;]+$/, '').trim();
+                    const ph = inlineDashMatch ? inlineDashMatch[2].trim() : 'Enter clinical notes...';
+                    const isMultiline = fType === 'textarea' || (field.customHeightPx && field.customHeightPx >= 46);
+                    return (
+                      <div
+                        key={field.id}
+                        style={{
+                          gridColumn: `span ${spanCols}`,
+                          display: 'grid',
+                          gridTemplateColumns: isMultiline || spanCols < 6 ? '1fr' : 'minmax(160px, 240px) 1fr',
+                          alignItems: isMultiline ? 'start' : 'center',
+                          gap: isMultiline || spanCols < 6 ? '4px' : '10px',
+                        }}
+                      >
+                        <label style={{ fontSize: '12px', fontWeight: 600, color: '#1e293b' }}>{cleanLabel}</label>
+                        {isMultiline ? (
+                          <textarea
+                            value={savedVals[field.id] || ''}
+                            onChange={(e) => onChangeField(tplKey, field.id, e.target.value)}
+                            placeholder={ph}
+                            style={{
+                              width: boxWidth,
+                              maxWidth: '100%',
+                              height: boxHeight,
+                              borderRadius: '6px',
+                              border: '1px solid #cbd5e1',
+                              padding: '6px 10px',
+                              fontSize: '12.5px',
+                              boxSizing: 'border-box',
+                              resize: 'vertical',
+                            }}
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={savedVals[field.id] || ''}
+                            onChange={(e) => onChangeField(tplKey, field.id, e.target.value)}
+                            placeholder={ph}
+                            style={{
+                              width: boxWidth,
+                              maxWidth: '100%',
+                              height: boxHeight,
+                              borderRadius: '6px',
+                              border: '1px solid #cbd5e1',
+                              padding: '4px 10px',
+                              fontSize: '12.5px',
+                              boxSizing: 'border-box',
+                            }}
+                          />
+                        )}
+                      </div>
+                    );
+                  }
+
+                  const cbVal = savedVals[field.id] || { checked: false, notes: '' };
+                  return (
+                    <div
+                      key={field.id}
+                      style={{
+                        gridColumn: `span ${spanCols}`,
+                        width: boxWidth,
+                        maxWidth: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        padding: '6px 10px',
+                        borderRadius: '6px',
+                        border: '1px solid #e2e8f0',
+                        background: '#f8fafc',
+                      }}
+                    >
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12.5px', color: '#1e293b', fontWeight: 500 }}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(cbVal.checked)}
+                          onChange={(e) => onChangeField(tplKey, field.id, { ...cbVal, checked: e.target.checked })}
+                        />
+                        <span>{label}</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={cbVal.notes || ''}
+                        onChange={(e) => onChangeField(tplKey, field.id, { ...cbVal, notes: e.target.value })}
+                        placeholder="Notes / Score"
+                        style={{
+                          width: '150px',
+                          height: '28px',
+                          borderRadius: '5px',
+                          border: '1px solid #cbd5e1',
+                          padding: '2px 8px',
+                          fontSize: '12px',
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+const sheetActionBtnStyle = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '5px',
+  background: 'transparent',
+  border: 'none',
+  color: '#475569',
+  fontSize: '12.5px',
+  fontWeight: 500,
+  cursor: 'pointer',
+};
