@@ -63,6 +63,9 @@ export default function VisitPadPage({
   const [savingVisit, setSavingVisit] = useState(false);
   const [formResponses, setFormResponses] = useState({});
   const [savingForms, setSavingForms] = useState(false);
+  const [newTestText, setNewTestText] = useState('');
+  const [savingTest, setSavingTest] = useState(false);
+  const [patientDocs, setPatientDocs] = useState([]);
 
   const loadVisitPad = useCallback(async () => {
     if (!appointment?.id) return;
@@ -71,6 +74,14 @@ export default function VisitPadPage({
       const res = await fetchVisitPad(appointment.id);
       setData(res);
       setFormResponses(res.latest_form_responses || {});
+      if (res.patient?.id) {
+        try {
+          const savedDocs = JSON.parse(localStorage.getItem(`uh_patient_docs_${res.patient.id}`) || '[]');
+          setPatientDocs(Array.isArray(savedDocs) ? savedDocs : []);
+        } catch {
+          setPatientDocs([]);
+        }
+      }
       if (res.past_visits?.length > 0) {
         setSelectedVisitId((prev) =>
           res.past_visits.some((v) => v.id === prev) ? prev : res.past_visits[0].id
@@ -522,43 +533,72 @@ export default function VisitPadPage({
               patient={patient}
               onBack={() => setActiveRail('Case History')}
             />
-          ) : activeRail !== 'Case History' ? (
-            <div
-              style={{
-                background: '#ffffff',
-                border: '1px solid #d5dde7',
-                borderRadius: '8px',
-                padding: '12px 16px',
-                fontSize: '13px',
-                color: '#334155',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
+          ) : activeRail === 'Documents' ? (
+            <VisitDocumentsPanel
+              patient={patient}
+              docs={patientDocs}
+              pastVisits={pastVisits}
+              onUploadDoc={(docItem) => {
+                const next = [docItem, ...patientDocs];
+                setPatientDocs(next);
+                if (patient.id) {
+                  localStorage.setItem(`uh_patient_docs_${patient.id}`, JSON.stringify(next));
+                }
+                showToast(`Uploaded "${docItem.name}"`);
               }}
-            >
-              <div>
-                <strong>{activeRail}:</strong>{' '}
-                {activeRail === 'Tests'
-                  ? activeVisit?.tests_requested || 'No tests requested yet.'
-                  : activeRail === 'Patient Logs'
-                  ? `Total ${pastVisits.length} recorded clinical visits since ${formatVisitDate(visitSummary.since_date)}.`
-                  : `Viewing ${activeRail} summary for ${patient.full_name} (${patient.patient_code}).`}
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveRail('Case History')}
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  color: '#2563eb',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Back to Case History
-              </button>
-            </div>
+              onDeleteDoc={(docId) => {
+                const next = patientDocs.filter((d) => d.id !== docId);
+                setPatientDocs(next);
+                if (patient.id) {
+                  localStorage.setItem(`uh_patient_docs_${patient.id}`, JSON.stringify(next));
+                }
+                showToast('Document removed.');
+              }}
+              onBack={() => setActiveRail('Case History')}
+            />
+          ) : activeRail === 'Tests' ? (
+            <VisitTestsPanel
+              patient={patient}
+              pastVisits={pastVisits}
+              newTestText={newTestText}
+              setNewTestText={setNewTestText}
+              saving={savingTest}
+              onAddTest={async (e) => {
+                e.preventDefault();
+                if (!newTestText.trim()) return;
+                setSavingTest(true);
+                try {
+                  const res = await createVisitRecord(appointment.id, {
+                    chief_complaints: activeVisit?.chief_complaints || 'Lab / Therapy Test Request',
+                    diagnosis: activeVisit?.diagnosis || '',
+                    prescriptions: activeVisit?.prescriptions || [],
+                    advice: activeVisit?.advice || '',
+                    tests_requested: newTestText.trim(),
+                    form_responses: formResponses,
+                    mark_reviewed: false,
+                  });
+                  setData(res);
+                  setNewTestText('');
+                  onVisitSaved?.();
+                  showToast('Test request saved to patient record.');
+                } finally {
+                  setSavingTest(false);
+                }
+              }}
+              onBack={() => setActiveRail('Case History')}
+            />
+          ) : activeRail === 'Patient Logs' ? (
+            <VisitLogsPanel
+              patient={patient}
+              appointment={data?.appointment}
+              pastVisits={pastVisits}
+              visitSummary={visitSummary}
+              onSelectVisit={(visitId) => {
+                setSelectedVisitId(visitId);
+                setActiveRail('Case History');
+              }}
+              onBack={() => setActiveRail('Case History')}
+            />
           ) : (
             assignedForms.length > 0 && (
               <AssignedDoctorFormsPanel
@@ -1244,3 +1284,321 @@ const sheetActionBtnStyle = {
   fontWeight: 500,
   cursor: 'pointer',
 };
+
+function VisitDocumentsPanel({ patient, docs, pastVisits, onUploadDoc, onDeleteDoc, onBack }) {
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      onUploadDoc({
+        id: `doc-${Date.now()}`,
+        name: file.name,
+        sizeKb: Math.max(1, Math.round(file.size / 1024)),
+        type: file.type || 'Document',
+        uploadedAt: new Date().toLocaleDateString('en-IN'),
+        dataUrl: typeof reader.result === 'string' ? reader.result : '',
+      });
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: '14px' }}>
+      <div
+        style={{
+          background: '#ffffff',
+          border: '1px solid #d5dde7',
+          borderRadius: '10px',
+          padding: '14px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0f172a' }}>
+            Patient Documents ({docs.length})
+          </div>
+          <div style={{ fontSize: '12px', color: '#64748b' }}>
+            Upload &amp; manage lab reports, therapy assessments, and referral documents for {patient.full_name}.
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={onBack}
+            style={{ height: '34px', padding: '0 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+          >
+            Back to Case History
+          </button>
+          <label
+            style={{
+              height: '34px',
+              padding: '0 14px',
+              borderRadius: '8px',
+              background: '#2563eb',
+              color: '#ffffff',
+              fontSize: '12.5px',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            + Upload Document
+            <input type="file" onChange={handleFileChange} style={{ display: 'none' }} />
+          </label>
+        </div>
+      </div>
+
+      <div style={{ background: '#ffffff', border: '1px solid #d5dde7', borderRadius: '10px', padding: '14px 16px', display: 'grid', gap: '10px' }}>
+        {docs.length === 0 ? (
+          <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+            No uploaded documents yet. Click <strong>+ Upload Document</strong> to attach a report or scan.
+          </div>
+        ) : (
+          docs.map((doc) => (
+            <div
+              key={doc.id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                padding: '10px 12px',
+                borderRadius: '8px',
+                border: '1px solid #e2e8f0',
+                background: '#f8fafc',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>{doc.name}</div>
+                <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                  {doc.sizeKb} KB • Uploaded {doc.uploadedAt}
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {doc.dataUrl && (
+                  <a
+                    href={doc.dataUrl}
+                    download={doc.name}
+                    style={{ padding: '5px 10px', borderRadius: '6px', background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: '11.5px', fontWeight: 700, textDecoration: 'none' }}
+                  >
+                    Download
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onDeleteDoc(doc.id)}
+                  style={{ padding: '5px 10px', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+
+        {pastVisits.length > 0 && (
+          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '10px', fontSize: '12px', color: '#475569' }}>
+            <strong>Visit Summary Sheets Available:</strong> {pastVisits.length} visit records ready to print from Case History.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function VisitTestsPanel({ patient, pastVisits, newTestText, setNewTestText, saving, onAddTest, onBack }) {
+  const testEntries = pastVisits.filter((v) => v.tests_requested || v.referred_to);
+
+  return (
+    <div style={{ display: 'grid', gap: '14px' }}>
+      <div
+        style={{
+          background: '#ffffff',
+          border: '1px solid #d5dde7',
+          borderRadius: '10px',
+          padding: '14px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0f172a' }}>
+            Tests &amp; Therapy Recommendations ({testEntries.length})
+          </div>
+          <div style={{ fontSize: '12px', color: '#64748b' }}>
+            All lab tests, auditory screenings, and therapy referrals for {patient.full_name}.
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onBack}
+          style={{ height: '34px', padding: '0 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+        >
+          Back to Case History
+        </button>
+      </div>
+
+      <form
+        onSubmit={onAddTest}
+        style={{
+          background: '#ffffff',
+          border: '1px solid #d5dde7',
+          borderRadius: '10px',
+          padding: '12px 16px',
+          display: 'flex',
+          gap: '8px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <input
+          value={newTestText}
+          onChange={(e) => setNewTestText(e.target.value)}
+          placeholder="Add new test or therapy referral (e.g. BERA, OAE, Speech Evaluation)..."
+          style={{ flex: 1, minWidth: '220px', height: '36px', padding: '0 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+        />
+        <button
+          type="submit"
+          disabled={saving}
+          style={{ height: '36px', padding: '0 16px', borderRadius: '8px', border: 'none', background: '#059669', color: '#ffffff', fontSize: '12.5px', fontWeight: 700, cursor: saving ? 'wait' : 'pointer' }}
+        >
+          {saving ? 'Saving...' : '+ Request Test'}
+        </button>
+      </form>
+
+      <div style={{ background: '#ffffff', border: '1px solid #d5dde7', borderRadius: '10px', padding: '14px 16px', display: 'grid', gap: '10px' }}>
+        {testEntries.length === 0 ? (
+          <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+            No tests requested for this patient yet.
+          </div>
+        ) : (
+          testEntries.map((v) => (
+            <div key={v.id} style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', borderLeft: '4px solid #7c3aed', background: '#faf5ff', display: 'grid', gap: '4px', fontSize: '12.5px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                <strong style={{ color: '#5b21b6' }}>Visit #{v.visit_number} • {formatVisitDate(v.visit_date)}</strong>
+                <span style={{ color: '#64748b', fontSize: '11.5px' }}>Doctor: {v.doctor_name}</span>
+              </div>
+              {v.tests_requested && <div><strong>Tests Requested:</strong> {v.tests_requested}</div>}
+              {v.referred_to && <div><strong>Referred To:</strong> {v.referred_to}</div>}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+function VisitLogsPanel({ patient, appointment, pastVisits, visitSummary, onSelectVisit, onBack }) {
+  const shares = appointment?.share_history || [];
+  const ai = appointment?.ai_summary || {};
+  const hasAi = Boolean(ai && Object.keys(ai).length > 0) || Boolean(appointment?.transcript);
+
+  return (
+    <div style={{ display: 'grid', gap: '14px' }}>
+      <div
+        style={{
+          background: '#ffffff',
+          border: '1px solid #d5dde7',
+          borderRadius: '10px',
+          padding: '14px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0f172a' }}>
+            Patient Activity &amp; Clinical Logs
+          </div>
+          <div style={{ fontSize: '12px', color: '#64748b' }}>
+            {pastVisits.length} clinical visits since {formatVisitDate(visitSummary.since_date)} for {patient.full_name} ({patient.patient_code}).
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onBack}
+          style={{ height: '34px', padding: '0 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+        >
+          Back to Case History
+        </button>
+      </div>
+
+      {hasAi && (
+        <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '10px', padding: '14px 16px', display: 'grid', gap: '6px', fontSize: '12.5px' }}>
+          <div style={{ fontWeight: 800, color: '#0369a1' }}>AI Voice Scribe &amp; Session Summary</div>
+          {ai.suggested_clinical_note && <div><strong>Note:</strong> {ai.suggested_clinical_note}</div>}
+          {appointment?.transcript && <div style={{ color: '#475569' }}><strong>Transcript:</strong> {appointment.transcript}</div>}
+        </div>
+      )}
+
+      <div style={{ background: '#ffffff', border: '1px solid #d5dde7', borderRadius: '10px', padding: '14px 16px', display: 'grid', gap: '10px' }}>
+        <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f2544' }}>
+          Visit Timeline ({pastVisits.length})
+        </div>
+        {pastVisits.length === 0 ? (
+          <div style={{ fontSize: '12.5px', color: '#64748b' }}>No clinical visit logs recorded yet.</div>
+        ) : (
+          pastVisits.map((v) => (
+            <div
+              key={v.id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                padding: '10px 12px',
+                borderRadius: '8px',
+                border: '1px solid #e2e8f0',
+                background: '#f8fafc',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ fontSize: '12.5px' }}>
+                <div style={{ fontWeight: 700, color: '#0f4c5c' }}>
+                  Visit #{v.visit_number} • {formatVisitDate(v.visit_date)} • {v.doctor_name}
+                </div>
+                <div style={{ color: '#475569', marginTop: '2px' }}>
+                  {v.diagnosis || v.chief_complaints || 'Clinical consultation recorded'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectVisit(v.id)}
+                style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#1f2d52', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
+              >
+                Open Visit
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div style={{ background: '#ffffff', border: '1px solid #d5dde7', borderRadius: '10px', padding: '14px 16px', display: 'grid', gap: '8px' }}>
+        <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f2544' }}>
+          Parent / Patient Share History ({shares.length})
+        </div>
+        {shares.length === 0 ? (
+          <div style={{ fontSize: '12.5px', color: '#64748b' }}>No session summaries shared yet.</div>
+        ) : (
+          shares.map((s) => (
+            <div key={s.id} style={{ padding: '8px 10px', borderRadius: '8px', background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '12px' }}>
+              <strong>{s.channel}</strong> to {s.recipient_type} ({s.recipient_phone || s.recipient_email}) • {s.sent_at?.slice(0, 10)}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
