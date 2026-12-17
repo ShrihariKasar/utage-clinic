@@ -415,7 +415,10 @@ export default function VisitPadPage({
               <button
                 key={item.label}
                 type="button"
-                onClick={() => setActiveRail(item.label)}
+                onClick={() => {
+                  setActiveRail(item.label);
+                  setCreatingVisit(false);
+                }}
                 style={{
                   padding: '8px 4px',
                   borderRadius: '8px',
@@ -442,14 +445,39 @@ export default function VisitPadPage({
 
         {/* Right Main Visit Pad Area */}
         {creatingVisit ? (
-          <CreateVisitEditor
-            visitNumber={visitSummary.visit_number}
-            latestVisit={pastVisits[0] || null}
-            saving={savingVisit}
-            onViewPast={() => setCreatingVisit(false)}
-            onSaveVisit={handleSaveNewVisit}
-            onNotify={showToast}
-          />
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
+            <CreateVisitEditor
+              visitNumber={visitSummary.visit_number}
+              latestVisit={pastVisits[0] || null}
+              saving={savingVisit}
+              onViewPast={() => setCreatingVisit(false)}
+              onSaveVisit={handleSaveNewVisit}
+              onNotify={showToast}
+            />
+            {assignedForms.length > 0 && (
+              <div style={{ padding: '0 18px 24px' }}>
+                <AssignedDoctorFormsPanel
+                  assignedForms={assignedForms}
+                  formResponses={formResponses}
+                  onChangeField={(tplFilename, fieldKey, value) =>
+                    setFormResponses((prev) => ({
+                      ...prev,
+                      [tplFilename]: {
+                        ...(prev[tplFilename] || {}),
+                        [fieldKey]: value,
+                      },
+                    }))
+                  }
+                  onSaveForms={handleSaveAssignedForms}
+                  saving={savingForms}
+                  patient={patient}
+                  appointment={data?.appointment}
+                  onBack={() => setActiveRail('Case History')}
+                  inlineMode={true}
+                />
+              </div>
+            )}
+          </div>
         ) : (
         <div style={{ flex: 1, padding: '14px 18px 28px', display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
           {/* Top Centered Create New Visit Card */}
