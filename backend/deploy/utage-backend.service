@@ -1,0 +1,14 @@
+[Unit]
+Description=UtageHealthCare Django Gunicorn Service
+After=network.target
+
+[Service]
+User=root
+Group=www-data
+WorkingDirectory=/home/utagehealthcare/backend
+EnvironmentFile=/home/utagehealthcare/backend/.env
+ExecStart=/home/utagehealthcare/backend/.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8005 --workers 3 --timeout 120
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

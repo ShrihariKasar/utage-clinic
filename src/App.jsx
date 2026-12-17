@@ -82,6 +82,13 @@ export default function App() {
     localStorage.removeItem('uh_refresh_token');
     localStorage.removeItem('uh_user');
     localStorage.removeItem('uh_clinic');
+    localStorage.removeItem('uh_sa_nav');
+    localStorage.removeItem('uh_sa_settings_tab');
+    localStorage.removeItem('uh_sa_center_id');
+    localStorage.removeItem('uh_sa_patient_id');
+    localStorage.removeItem('uh_dash_tab');
+    localStorage.removeItem('uh_dash_account_patient_id');
+    localStorage.removeItem('uh_dash_visit_appt');
     setUser(null);
     setSelectedClinic(null);
     window.history.replaceState({}, '', '/');

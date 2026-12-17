@@ -78,7 +78,7 @@ const NAV_ITEMS = [
 ];
 
 export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout }) {
-  const [activeNav, setActiveNav] = useState('dashboard');
+  const [activeNav, setActiveNav] = useState(() => localStorage.getItem('uh_sa_nav') || 'dashboard');
   const [clinics, setClinics] = useState([]);
   const [selectedCenter, setSelectedCenter] = useState(null);
   const [centerAdmins, setCenterAdmins] = useState([]);
@@ -136,7 +136,9 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   const [doctorFormsModalOpen, setDoctorFormsModalOpen] = useState(false);
   const [selectedDocForForms, setSelectedDocForForms] = useState(null);
   const [addDoctorModalOpen, setAddDoctorModalOpen] = useState(false);
-  const [settingsSubTab, setSettingsSubTab] = useState('admins');
+  const [settingsSubTab, setSettingsSubTab] = useState(
+    () => localStorage.getItem('uh_sa_settings_tab') || 'admins'
+  );
   const [doctorsRefreshKey, setDoctorsRefreshKey] = useState(0);
   const [leftCollapsed, setLeftCollapsed] = useState(true);
   const [rightCollapsed, setRightCollapsed] = useState(true);
@@ -150,6 +152,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
 
   const openPatientHistory = async (patientId) => {
     if (!patientId) return;
+    localStorage.setItem('uh_sa_patient_id', String(patientId));
     setPatientHistoryModal({ open: true, loading: true, data: null, error: '' });
     try {
       const payload = await fetchPatientAccount(patientId);
@@ -163,6 +166,27 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
       });
     }
   };
+
+  useEffect(() => {
+    localStorage.setItem('uh_sa_nav', activeNav);
+  }, [activeNav]);
+
+  useEffect(() => {
+    localStorage.setItem('uh_sa_settings_tab', settingsSubTab);
+  }, [settingsSubTab]);
+
+  useEffect(() => {
+    if (selectedCenter?.id) {
+      localStorage.setItem('uh_sa_center_id', String(selectedCenter.id));
+    }
+  }, [selectedCenter?.id]);
+
+  useEffect(() => {
+    const savedPid = localStorage.getItem('uh_sa_patient_id');
+    if (savedPid) {
+      openPatientHistory(Number(savedPid));
+    }
+  }, []);
 
   // Load clinics & center admins initially
   useEffect(() => {
@@ -182,8 +206,12 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
         setFormAssignments(formRes?.assignments || []);
         setTemplates(tplList || []);
         if (clinicList?.length > 0) {
-          setSelectedCenter((prev) => prev || clinicList[0]);
-          setNewAdminClinicId(String(clinicList[0].id));
+          const savedCenterId = localStorage.getItem('uh_sa_center_id');
+          const matchedCenter = savedCenterId
+            ? clinicList.find((c) => String(c.id) === savedCenterId)
+            : null;
+          setSelectedCenter((prev) => prev || matchedCenter || clinicList[0]);
+          setNewAdminClinicId(String((matchedCenter || clinicList[0]).id));
         }
       })
       .finally(() => {
@@ -610,6 +638,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   type="button"
                   title={item.label}
                   onClick={() => {
+                    localStorage.removeItem('uh_sa_patient_id');
                     setActiveNav(item.key);
                     setPatientHistoryModal({ open: false, loading: false, data: null, error: '' });
                   }}
@@ -990,7 +1019,10 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
               <div>
                 <button
                   type="button"
-                  onClick={() => setPatientHistoryModal({ open: false, loading: false, data: null, error: '' })}
+                  onClick={() => {
+                    localStorage.removeItem('uh_sa_patient_id');
+                    setPatientHistoryModal({ open: false, loading: false, data: null, error: '' });
+                  }}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',

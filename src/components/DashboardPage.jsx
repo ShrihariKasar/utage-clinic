@@ -108,7 +108,9 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
   }, []);
 
   const [selectedDate, setSelectedDate] = useState(todayIso);
-  const [activeCategory, setActiveCategory] = useState('overview');
+  const [activeCategory, setActiveCategory] = useState(
+    () => localStorage.getItem('uh_dash_tab') || 'overview'
+  );
   const [statusFilter, setStatusFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [dashboardData, setDashboardData] = useState({
@@ -131,8 +133,38 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [reportsModalOpen, setReportsModalOpen] = useState(false);
   const [activeSession, setActiveSession] = useState(null);
-  const [visitPadAppointment, setVisitPadAppointment] = useState(null);
-  const [accountPatientId, setAccountPatientId] = useState(null);
+  const [visitPadAppointment, setVisitPadAppointment] = useState(() => {
+    try {
+      const raw = localStorage.getItem('uh_dash_visit_appt');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [accountPatientId, setAccountPatientId] = useState(() => {
+    const raw = localStorage.getItem('uh_dash_account_patient_id');
+    return raw ? Number(raw) : null;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('uh_dash_tab', activeCategory);
+  }, [activeCategory]);
+
+  useEffect(() => {
+    if (visitPadAppointment) {
+      localStorage.setItem('uh_dash_visit_appt', JSON.stringify(visitPadAppointment));
+    } else {
+      localStorage.removeItem('uh_dash_visit_appt');
+    }
+  }, [visitPadAppointment]);
+
+  useEffect(() => {
+    if (accountPatientId) {
+      localStorage.setItem('uh_dash_account_patient_id', String(accountPatientId));
+    } else {
+      localStorage.removeItem('uh_dash_account_patient_id');
+    }
+  }, [accountPatientId]);
   const [updatingId, setUpdatingId] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
   const [addDocOpen, setAddDocOpen] = useState(false);
