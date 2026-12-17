@@ -149,6 +149,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
     data: null,
     error: '',
   });
+  const [patientDetailFilter, setPatientDetailFilter] = useState('all');
 
   const openPatientHistory = async (patientId) => {
     if (!patientId) return;
@@ -1056,13 +1057,42 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   </div>
                 )}
               </div>
-              {patientHistoryModal.data?.patient?.blood_group && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span style={{ padding: '6px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.14)', fontSize: '12px', fontWeight: 700 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                {patientHistoryModal.data?.patient?.blood_group && (
+                  <span style={{ padding: '6px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.14)', fontSize: '12px', fontWeight: 700, marginRight: '4px' }}>
                     Blood Group: {patientHistoryModal.data.patient.blood_group}
                   </span>
-                </div>
-              )}
+                )}
+                {[
+                  { key: 'all', label: 'All' },
+                  { key: 'history', label: 'Visit History' },
+                  { key: 'lab', label: 'Lab & Tests' },
+                  { key: 'therapy', label: 'Therapy Sessions' },
+                  { key: 'ai', label: 'AI Summary' },
+                  { key: 'billing', label: 'Billing' },
+                ].map((flt) => {
+                  const active = patientDetailFilter === flt.key;
+                  return (
+                    <button
+                      key={flt.key}
+                      type="button"
+                      onClick={() => setPatientDetailFilter(flt.key)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '999px',
+                        border: active ? '1px solid #34d399' : '1px solid rgba(255,255,255,0.25)',
+                        background: active ? '#10b981' : 'rgba(255,255,255,0.1)',
+                        color: '#ffffff',
+                        fontSize: '12px',
+                        fontWeight: active ? 700 : 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {flt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {patientHistoryModal.loading ? (
@@ -1123,6 +1153,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                     </div>
 
                     {/* Full Demographics & Contact Details */}
+                    {patientDetailFilter === 'all' && (
                     <div style={cardStyle}>
                       <h3 style={{ ...sectionTitleStyle, marginBottom: '10px' }}>Patient Profile &amp; Contact Details</h3>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px', fontSize: '13px', color: '#334155' }}>
@@ -1146,8 +1177,66 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                         )}
                       </div>
                     </div>
+                    )}
+
+                    {/* Lab & Tests Filtered Card */}
+                    {patientDetailFilter === 'lab' && (
+                      <div style={cardStyle}>
+                        <h3 style={{ ...sectionTitleStyle, marginBottom: '10px' }}>
+                          Lab Tests &amp; Referrals ({chronologicalVisits.filter((v) => v.tests_requested || v.referred_to).length})
+                        </h3>
+                        {chronologicalVisits.filter((v) => v.tests_requested || v.referred_to).length === 0 ? (
+                          <div style={{ fontSize: '13px', color: '#64748b' }}>No lab tests or referrals recorded for this patient.</div>
+                        ) : (
+                          <div style={{ display: 'grid', gap: '10px' }}>
+                            {chronologicalVisits
+                              .filter((v) => v.tests_requested || v.referred_to)
+                              .map((v, idx) => (
+                                <div key={v.id} style={{ padding: '10px 14px', borderRadius: '10px', border: '1px solid #e2e8f0', borderLeft: '4px solid #7c3aed', background: '#faf5ff', fontSize: '13px', display: 'grid', gap: '4px' }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                                    <strong style={{ color: '#5b21b6' }}>Visit #{v.visit_number || idx + 1} • {v.visit_date}</strong>
+                                    <span style={{ fontSize: '12px', color: '#64748b' }}>Doctor: {v.doctor_name}</span>
+                                  </div>
+                                  {v.tests_requested && <div><strong>Tests Requested:</strong> {v.tests_requested}</div>}
+                                  {v.referred_to && <div><strong>Referred To:</strong> {v.referred_to}</div>}
+                                </div>
+                              ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Therapy Sessions Filtered Card */}
+                    {patientDetailFilter === 'therapy' && (
+                      <div style={cardStyle}>
+                        <h3 style={{ ...sectionTitleStyle, marginBottom: '10px' }}>
+                          Therapy &amp; Assessment Sessions ({chronologicalAppts.length})
+                        </h3>
+                        {chronologicalAppts.length === 0 ? (
+                          <div style={{ fontSize: '13px', color: '#64748b' }}>No therapy sessions found.</div>
+                        ) : (
+                          <div style={{ display: 'grid', gap: '8px' }}>
+                            {chronologicalAppts.map((a) => (
+                              <div key={a.id} style={{ padding: '10px 14px', borderRadius: '10px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0284c7', background: '#f0f9ff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '13px' }}>
+                                <div>
+                                  <div style={{ fontWeight: 700, color: '#0369a1' }}>
+                                    {a.scheduled_date} {a.scheduled_time?.slice(0, 5)} • {a.category_label}
+                                  </div>
+                                  <div style={{ color: '#1e293b', marginTop: '2px' }}>
+                                    {a.purpose_display || a.chief_complaint || 'Therapy Session'} • <strong>Doctor:</strong> {a.doctor_name}
+                                  </div>
+                                  {a.notes && <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>Notes: {a.notes}</div>}
+                                </div>
+                                <StatusBadge status={a.status} />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* AI Summarized Clinical Data */}
+                    {(patientDetailFilter === 'all' || patientDetailFilter === 'ai') && (
                     <div style={{ ...cardStyle, borderColor: '#bae6fd' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                         <Sparkles size={17} color="#0284c7" />
@@ -1198,8 +1287,10 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                         </div>
                       )}
                     </div>
+                    )}
 
                     {/* Clinical Visit History (1st Visit to Latest) */}
+                    {(patientDetailFilter === 'all' || patientDetailFilter === 'history') && (
                     <div style={cardStyle}>
                       <h3 style={{ ...sectionTitleStyle, marginBottom: '10px' }}>
                         Clinical Visit History (1st Visit to Latest) ({chronologicalVisits.length})
@@ -1239,8 +1330,10 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                         </div>
                       )}
                     </div>
+                    )}
 
                     {/* All Appointments & Tele-Consults (1st to Latest) */}
+                    {(patientDetailFilter === 'all' || patientDetailFilter === 'history') && (
                     <div style={cardStyle}>
                       <h3 style={{ ...sectionTitleStyle, marginBottom: '10px' }}>
                         All Appointments &amp; Tele-Consults (1st to Latest) ({chronologicalAppts.length})
@@ -1277,9 +1370,10 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                         </div>
                       )}
                     </div>
+                    )}
 
                     {/* Billing Invoices & Reminders */}
-                    {(bills.length > 0 || reminders.length > 0) && (
+                    {(patientDetailFilter === 'all' || patientDetailFilter === 'billing') && (bills.length > 0 || reminders.length > 0) && (
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
                         <div style={cardStyle}>
                           <h3 style={{ ...sectionTitleStyle, marginBottom: '10px' }}>Billing &amp; Invoices ({bills.length})</h3>
