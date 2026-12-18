@@ -391,24 +391,6 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
                 </div>
                 <div style={{ lineHeight: 1.15 }}>
                   <div style={{ fontSize: '13.5px', fontWeight: 700 }}>KindleCare</div>
-                  <div
-                    style={{
-                      display: 'inline-block',
-                      marginTop: '2px',
-                      background: '#f5c451',
-                      color: '#1e293b',
-                      fontSize: '8.5px',
-                      fontWeight: 800,
-                      padding: '1px 5px',
-                      borderRadius: '4px',
-                    }}
-                  >
-                    {user?.role === 'super_admin'
-                      ? 'CLINICAL PORTAL'
-                      : user?.role === 'center_admin'
-                      ? 'CENTER ADMIN'
-                      : 'DOCTOR PORTAL'}
-                  </div>
                 </div>
               </div>
             )}
@@ -664,27 +646,8 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
               <Plus size={17} strokeWidth={3} color="#ffffff" />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
-              <span style={{ fontSize: '14px', fontWeight: 700, letterSpacing: '-0.01em' }}>
+              <span style={{ fontSize: '15px', fontWeight: 700, letterSpacing: '-0.01em' }}>
                 KindleCare
-              </span>
-              <span
-                style={{
-                  alignSelf: 'flex-start',
-                  marginTop: '2px',
-                  background: '#f5c451',
-                  color: '#1e293b',
-                  fontSize: '9px',
-                  fontWeight: 800,
-                  padding: '1px 6px',
-                  borderRadius: '4px',
-                  letterSpacing: '0.03em',
-                }}
-              >
-                {user?.role === 'super_admin'
-                  ? 'CLINICAL PORTAL'
-                  : user?.role === 'center_admin'
-                  ? 'CENTER ADMIN PORTAL'
-                  : 'DOCTOR PORTAL'}
               </span>
             </div>
           </motion.div>

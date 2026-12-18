@@ -128,20 +128,6 @@ export default function LoginPage({ onLoginSuccess }) {
               <span style={{ fontSize: '21px', fontWeight: 700, letterSpacing: '-0.02em' }}>
                 KindleCare
               </span>
-              <span
-                style={{
-                  background: 'linear-gradient(135deg, #f6c945, #eab308)',
-                  color: '#1e293b',
-                  fontSize: '11px',
-                  fontWeight: 800,
-                  padding: '2px 8px',
-                  borderRadius: '6px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                }}
-              >
-                Portal
-              </span>
             </div>
             <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.68)' }}>
               Child Development &amp; Multidisciplinary Network
