@@ -2188,21 +2188,13 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                   type="button"
                   disabled={saving}
                   onClick={() => handleComplete(null)}
-                  style={secondaryBtnStyle}
-                >
-                  {saving ? 'Saving...' : 'Save'}
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => handleComplete('reviewed')}
                   style={{
                     ...primaryBtnStyle,
                     background: 'linear-gradient(135deg, #059669, #00b894)',
                   }}
                 >
                   <CheckCircle2 size={16} />
-                  {saving ? 'Saving...' : 'Mark Reviewed'}
+                  {saving ? 'Saving...' : 'Save'}
                 </button>
               </div>
             </div>

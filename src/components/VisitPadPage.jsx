@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
+  BookOpen,
   ClipboardList,
   FileCheck,
   FileText,
@@ -56,6 +57,7 @@ function ordinal(n) {
 export default function VisitPadPage({
   appointment,
   refreshKey = 0,
+  openCreateVisitKey = 0,
   onBack,
   onOpenAIScribe,
   onVisitSaved,
@@ -66,6 +68,8 @@ export default function VisitPadPage({
   const [showAllDates, setShowAllDates] = useState(false);
   const [activeRail, setActiveRail] = useState('Case History');
   const [creatingVisit, setCreatingVisit] = useState(false);
+  const [templateToApply, setTemplateToApply] = useState(null);
+  const [pendingDeleteTplIdx, setPendingDeleteTplIdx] = useState(null);
   const [tagInputOpen, setTagInputOpen] = useState(false);
   const [newTagText, setNewTagText] = useState('');
   const [actionToast, setActionToast] = useState('');
@@ -102,6 +106,13 @@ export default function VisitPadPage({
   useEffect(() => {
     loadVisitPad();
   }, [loadVisitPad, refreshKey]);
+
+  useEffect(() => {
+    if (openCreateVisitKey > 0) {
+      setActiveRail('Case History');
+      setCreatingVisit(true);
+    }
+  }, [openCreateVisitKey]);
 
   const showToast = (msg) => {
     setActionToast(msg);
@@ -236,6 +247,7 @@ export default function VisitPadPage({
     { label: 'Tests', icon: FlaskConical },
     { label: 'Forms', icon: FileCheck },
     { label: 'Patient Logs', icon: History },
+    { label: 'Saved Template', icon: BookOpen },
   ];
 
   return (
@@ -493,8 +505,15 @@ export default function VisitPadPage({
               visitNumber={visitSummary.visit_number}
               latestVisit={pastVisits[0] || null}
               aiSummary={data?.appointment?.ai_summary || null}
+              aiNotes={data?.appointment?.notes || ''}
+              initialTemplate={templateToApply}
               saving={savingVisit}
-              onViewPast={() => setCreatingVisit(false)}
+              onSaveForms={assignedForms.length > 0 ? handleSaveAssignedForms : null}
+              savingForms={savingForms}
+              onViewPast={() => {
+                setTemplateToApply(null);
+                setCreatingVisit(false);
+              }}
               onSaveVisit={handleSaveNewVisit}
               onNotify={showToast}
             />
@@ -670,6 +689,18 @@ export default function VisitPadPage({
                 setSelectedVisitId(visitId);
                 setActiveRail('Case History');
               }}
+              onBack={() => setActiveRail('Case History')}
+            />
+          ) : activeRail === 'Saved Template' ? (
+            <SavedTemplatesPanel
+              onApplyTemplate={(tpl) => {
+                setTemplateToApply(tpl);
+                setActiveRail('Case History');
+                setCreatingVisit(true);
+                showToast('Template loaded into Create New Visit.');
+              }}
+              onRequestDelete={(idx) => setPendingDeleteTplIdx(idx)}
+              deleteTrigger={pendingDeleteTplIdx}
               onBack={() => setActiveRail('Case History')}
             />
           ) : (
@@ -940,6 +971,31 @@ export default function VisitPadPage({
           }
         }}
       />
+      <DeleteConfirmModal
+        isOpen={pendingDeleteTplIdx !== null}
+        title="Delete Saved Template"
+        message="Do you really want to delete this saved visit template?"
+        onCancel={() => setPendingDeleteTplIdx(null)}
+        onConfirm={() => {
+          const idx = pendingDeleteTplIdx;
+          setPendingDeleteTplIdx(null);
+          try {
+            const list = JSON.parse(localStorage.getItem('uh_visit_templates') || '[]');
+            const next = Array.isArray(list) ? list.filter((_, i) => i !== idx) : [];
+            localStorage.setItem('uh_visit_templates', JSON.stringify(next));
+            if (next.length === 0) {
+              localStorage.removeItem('uh_visit_template');
+            } else {
+              localStorage.setItem('uh_visit_template', JSON.stringify(next[0]));
+            }
+            showToast('Saved template deleted.');
+          } catch {
+            localStorage.removeItem('uh_visit_template');
+            localStorage.removeItem('uh_visit_templates');
+            showToast('Saved template deleted.');
+          }
+        }}
+      />
     </div>
   );
 }
@@ -1066,29 +1122,29 @@ function AssignedDoctorFormsPanel({
 
   return (
     <div style={{ display: 'grid', gap: '14px' }}>
-      <div
-        style={{
-          background: '#ffffff',
-          border: '1px solid #d5dde7',
-          borderRadius: '10px',
-          padding: '12px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          flexWrap: 'wrap',
-        }}
-      >
-        <div>
-          <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0f172a' }}>
-            Assigned Clinical Forms ({assignedForms.length})
+      {!inlineMode && (
+        <div
+          style={{
+            background: '#ffffff',
+            border: '1px solid #d5dde7',
+            borderRadius: '10px',
+            padding: '12px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0f172a' }}>
+              Assigned Clinical Forms ({assignedForms.length})
+            </div>
+            <div style={{ fontSize: '12px', color: '#64748b' }}>
+              Saved responses for {patient.full_name} ({patient.patient_code}) automatically carry forward to future visits.
+            </div>
           </div>
-          <div style={{ fontSize: '12px', color: '#64748b' }}>
-            Saved responses for {patient.full_name} ({patient.patient_code}) automatically carry forward to future visits.
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {!inlineMode && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
               type="button"
               onClick={onBack}
@@ -1106,29 +1162,29 @@ function AssignedDoctorFormsPanel({
             >
               Back to Case History
             </button>
-          )}
-          {assignedForms.length > 0 && (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={onSaveForms}
-              style={{
-                height: '34px',
-                padding: '0 14px',
-                borderRadius: '8px',
-                border: 'none',
-                background: '#059669',
-                color: '#ffffff',
-                fontSize: '12.5px',
-                fontWeight: 700,
-                cursor: saving ? 'wait' : 'pointer',
-              }}
-            >
-              {saving ? 'Saving...' : 'Save Form for Patient'}
-            </button>
-          )}
+            {assignedForms.length > 0 && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={onSaveForms}
+                style={{
+                  height: '34px',
+                  padding: '0 14px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: '#059669',
+                  color: '#ffffff',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: saving ? 'wait' : 'pointer',
+                }}
+              >
+                {saving ? 'Saving...' : 'Save Form for Patient'}
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {assignedForms.length === 0 ? (
         <div
@@ -1770,6 +1826,107 @@ function VisitLogsPanel({ patient, appointment, pastVisits, visitSummary, onSele
           ))
         )}
       </div>
+    </div>
+  );
+}
+
+function SavedTemplatesPanel({ onApplyTemplate, onRequestDelete, deleteTrigger, onBack }) {
+  const [templates, setTemplates] = useState([]);
+
+  useEffect(() => {
+    try {
+      const list = JSON.parse(localStorage.getItem('uh_visit_templates') || '[]');
+      if (Array.isArray(list) && list.length > 0) {
+        setTemplates(list);
+        return;
+      }
+      const single = localStorage.getItem('uh_visit_template');
+      if (single) {
+        const parsed = JSON.parse(single);
+        setTemplates([{ name: 'Saved Visit Template', ...parsed }]);
+        return;
+      }
+    } catch {
+      // ignore
+    }
+    setTemplates([]);
+  }, [deleteTrigger]);
+
+  return (
+    <div style={{ display: 'grid', gap: '14px' }}>
+      <div style={{ background: '#ffffff', border: '1px solid #d5dde7', borderRadius: '10px', padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0f172a' }}>
+            Saved Templates ({templates.length})
+          </div>
+          <div style={{ fontSize: '12px', color: '#64748b' }}>
+            Templates saved from Create New Visit. Click Apply to load directly into a new consultation.
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onBack}
+          style={{ height: '34px', padding: '0 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+        >
+          Back to Case History
+        </button>
+      </div>
+
+      {templates.length === 0 ? (
+        <div style={{ background: '#ffffff', border: '1px solid #d5dde7', borderRadius: '10px', padding: '28px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+          No saved templates yet. Open <strong>Case History -&gt; Create New Visit</strong> and click <strong>Save as template</strong> to save one here.
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: '12px' }}>
+          {templates.map((tpl, idx) => (
+            <div
+              key={`${tpl.name || 'tpl'}-${idx}`}
+              style={{
+                background: '#ffffff',
+                border: '1px solid #d5dde7',
+                borderRadius: '10px',
+                padding: '14px 16px',
+                display: 'grid',
+                gap: '8px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f2544' }}>
+                    {tpl.name || `Saved Template #${idx + 1}`}
+                  </div>
+                  {tpl.saved_at && (
+                    <div style={{ fontSize: '11px', color: '#64748b' }}>Saved: {tpl.saved_at}</div>
+                  )}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => onApplyTemplate(tpl)}
+                    style={{ padding: '6px 12px', borderRadius: '7px', border: 'none', background: '#059669', color: '#ffffff', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                  >
+                    Apply to New Visit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRequestDelete(idx)}
+                    style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+              <div style={{ fontSize: '12.5px', color: '#334155', display: 'grid', gap: '4px', background: '#f8fafc', padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                <div><strong>Complaints:</strong> {(tpl.complaints || []).join(', ') || '--'}</div>
+                <div><strong>Diagnosis:</strong> {(tpl.diagnosis || []).join(', ') || '--'}</div>
+                <div><strong>Medicines ({(tpl.prescriptions || []).length}):</strong> {(tpl.prescriptions || []).map((m) => m.medicine).filter(Boolean).join(', ') || '--'}</div>
+                <div><strong>Advice:</strong> {tpl.advice || '--'}</div>
+                <div><strong>Tests:</strong> {(tpl.tests || []).join(', ') || '--'}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

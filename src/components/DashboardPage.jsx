@@ -169,6 +169,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
   const [updatingId, setUpdatingId] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
   const [visitPadRefreshKey, setVisitPadRefreshKey] = useState(0);
+  const [openCreateVisitKey, setOpenCreateVisitKey] = useState(0);
   const [addDocOpen, setAddDocOpen] = useState(false);
   const [gridHoverOpen, setGridHoverOpen] = useState(false);
   const [formsModalOpen, setFormsModalOpen] = useState(false);
@@ -1037,6 +1038,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
         <VisitPadPage
           appointment={visitPadAppointment}
           refreshKey={visitPadRefreshKey}
+          openCreateVisitKey={openCreateVisitKey}
           onBack={() => setVisitPadAppointment(null)}
           onOpenAIScribe={(appt) => setActiveSession(appt)}
           onVisitSaved={loadDashboard}
@@ -1872,6 +1874,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
         onUpdated={() => {
           loadDashboard();
           setVisitPadRefreshKey((k) => k + 1);
+          setOpenCreateVisitKey((k) => k + 1);
         }}
       />
 

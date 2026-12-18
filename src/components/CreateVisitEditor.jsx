@@ -85,7 +85,11 @@ export default function CreateVisitEditor({
   visitNumber,
   latestVisit,
   aiSummary = null,
+  aiNotes = '',
+  initialTemplate = null,
   saving,
+  onSaveForms = null,
+  savingForms = false,
   onViewPast,
   onSaveVisit,
   onNotify,
@@ -116,6 +120,8 @@ export default function CreateVisitEditor({
   const [extraReferrals, setExtraReferrals] = useState([]);
 
   const [language, setLanguage] = useState('English');
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  const [availableTemplates, setAvailableTemplates] = useState([]);
 
   const applyVisitData = (visit) => {
     if (!visit) return;
@@ -151,26 +157,65 @@ export default function CreateVisitEditor({
   };
 
   useEffect(() => {
-    if (latestVisit) {
-      applyVisitData(latestVisit);
-    }
-  }, [latestVisit]);
+    if (!initialTemplate) return;
+    setComplaintChips(initialTemplate.complaints || []);
+    setDiagnosisChips(initialTemplate.diagnosis || []);
+    setRxRows(initialTemplate.prescriptions?.length ? initialTemplate.prescriptions : [{ ...EMPTY_ROW }]);
+    setAdvice(initialTemplate.advice || '');
+    setTestChips(initialTemplate.tests || []);
+  }, [initialTemplate]);
 
   useEffect(() => {
-    if (!aiSummary || typeof aiSummary !== 'object' || Object.keys(aiSummary).length === 0) return;
-    if (Array.isArray(aiSummary.chief_complaints) && aiSummary.chief_complaints.length > 0) {
-      setComplaintChips((prev) => Array.from(new Set([...prev, ...aiSummary.chief_complaints])));
+    const hasAi = aiSummary && typeof aiSummary === 'object' && Object.keys(aiSummary).length > 0;
+    if (!hasAi && !aiNotes) return;
+    if (hasAi) {
+      setComplaintChips(
+        Array.isArray(aiSummary.chief_complaints) && aiSummary.chief_complaints.length > 0
+          ? aiSummary.chief_complaints
+          : ['No']
+      );
+      const diagList =
+        Array.isArray(aiSummary.diagnosis) && aiSummary.diagnosis.length > 0
+          ? aiSummary.diagnosis
+          : aiSummary.concise_summary
+          ? [aiSummary.concise_summary]
+          : ['No'];
+      setDiagnosisChips(diagList);
+
+      if (Array.isArray(aiSummary.prescriptions) && aiSummary.prescriptions.length > 0) {
+        setRxRows(aiSummary.prescriptions);
+      }
+
+      const testsList =
+        Array.isArray(aiSummary.tests_requested) && aiSummary.tests_requested.length > 0
+          ? aiSummary.tests_requested
+          : Array.isArray(aiSummary.medications_and_therapy) && aiSummary.medications_and_therapy.length > 0
+          ? aiSummary.medications_and_therapy
+          : ['No'];
+      setTestChips(testsList);
+
+      setAdvice(aiSummary.follow_up_plan || aiNotes || 'No');
+
+      if (aiSummary.next_visit?.count) {
+        const unit = aiSummary.next_visit.unit || 'Days';
+        setNextVisitNum(String(aiSummary.next_visit.count));
+        setNextVisitUnit(unit);
+        setNextVisitDate(addTimeToDate(aiSummary.next_visit.count, unit));
+      }
+
+      if (aiSummary.referred_to?.doctor_name) {
+        setRefDoctor(aiSummary.referred_to.doctor_name);
+        if (aiSummary.referred_to.speciality) {
+          setRefSpeciality(aiSummary.referred_to.speciality);
+        }
+        if (aiSummary.referred_to.phone) {
+          setRefPhone(aiSummary.referred_to.phone);
+        }
+      }
+    } else if (aiNotes) {
+      setAdvice(aiNotes);
     }
-    if (aiSummary.concise_summary) {
-      setDiagnosisChips((prev) => (prev.length > 0 ? prev : [aiSummary.concise_summary]));
-    }
-    if (aiSummary.follow_up_plan || aiSummary.suggested_clinical_note) {
-      setAdvice((prev) => prev || aiSummary.follow_up_plan || aiSummary.suggested_clinical_note || '');
-    }
-    if (Array.isArray(aiSummary.medications_and_therapy) && aiSummary.medications_and_therapy.length > 0) {
-      setTestChips((prev) => Array.from(new Set([...prev, ...aiSummary.medications_and_therapy])));
-    }
-  }, [aiSummary]);
+  }, [aiSummary, aiNotes]);
 
   const handleChipKeyDown = (e, value, setValue, list, setList) => {
     if (e.key === 'Enter' || e.key === ',') {
@@ -183,41 +228,74 @@ export default function CreateVisitEditor({
     }
   };
 
+  const applySelectedTemplate = (tpl) => {
+    if (!tpl) return;
+    setComplaintChips(tpl.complaints || []);
+    setDiagnosisChips(tpl.diagnosis || []);
+    setRxRows(tpl.prescriptions?.length ? tpl.prescriptions : [{ ...EMPTY_ROW }]);
+    setAdvice(tpl.advice || '');
+    setTestChips(tpl.tests || []);
+    setTemplatePickerOpen(false);
+    onNotify?.(`Loaded "${tpl.name || 'Visit Template'}".`);
+  };
+
   const handleLoadTemplate = () => {
-    const saved = localStorage.getItem('uh_visit_template');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        setComplaintChips(parsed.complaints || []);
-        setDiagnosisChips(parsed.diagnosis || []);
-        setRxRows(parsed.prescriptions?.length ? parsed.prescriptions : [{ ...EMPTY_ROW }]);
-        setAdvice(parsed.advice || '');
-        setTestChips(parsed.tests || []);
-        onNotify?.('Loaded saved visit template.');
-        return;
-      } catch {
-        // Fallback to default template
+    const list = [];
+    try {
+      const savedList = JSON.parse(localStorage.getItem('uh_visit_templates') || '[]');
+      if (Array.isArray(savedList)) {
+        savedList.forEach((item, idx) => {
+          list.push({
+            id: `saved-${idx}`,
+            name: item.name || `Saved Template #${idx + 1}`,
+            source: item.saved_at ? `Saved ${item.saved_at}` : 'Saved Template',
+            ...item,
+          });
+        });
       }
+      if (list.length === 0) {
+        const single = localStorage.getItem('uh_visit_template');
+        if (single) {
+          const parsed = JSON.parse(single);
+          list.push({
+            id: 'saved-single',
+            name: parsed.name || 'Saved Visit Template',
+            source: 'Saved Template',
+            ...parsed,
+          });
+        }
+      }
+    } catch {
+      // ignore parse errors
     }
-    setComplaintChips(PEDIATRIC_TEMPLATE.complaints);
-    setDiagnosisChips(PEDIATRIC_TEMPLATE.diagnosis);
-    setRxRows(PEDIATRIC_TEMPLATE.prescriptions);
-    setAdvice(PEDIATRIC_TEMPLATE.advice);
-    setTestChips(PEDIATRIC_TEMPLATE.tests);
-    onNotify?.('Loaded Pediatric Visit Template.');
+    list.push({
+      id: 'default-pediatric',
+      name: 'Pediatric Neuro-Developmental Template',
+      source: 'Standard Clinical Template',
+      ...PEDIATRIC_TEMPLATE,
+    });
+    setAvailableTemplates(list);
+    setTemplatePickerOpen(true);
   };
 
   const handleSaveAsTemplate = () => {
-    localStorage.setItem(
-      'uh_visit_template',
-      JSON.stringify({
-        complaints: complaintChips,
-        diagnosis: diagnosisChips,
-        prescriptions: rxRows.filter((r) => r.medicine.trim()),
-        advice,
-        tests: testChips,
-      })
-    );
+    const tplObj = {
+      name: diagnosisChips[0] || complaintChips[0] || 'Saved Visit Template',
+      saved_at: new Date().toLocaleDateString('en-IN'),
+      complaints: complaintChips,
+      diagnosis: diagnosisChips,
+      prescriptions: rxRows.filter((r) => r.medicine.trim()),
+      advice,
+      tests: testChips,
+    };
+    localStorage.setItem('uh_visit_template', JSON.stringify(tplObj));
+    try {
+      const prevList = JSON.parse(localStorage.getItem('uh_visit_templates') || '[]');
+      const nextList = [tplObj, ...(Array.isArray(prevList) ? prevList : [])].slice(0, 20);
+      localStorage.setItem('uh_visit_templates', JSON.stringify(nextList));
+    } catch {
+      localStorage.setItem('uh_visit_templates', JSON.stringify([tplObj]));
+    }
     onNotify?.('Saved current visit setup as template.');
   };
 
@@ -1145,30 +1223,32 @@ export default function CreateVisitEditor({
           <Printer size={17} color="#475569" />
         </button>
 
-        <motion.button
-          type="button"
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          disabled={saving}
-          onClick={() => handleSubmit(false)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            height: '36px',
-            padding: '0 16px',
-            borderRadius: '6px',
-            border: 'none',
-            background: '#1d4ed8',
-            color: '#ffffff',
-            fontSize: '13px',
-            fontWeight: 600,
-            cursor: saving ? 'wait' : 'pointer',
-          }}
-        >
-          <Save size={14} />
-          {saving ? 'Saving...' : 'Save'}
-        </motion.button>
+        {onSaveForms && (
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            disabled={savingForms}
+            onClick={onSaveForms}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              height: '36px',
+              padding: '0 16px',
+              borderRadius: '6px',
+              border: '1px solid #059669',
+              background: '#ecfdf5',
+              color: '#047857',
+              fontSize: '13px',
+              fontWeight: 600,
+              cursor: savingForms ? 'wait' : 'pointer',
+            }}
+          >
+            <Save size={14} />
+            {savingForms ? 'Saving Form...' : 'Save Form for Patient'}
+          </motion.button>
+        )}
 
         <motion.button
           type="button"
@@ -1177,20 +1257,135 @@ export default function CreateVisitEditor({
           disabled={saving}
           onClick={() => handleSubmit(true)}
           style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
             height: '36px',
             padding: '0 18px',
             borderRadius: '6px',
             border: 'none',
-            background: '#ef4444',
+            background: '#059669',
             color: '#ffffff',
             fontSize: '13px',
             fontWeight: 600,
             cursor: saving ? 'wait' : 'pointer',
           }}
         >
-          End Consultation
+          <Save size={14} />
+          {saving ? 'Saving...' : 'Save & End Consultation'}
         </motion.button>
       </div>
+
+      {templatePickerOpen && (
+        <div
+          onClick={() => setTemplatePickerOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.55)',
+            backdropFilter: 'blur(3px)',
+            display: 'grid',
+            placeItems: 'center',
+            zIndex: 9999,
+            padding: '16px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '680px',
+              maxHeight: '84vh',
+              background: '#ffffff',
+              borderRadius: '14px',
+              boxShadow: '0 24px 60px rgba(15, 23, 42, 0.3)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                background: 'linear-gradient(135deg, #0f2544, #1e3a5f)',
+                color: '#ffffff',
+                padding: '14px 18px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14.5px', fontWeight: 700 }}>
+                <FolderOpen size={16} />
+                Select &amp; View Visit Template ({availableTemplates.length})
+              </div>
+              <button
+                type="button"
+                onClick={() => setTemplatePickerOpen(false)}
+                style={{
+                  background: 'rgba(255,255,255,0.14)',
+                  border: 'none',
+                  color: '#ffffff',
+                  borderRadius: '7px',
+                  width: '28px',
+                  height: '28px',
+                  display: 'grid',
+                  placeItems: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div style={{ padding: '16px', overflowY: 'auto', display: 'grid', gap: '12px' }}>
+              {availableTemplates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  style={{
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '10px',
+                    padding: '12px 14px',
+                    display: 'grid',
+                    gap: '8px',
+                    background: '#ffffff',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                    <div>
+                      <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f2544' }}>{tpl.name}</div>
+                      <div style={{ fontSize: '11px', color: '#64748b' }}>{tpl.source}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => applySelectedTemplate(tpl)}
+                      style={{
+                        padding: '6px 14px',
+                        borderRadius: '7px',
+                        border: 'none',
+                        background: '#059669',
+                        color: '#ffffff',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Select Template
+                    </button>
+                  </div>
+
+                  <div style={{ fontSize: '12px', color: '#334155', background: '#f8fafc', padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'grid', gap: '4px' }}>
+                    <div><strong>Complaints:</strong> {(tpl.complaints || []).join(', ') || '--'}</div>
+                    <div><strong>Diagnosis:</strong> {(tpl.diagnosis || []).join(', ') || '--'}</div>
+                    <div><strong>Medicines ({(tpl.prescriptions || []).length}):</strong> {(tpl.prescriptions || []).map((m) => `${m.medicine}${m.dosage ? ` (${m.dosage})` : ''}`).filter(Boolean).join(', ') || '--'}</div>
+                    <div><strong>Advice:</strong> {tpl.advice || '--'}</div>
+                    <div><strong>Tests:</strong> {(tpl.tests || []).join(', ') || '--'}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 }
