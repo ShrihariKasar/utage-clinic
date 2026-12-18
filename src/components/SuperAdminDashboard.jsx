@@ -136,8 +136,8 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   const [consultSearch, setConsultSearch] = useState('');
   const [loadingConsults, setLoadingConsults] = useState(false);
 
-  // Telecom Appointments tab state
-  const [apptDate, setApptDate] = useState(todayISO);
+  // Telecom Appointments tab state (no date filter by default; latest entries first)
+  const [apptDate, setApptDate] = useState('');
   const [apptCategory, setApptCategory] = useState('tele_consult');
   const [apptSearch, setApptSearch] = useState('');
   const [appointments, setAppointments] = useState([]);
@@ -433,7 +433,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
     try {
       const res = await fetchDashboard({
         clinicId: selectedCenter.id,
-        date: apptDate,
+        date: apptDate || 'all',
         category: activeNav === 'appointments' ? 'appointment' : apptCategory,
         search: apptSearch,
       });
@@ -2066,6 +2066,15 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   onChange={(e) => setApptDate(e.target.value)}
                   style={filterInputStyle}
                 />
+                {apptDate && (
+                  <button
+                    type="button"
+                    onClick={() => setApptDate('')}
+                    style={{ ...refreshBtnStyle, color: '#dc2626', borderColor: '#fecaca' }}
+                  >
+                    All Dates
+                  </button>
+                )}
                 <input
                   value={apptSearch}
                   onChange={(e) => setApptSearch(e.target.value)}
@@ -2080,10 +2089,13 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             </div>
 
             {loadingAppts ? (
-              <div style={{ fontSize: '13px', color: '#64748b' }}>Loading {apptCategory === 'tele_consult' ? 'tele consults' : 'appointments'}...</div>
+              <div style={{ fontSize: '13px', color: '#64748b' }}>
+                Loading {activeNav === 'appointments' ? 'appointments' : 'tele consults'}...
+              </div>
             ) : appointments.length === 0 ? (
               <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
-                No {apptCategory === 'tele_consult' ? 'tele consults' : 'appointments'} scheduled for {apptDate} at this center.
+                No {activeNav === 'appointments' ? 'appointments' : 'tele consults'} found
+                {apptDate ? ` for ${apptDate}` : ''} at this center.
               </div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
