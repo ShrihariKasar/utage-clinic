@@ -27,6 +27,7 @@ import {
   sendPatientReminder,
   updatePatientDetails,
 } from '../api/client';
+import { CenterNotificationModal } from './CenterActionModal';
 
 const SERVICE_CATALOG = [
   { name: 'Neuro Consultation', price: 900 },
@@ -386,9 +387,25 @@ function AnimatedBarChart({ series }) {
 
 export default function PatientAccountPage({
   patientId,
+  user,
   onClose,
   onOpenClinicalVisitPad,
 }) {
+  const effectiveUser = (() => {
+    if (user) return user;
+    try {
+      const raw = localStorage.getItem('uh_user');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  })();
+  const isDoctor = effectiveUser?.role === 'doctor';
+  const perms = effectiveUser?.permissions || {};
+  const canBilling = !isDoctor || perms.billing === true;
+  const canAppointments = !isDoctor || perms.appointments !== false;
+  const canConsultations = !isDoctor || perms.consultations !== false;
+  const canEdit = !isDoctor || perms.patients_export !== false;
   const [account, setAccount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('history');
@@ -442,6 +459,18 @@ export default function PatientAccountPage({
   useEffect(() => {
     loadAccount();
   }, [loadAccount]);
+
+  useEffect(() => {
+    const allowedKeys = [
+      ...(canConsultations ? ['history', 'visits', 'lab'] : []),
+      ...(canBilling ? ['add_bills', 'bills', 'paid'] : []),
+      ...(canAppointments ? ['appt'] : []),
+      ...(canEdit ? ['edit'] : []),
+    ];
+    if (allowedKeys.length > 0 && !allowedKeys.includes(activeTab)) {
+      setActiveTab(allowedKeys[0]);
+    }
+  }, [activeTab, canConsultations, canBilling, canAppointments, canEdit]);
 
   const handleSelectService = (val) => {
     setServiceName(val);
@@ -548,16 +577,17 @@ export default function PatientAccountPage({
   const initials = (patient.full_name || 'PT').slice(0, 2);
   const genderShort = (patient.gender || 'M')[0].toUpperCase();
 
-  const navTabs = [
-    { key: 'history', label: 'History', icon: History },
-    { key: 'add_bills', label: 'Add Bills', icon: FilePlus2 },
-    { key: 'appt', label: 'Appt', icon: Calendar },
-    { key: 'bills', label: 'Bills', icon: ListOrdered, hasDue: summary.due_count > 0 },
-    { key: 'paid', label: 'Paid', icon: Banknote },
-    { key: 'visits', label: 'Visits', icon: User },
-    { key: 'lab', label: 'Lab', icon: FlaskConical },
-    { key: 'edit', label: 'Edit', icon: Edit3 },
+  const allNavTabs = [
+    { key: 'history', label: 'History', icon: History, allowed: canConsultations },
+    { key: 'add_bills', label: 'Add Bills', icon: FilePlus2, allowed: canBilling },
+    { key: 'appt', label: 'Appt', icon: Calendar, allowed: canAppointments },
+    { key: 'bills', label: 'Bills', icon: ListOrdered, hasDue: summary.due_count > 0, allowed: canBilling },
+    { key: 'paid', label: 'Paid', icon: Banknote, allowed: canBilling },
+    { key: 'visits', label: 'Visits', icon: User, allowed: canConsultations },
+    { key: 'lab', label: 'Lab', icon: FlaskConical, allowed: canConsultations },
+    { key: 'edit', label: 'Edit', icon: Edit3, allowed: canEdit },
   ];
+  const navTabs = allNavTabs.filter((t) => t.allowed);
 
   return (
     <div style={{ width: '100%', padding: '14px 18px 30px', background: '#f1f5f9', minHeight: 'calc(100vh - 64px)' }}>
@@ -612,6 +642,24 @@ export default function PatientAccountPage({
                 >
                   Dashboard
                 </button>
+                {onOpenClinicalVisitPad && appointments.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenClinicalVisitPad(appointments[0])}
+                    style={{
+                      padding: '3px 11px',
+                      borderRadius: '5px',
+                      border: '1px solid rgba(52, 211, 153, 0.7)',
+                      background: '#059669',
+                      color: '#ffffff',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Open Visit Pad
+                  </button>
+                )}
               </div>
               <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.8)', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
                 <Phone size={11} />
@@ -710,7 +758,9 @@ export default function PatientAccountPage({
             gap: '12px',
           }}
         >
-          <motion.div
+          {canBilling && (
+            <>
+              <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             style={kpiCardStyle('#ecfdf5', '#a7f3d0')}
@@ -759,6 +809,64 @@ export default function PatientAccountPage({
               Across {bills.length} clinical invoices
             </div>
           </motion.div>
+            </>
+          )}
+
+          {!canBilling && (
+            <>
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                style={kpiCardStyle('#ecfdf5', '#a7f3d0')}
+              >
+                <div style={{ fontSize: '12px', fontWeight: 600, color: '#047857' }}>
+                  Total Clinical Visits
+                </div>
+                <div style={{ fontSize: '22px', fontWeight: 800, color: '#065f46', marginTop: '4px' }}>
+                  {visits.length}
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#059669', marginTop: '3px' }}>
+                  {appointments.length} total appointments
+                </div>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.05 }}
+                style={kpiCardStyle('#eff6ff', '#bfdbfe')}
+              >
+                <div style={{ fontSize: '12px', fontWeight: 600, color: '#1d4ed8' }}>
+                  Latest Visit &amp; AI Notes
+                </div>
+                <div style={{ fontSize: '20px', fontWeight: 800, color: '#1e3a8a', marginTop: '4px' }}>
+                  {visits[0]?.visit_date || patient.last_visit_date || '--'}
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#2563eb', marginTop: '3px' }}>
+                  {appointments.filter((a) => a.ai_summary && Object.keys(a.ai_summary).length > 0).length} AI clinical summaries
+                </div>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 }}
+                style={kpiCardStyle('#fffbeb', '#fde68a')}
+              >
+                <div style={{ fontSize: '12px', fontWeight: 600, color: '#b45309' }}>
+                  DPDP &amp; Age Status
+                </div>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: '#92400e', marginTop: '6px' }}>
+                  {patient.dpdp_consent_given ? 'Consent Verified' : 'Consent Recorded'}
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#b45309', marginTop: '3px' }}>
+                  {patient.guardian_verified
+                    ? `Guardian: ${patient.guardian_name || 'Verified'}`
+                    : `${patient.age || '--'} ${patient.age_unit || 'Yrs'} • ${patient.consent_version || 'DPDP-2023'}`}
+                </div>
+              </motion.div>
+            </>
+          )}
 
           <motion.div
             initial={{ opacity: 0, y: 8 }}
@@ -1528,35 +1636,10 @@ export default function PatientAccountPage({
         </div>
       </div>
 
-      {/* Toast */}
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            style={{
-              position: 'fixed',
-              bottom: '22px',
-              right: '22px',
-              background: '#243462',
-              color: '#ffffff',
-              padding: '11px 16px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '7px',
-              boxShadow: '0 12px 28px rgba(15, 23, 42, 0.28)',
-              zIndex: 80,
-            }}
-          >
-            <CheckCircle2 size={15} color="#34d399" />
-            <span>{toast}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <CenterNotificationModal
+        message={toast}
+        onClose={() => setToast('')}
+      />
     </div>
   );
 }

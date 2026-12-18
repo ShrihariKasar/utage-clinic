@@ -42,6 +42,7 @@ import {
   updateAppointmentStatus,
 } from '../api/client';
 import AddDoctorWizardModal from './AddDoctorWizardModal';
+import { CenterNotificationModal } from './CenterActionModal';
 import AppointmentsTableView from './AppointmentsTableView';
 import ClinicOverviewDashboard from './ClinicOverviewDashboard';
 import ConsultationsTableView from './ConsultationsTableView';
@@ -167,6 +168,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
   }, [accountPatientId]);
   const [updatingId, setUpdatingId] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
+  const [visitPadRefreshKey, setVisitPadRefreshKey] = useState(0);
   const [addDocOpen, setAddDocOpen] = useState(false);
   const [gridHoverOpen, setGridHoverOpen] = useState(false);
   const [formsModalOpen, setFormsModalOpen] = useState(false);
@@ -295,7 +297,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
     },
     {
       key: 'consult',
-      label: 'Consults',
+      label: 'Consultation',
       icon: Users,
       badge: dashboardData.tab_counts?.consults ?? 0,
       visible: hasPerm('consultations'),
@@ -388,7 +390,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
                   <Plus size={16} strokeWidth={3} color="#ffffff" />
                 </div>
                 <div style={{ lineHeight: 1.15 }}>
-                  <div style={{ fontSize: '13.5px', fontWeight: 700 }}>UtageHealthCare</div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 700 }}>KindleCare</div>
                   <div
                     style={{
                       display: 'inline-block',
@@ -663,7 +665,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
               <span style={{ fontSize: '14px', fontWeight: 700, letterSpacing: '-0.01em' }}>
-                UtageHealthCare
+                KindleCare
               </span>
               <span
                 style={{
@@ -984,8 +986,8 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
               type="button"
               whileHover={{ rotate: 90 }}
               transition={{ duration: 0.25 }}
-              onClick={() => setAddDocOpen(true)}
-              title="Quick Actions (Add Doc, Reports, Forms)"
+              onClick={() => setGridHoverOpen((v) => !v)}
+              title="Quick Actions"
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -1071,6 +1073,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
       {visitPadAppointment ? (
         <VisitPadPage
           appointment={visitPadAppointment}
+          refreshKey={visitPadRefreshKey}
           onBack={() => setVisitPadAppointment(null)}
           onOpenAIScribe={(appt) => setActiveSession(appt)}
           onVisitSaved={loadDashboard}
@@ -1078,6 +1081,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
       ) : accountPatientId ? (
         <PatientAccountPage
           patientId={accountPatientId}
+          user={user}
           onClose={() => setAccountPatientId(null)}
           onOpenClinicalVisitPad={(appt) => setVisitPadAppointment(appt)}
         />
@@ -1902,7 +1906,10 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
         key={activeSession?.id || 'none'}
         appointment={activeSession}
         onClose={() => setActiveSession(null)}
-        onUpdated={loadDashboard}
+        onUpdated={() => {
+          loadDashboard();
+          setVisitPadRefreshKey((k) => k + 1);
+        }}
       />
 
       <AddDoctorWizardModal
@@ -1956,7 +1963,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700 }}>
                 <FileText size={17} />
-                Clinical Forms ({centerForms.length})
+                Clinical Forms ({user?.role === 'doctor' ? (user?.assigned_forms || []).length : centerForms.length})
               </div>
               <button
                 type="button"
@@ -1990,7 +1997,12 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
                   <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     Assigned to {user?.full_name || 'You'} ({user.assigned_forms.length})
                   </div>
-                  {user.assigned_forms.map((af) => {
+                  {user.assigned_forms
+                    .filter((af) => {
+                      const q = formsSearch.trim().toLowerCase();
+                      return !q || (af.template_title || af.template_filename || '').toLowerCase().includes(q);
+                    })
+                    .map((af) => {
                     const enabledCnt = (af.field_config || []).filter((fc) => fc.enabled !== false).length;
                     return (
                       <div
@@ -2040,92 +2052,76 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
                 </div>
               )}
 
-              {loadingCenterForms ? (
-                <div style={{ fontSize: '13px', color: '#64748b' }}>Loading forms...</div>
-              ) : (
-                centerForms
-                  .filter((f) => {
-                    const q = formsSearch.trim().toLowerCase();
-                    return !q || f.title.toLowerCase().includes(q) || f.category.toLowerCase().includes(q);
-                  })
-                  .map((f) => (
-                    <div
-                      key={f.filename}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '10px',
-                        padding: '10px 12px',
-                        borderRadius: '10px',
-                        border: '1px solid #e2e8f0',
-                        background: '#ffffff',
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a' }}>{f.title}</div>
-                        <div style={{ fontSize: '11.5px', color: '#64748b' }}>
-                          {f.category} • {f.line_count} fields
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => downloadFormatTemplate(f.filename)}
+              {user?.role === 'doctor' && (user?.assigned_forms || []).length === 0 && (
+                <div style={{ padding: '24px', textAlign: 'center', fontSize: '13px', color: '#64748b' }}>
+                  No clinical forms are assigned to you yet. Super Admin can assign forms in Settings -&gt; Clinical Format Templates.
+                </div>
+              )}
+
+              {user?.role !== 'doctor' && (
+                loadingCenterForms ? (
+                  <div style={{ fontSize: '13px', color: '#64748b' }}>Loading forms...</div>
+                ) : (
+                  centerForms
+                    .filter((f) => {
+                      const q = formsSearch.trim().toLowerCase();
+                      return !q || f.title.toLowerCase().includes(q) || f.category.toLowerCase().includes(q);
+                    })
+                    .map((f) => (
+                      <div
+                        key={f.filename}
                         style={{
-                          height: '32px',
-                          padding: '0 12px',
-                          borderRadius: '8px',
-                          border: 'none',
-                          background: '#0f4c5c',
-                          color: '#ffffff',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          display: 'inline-flex',
+                          display: 'flex',
                           alignItems: 'center',
-                          gap: '5px',
-                          cursor: 'pointer',
-                          flexShrink: 0,
+                          justifyContent: 'space-between',
+                          gap: '10px',
+                          padding: '10px 12px',
+                          borderRadius: '10px',
+                          border: '1px solid #e2e8f0',
+                          background: '#ffffff',
                         }}
                       >
-                        <Download size={13} />
-                        Download
-                      </button>
-                    </div>
-                  ))
+                        <div>
+                          <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a' }}>{f.title}</div>
+                          <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                            {f.category} • {f.line_count} fields
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => downloadFormatTemplate(f.filename)}
+                          style={{
+                            height: '32px',
+                            padding: '0 12px',
+                            borderRadius: '8px',
+                            border: 'none',
+                            background: '#0f4c5c',
+                            color: '#ffffff',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Download size={13} />
+                          Download
+                        </button>
+                      </div>
+                    ))
+                )
               )}
             </div>
           </div>
         </div>
       )}
 
-      <AnimatePresence>
-        {toastMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
-            style={{
-              position: 'fixed',
-              bottom: '22px',
-              right: '22px',
-              background: '#1f2d52',
-              color: '#ffffff',
-              padding: '12px 18px',
-              borderRadius: '10px',
-              fontSize: '13px',
-              fontWeight: 600,
-              boxShadow: '0 14px 34px rgba(15, 23, 42, 0.25)',
-              zIndex: 80,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-          >
-            <CheckCircle2 size={16} color="#34d399" />
-            <span>{toastMessage}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <CenterNotificationModal
+        message={toastMessage}
+        onClose={() => setToastMessage('')}
+      />
       </div>
     </div>
   );

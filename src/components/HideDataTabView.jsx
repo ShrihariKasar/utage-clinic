@@ -15,6 +15,7 @@ import {
   fetchHiddenRanges,
   toggleHiddenRange,
 } from '../api/client';
+import { CenterNotificationModal, DeleteConfirmModal } from './CenterActionModal';
 
 function formatDashDate(isoDate) {
   if (!isoDate) return '--';
@@ -48,6 +49,7 @@ export default function HideDataTabView({ clinic, onRulesChanged }) {
   const fromDateRef = useRef(null);
   const toDateRef = useRef(null);
   const [toast, setToast] = useState('');
+  const [pendingDeleteRule, setPendingDeleteRule] = useState(null);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -121,12 +123,23 @@ export default function HideDataTabView({ clinic, onRulesChanged }) {
     onRulesChanged?.(res.active_count || 0);
   };
 
-  const handleDelete = async (rng) => {
-    const res = await deleteHiddenRange(clinic.id, rng.id);
-    setRanges(res.ranges || []);
-    setActiveCount(res.active_count || 0);
-    showToast('Hidden date rule removed.');
-    onRulesChanged?.(res.active_count || 0);
+  const handleDelete = (rng) => {
+    setPendingDeleteRule(rng);
+  };
+
+  const confirmDeleteRule = async () => {
+    if (!pendingDeleteRule) return;
+    try {
+      const res = await deleteHiddenRange(clinic.id, pendingDeleteRule.id);
+      setRanges(res.ranges || []);
+      setActiveCount(res.active_count || 0);
+      showToast('Hidden date rule removed.');
+      onRulesChanged?.(res.active_count || 0);
+    } catch {
+      showToast('Failed to remove hidden date rule.');
+    } finally {
+      setPendingDeleteRule(null);
+    }
   };
 
   return (
@@ -537,35 +550,21 @@ export default function HideDataTabView({ clinic, onRulesChanged }) {
         </div>
       </div>
 
-      {/* Toast */}
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            style={{
-              position: 'fixed',
-              bottom: '22px',
-              right: '22px',
-              background: '#1f2d52',
-              color: '#ffffff',
-              padding: '11px 16px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '7px',
-              boxShadow: '0 12px 28px rgba(15, 23, 42, 0.25)',
-              zIndex: 80,
-            }}
-          >
-            <CheckCircle2 size={15} color="#34d399" />
-            <span>{toast}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <CenterNotificationModal
+        message={toast}
+        onClose={() => setToast('')}
+      />
+      <DeleteConfirmModal
+        isOpen={Boolean(pendingDeleteRule)}
+        title="Delete Hidden Date Rule"
+        message={
+          pendingDeleteRule
+            ? `Do you really want to delete the hidden rule for ${formatDashDate(pendingDeleteRule.from_date)} to ${formatDashDate(pendingDeleteRule.to_date)}?`
+            : 'Do you really want to delete this rule?'
+        }
+        onCancel={() => setPendingDeleteRule(null)}
+        onConfirm={confirmDeleteRule}
+      />
     </div>
   );
 }

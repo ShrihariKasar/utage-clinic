@@ -65,12 +65,6 @@ export default function AppointmentsTableView({
   onDoctorAssign,
   showAssignedDoctor = false,
 }) {
-  const [draftDate, setDraftDate] = useState(selectedDate);
-
-  useEffect(() => {
-    setDraftDate(selectedDate);
-  }, [selectedDate]);
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -241,11 +235,15 @@ export default function AppointmentsTableView({
             }}
           >
             <Calendar size={14} color="#64748b" />
-            <span>{formatDashDate(draftDate)}</span>
+            <span>{formatDashDate(selectedDate)}</span>
             <input
               type="date"
-              value={draftDate}
-              onChange={(e) => e.target.value && setDraftDate(e.target.value)}
+              value={selectedDate}
+              onChange={(e) => {
+                if (e.target.value) {
+                  onDateApply(e.target.value);
+                }
+              }}
               aria-label="Appointment Date"
               style={{
                 position: 'absolute',
@@ -260,20 +258,7 @@ export default function AppointmentsTableView({
             type="button"
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.98 }}
-            onClick={() => onDateApply(draftDate)}
-            style={outlineBlueBtnStyle}
-          >
-            Set
-          </motion.button>
-
-          <motion.button
-            type="button"
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => {
-              setDraftDate(todayIso);
-              onDateApply(todayIso);
-            }}
+            onClick={() => onDateApply(todayIso)}
             style={outlineBlueBtnStyle}
           >
             Today
@@ -369,11 +354,9 @@ export default function AppointmentsTableView({
                 {appointments.map((appt, index) => {
                   const statusStyle = STATUS_STYLES[appt.status] || STATUS_STYLES.booked;
                   const normalizedStatus =
-                    appt.status === 'complete'
-                      ? 'reviewed'
-                      : appt.status === 'in_progress'
-                      ? 'on_going'
-                      : appt.status === 'pending'
+                    appt.status === 'reviewed' || appt.status === 'complete'
+                      ? 'complete'
+                      : appt.status === 'in_progress' || appt.status === 'on_going' || appt.status === 'pending'
                       ? 'booked'
                       : appt.status;
                   return (

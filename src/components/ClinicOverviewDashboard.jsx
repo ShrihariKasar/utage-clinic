@@ -697,7 +697,7 @@ export default function ClinicOverviewDashboard({
           <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
             {[
               { key: 'appointment', label: 'Appointments', icon: CalendarDays },
-              { key: 'consult', label: 'Consults', icon: Stethoscope },
+              { key: 'consult', label: 'Consultation', icon: Stethoscope },
               { key: 'tele_consult', label: 'Tele Consults', icon: Video },
             ].map((mode) => {
               const found = (charts.category_breakdown || []).find((c) => c.key === mode.key);
@@ -809,7 +809,7 @@ export default function ClinicOverviewDashboard({
               onClick={() => onNavigateTab('consult')}
               style={linkBtnStyle}
             >
-              Consults <ArrowRight size={13} />
+              Consultation <ArrowRight size={13} />
             </button>
           </div>
 

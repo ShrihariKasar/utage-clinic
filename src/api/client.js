@@ -260,4 +260,19 @@ export const updateDoctor = async (userId, payload) => {
   return data;
 };
 
+export const fetchSuperAdminAlerts = async () => {
+  const { data } = await api.get('/super-admin/alerts/');
+  return data;
+};
+
+export const updateSuperAdminAlerts = async (payload) => {
+  const { data } = await api.patch('/super-admin/alerts/', payload);
+  return data;
+};
+
+export const notifySuperAdmin = async (payload) => {
+  const { data } = await api.post('/alerts/notify-super-admin/', payload);
+  return data;
+};
+
 export default api;

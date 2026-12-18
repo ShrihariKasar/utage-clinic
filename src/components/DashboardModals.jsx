@@ -659,7 +659,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                         style={inputStyle}
                       >
                         <option value="appointment">Appointments</option>
-                        <option value="consult">Consults</option>
+                        <option value="consult">Consultation</option>
                         <option value="tele_consult">Tele Consults</option>
                       </select>
                     </div>
@@ -733,7 +733,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                   style={{ marginTop: '2px' }}
                 />
                 <span>
-                  Patient/Representative consents to clinical data processing under the <strong>DPDP Act, 2023</strong> &amp; UtageHealthCare Privacy Policy.
+                  Patient/Representative consents to clinical data processing under the <strong>DPDP Act, 2023</strong> &amp; KindleCare Privacy Policy.
                 </span>
               </label>
 
@@ -1360,11 +1360,11 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
     if (isRecording) stopMicrophone();
     setSaving(true);
     try {
-      await updateAppointmentStatus(appointment.id, {
-        status: statusValue,
-        notes,
-        transcript,
-      });
+      const payload = { notes, transcript };
+      if (statusValue) {
+        payload.status = statusValue;
+      }
+      await updateAppointmentStatus(appointment.id, payload);
       onUpdated();
       onClose();
     } finally {
@@ -2187,10 +2187,10 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => handleComplete('on_going')}
+                  onClick={() => handleComplete(null)}
                   style={secondaryBtnStyle}
                 >
-                  Save On-Going
+                  {saving ? 'Saving...' : 'Save'}
                 </button>
                 <button
                   type="button"

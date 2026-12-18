@@ -84,6 +84,7 @@ function addOffsetToToday(count, unit) {
 export default function CreateVisitEditor({
   visitNumber,
   latestVisit,
+  aiSummary = null,
   saving,
   onViewPast,
   onSaveVisit,
@@ -154,6 +155,22 @@ export default function CreateVisitEditor({
       applyVisitData(latestVisit);
     }
   }, [latestVisit]);
+
+  useEffect(() => {
+    if (!aiSummary || typeof aiSummary !== 'object' || Object.keys(aiSummary).length === 0) return;
+    if (Array.isArray(aiSummary.chief_complaints) && aiSummary.chief_complaints.length > 0) {
+      setComplaintChips((prev) => Array.from(new Set([...prev, ...aiSummary.chief_complaints])));
+    }
+    if (aiSummary.concise_summary) {
+      setDiagnosisChips((prev) => (prev.length > 0 ? prev : [aiSummary.concise_summary]));
+    }
+    if (aiSummary.follow_up_plan || aiSummary.suggested_clinical_note) {
+      setAdvice((prev) => prev || aiSummary.follow_up_plan || aiSummary.suggested_clinical_note || '');
+    }
+    if (Array.isArray(aiSummary.medications_and_therapy) && aiSummary.medications_and_therapy.length > 0) {
+      setTestChips((prev) => Array.from(new Set([...prev, ...aiSummary.medications_and_therapy])));
+    }
+  }, [aiSummary]);
 
   const handleChipKeyDown = (e, value, setValue, list, setList) => {
     if (e.key === 'Enter' || e.key === ',') {

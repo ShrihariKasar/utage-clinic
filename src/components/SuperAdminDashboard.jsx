@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
+  Bell,
   Building2,
   Calendar,
   CheckCircle2,
@@ -41,12 +42,15 @@ import {
   fetchDoctorFormAssignments,
   fetchFormatTemplates,
   fetchPatientAccount,
+  fetchSuperAdminAlerts,
   saveDoctorFormAssignment,
   updateCenterAdmin,
+  updateSuperAdminAlerts,
 } from '../api/client';
 import { ReportsModal } from './DashboardModals';
 import AddDoctorWizardModal from './AddDoctorWizardModal';
 import DoctorsManagementView from './DoctorsManagementView';
+import { CenterNotificationModal, DeleteConfirmModal } from './CenterActionModal';
 
 const todayISO = () => {
   const d = new Date();
@@ -73,7 +77,7 @@ const formatCurrency = (val) => {
 const NAV_ITEMS = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'appointments', label: 'Appointments', icon: Calendar },
-  { key: 'consultation', label: 'Consults', icon: Stethoscope },
+  { key: 'consultation', label: 'Consultation', icon: Stethoscope },
   { key: 'telecom_appointments', label: 'Tele Consults', icon: Video },
   { key: 'settings', label: 'Settings', icon: Settings },
 ];
@@ -139,6 +143,26 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   // Telecom Appointments tab state (no date filter by default; latest entries first)
   const [apptDate, setApptDate] = useState('');
   const [apptSearch, setApptSearch] = useState('');
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [alertsData, setAlertsData] = useState({ alerts: [], unread_count: 0, receive_alerts: true });
+  const [dismissedAlertIds, setDismissedAlertIds] = useState([]);
+  const [actionPopup, setActionPopup] = useState('');
+  const [pendingDeleteAssignmentId, setPendingDeleteAssignmentId] = useState(null);
+
+  const loadAlerts = useCallback(async () => {
+    try {
+      const res = await fetchSuperAdminAlerts();
+      if (res) setAlertsData(res);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAlerts();
+    const timer = setInterval(loadAlerts, 15000);
+    return () => clearInterval(timer);
+  }, [loadAlerts]);
   const [appointments, setAppointments] = useState([]);
   const [loadingAppts, setLoadingAppts] = useState(false);
 
@@ -734,17 +758,26 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
       });
       await loadFormAssignments();
       setAssignModalTemplate(null);
+      setActionPopup('Doctor form assignment & fields saved.');
     } finally {
       setSavingAssignment(false);
     }
   };
 
-  const handleDeleteAssignment = async (assignmentId) => {
+  const handleDeleteAssignment = (assignmentId) => {
+    setPendingDeleteAssignmentId(assignmentId);
+  };
+
+  const confirmDeleteAssignment = async () => {
+    if (!pendingDeleteAssignmentId) return;
     try {
-      await deleteDoctorFormAssignment(assignmentId);
+      await deleteDoctorFormAssignment(pendingDeleteAssignmentId);
       await loadFormAssignments();
+      setActionPopup('Form assignment deleted.');
     } catch {
-      // ignore
+      setActionPopup('Failed to delete form assignment.');
+    } finally {
+      setPendingDeleteAssignmentId(null);
     }
   };
 
@@ -808,7 +841,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '14.5px', fontWeight: 700, letterSpacing: '-0.01em' }}>
-                    UtageHealthCare
+                    KindleCare
                   </div>
                   <div
                     style={{
@@ -972,35 +1005,6 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   ? selectedCenter.name
                   : 'Select a Center'}
               </span>
-              {centerScope === 'all' && activeNav === 'dashboard' ? (
-                <span
-                  style={{
-                    padding: '3px 9px',
-                    borderRadius: '999px',
-                    background: '#34d399',
-                    color: '#0f172a',
-                    fontSize: '11px',
-                    fontWeight: 800,
-                  }}
-                >
-                  {clinics.length} CENTERS COMBINED
-                </span>
-              ) : (
-                selectedCenter?.clinic_code && (
-                  <span
-                    style={{
-                      padding: '3px 9px',
-                      borderRadius: '999px',
-                      background: '#f6c945',
-                      color: '#1e293b',
-                      fontSize: '11px',
-                      fontWeight: 800,
-                    }}
-                  >
-                    {selectedCenter.clinic_code}
-                  </span>
-                )
-              )}
             </div>
             {centerScope === 'all' && activeNav === 'dashboard' ? (
               <div style={{ fontSize: '12.5px', color: 'rgba(255,255,255,0.82)', marginTop: '4px' }}>
@@ -1046,6 +1050,160 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             )}
             <div style={{ fontSize: '12px', fontWeight: 600, background: 'rgba(255,255,255,0.12)', padding: '6px 12px', borderRadius: '8px' }}>
               {NAV_ITEMS.find((n) => n.key === activeNav)?.label}
+            </div>
+
+            {/* Super Admin Alerts & Completion Notifications */}
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setAlertsOpen((prev) => !prev);
+                  loadAlerts();
+                }}
+                title="Super Admin Alerts"
+                style={{
+                  position: 'relative',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255,255,255,0.2)',
+                  background: alertsOpen ? 'rgba(255,255,255,0.22)' : 'rgba(15, 23, 42, 0.42)',
+                  color: '#ffffff',
+                  cursor: 'pointer',
+                }}
+              >
+                <Bell size={16} />
+                {alertsData.unread_count > 0 && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: '-5px',
+                      right: '-5px',
+                      minWidth: '18px',
+                      height: '18px',
+                      borderRadius: '999px',
+                      background: '#ef4444',
+                      color: '#ffffff',
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      display: 'grid',
+                      placeItems: 'center',
+                      padding: '0 4px',
+                    }}
+                  >
+                    {alertsData.unread_count > 99 ? '99+' : alertsData.unread_count}
+                  </span>
+                )}
+              </button>
+
+              {alertsOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '44px',
+                    right: 0,
+                    width: '360px',
+                    maxWidth: '90vw',
+                    background: '#ffffff',
+                    color: '#0f172a',
+                    borderRadius: '14px',
+                    boxShadow: '0 20px 50px rgba(15, 23, 42, 0.28)',
+                    border: '1px solid #e2e8f0',
+                    zIndex: 1200,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div style={{ padding: '12px 14px', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', display: 'grid', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ fontSize: '13.5px', fontWeight: 700 }}>Super Admin Alerts</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        {alertsData.unread_count > 0 && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await updateSuperAdminAlerts({ mark_all_read: true });
+                              setAlertsData(res);
+                            }}
+                            style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
+                          >
+                            Mark all read
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setAlertsOpen(false)}
+                          style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: '2px' }}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px', color: '#475569', cursor: 'pointer' }}>
+                      <span>Receive Alerts on Session/Appt Completion</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(alertsData.receive_alerts)}
+                        onChange={async (e) => {
+                          const res = await updateSuperAdminAlerts({ receive_alerts: e.target.checked });
+                          setAlertsData(res);
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  <div style={{ maxHeight: '320px', overflowY: 'auto' }}>
+                    {(!alertsData.alerts || alertsData.alerts.length === 0) ? (
+                      <div style={{ padding: '24px 16px', textAlign: 'center', fontSize: '12.5px', color: '#64748b' }}>
+                        No alerts yet. Completed sessions and doctor notifications will appear here.
+                      </div>
+                    ) : (
+                      alertsData.alerts.map((al) => (
+                        <div
+                          key={al.id}
+                          onClick={async () => {
+                            if (!al.is_read) {
+                              const res = await updateSuperAdminAlerts({ alert_id: al.id });
+                              setAlertsData(res);
+                            }
+                          }}
+                          style={{
+                            padding: '10px 14px',
+                            borderBottom: '1px solid #f1f5f9',
+                            background: al.is_read ? '#ffffff' : '#eff6ff',
+                            cursor: al.is_read ? 'default' : 'pointer',
+                            display: 'grid',
+                            gap: '3px',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                            <span
+                              style={{
+                                fontSize: '10.5px',
+                                fontWeight: 700,
+                                padding: '2px 6px',
+                                borderRadius: '999px',
+                                background: al.alert_type === 'doctor_notify' ? '#fef3c7' : '#dcfce7',
+                                color: al.alert_type === 'doctor_notify' ? '#92400e' : '#166534',
+                              }}
+                            >
+                              {al.alert_type === 'doctor_notify' ? 'Doctor Alert' : 'Completed'}
+                            </span>
+                            <span style={{ fontSize: '10.5px', color: '#94a3b8' }}>
+                              {al.created_at?.slice(0, 16).replace('T', ' ')}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#0f172a' }}>{al.title}</div>
+                          <div style={{ fontSize: '11.5px', color: '#475569', lineHeight: 1.4 }}>{al.message}</div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* 9-dots Quick Actions: hover or click expands big 3D icons from this position to the left */}
@@ -1953,7 +2111,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
         {activeNav === 'consultation' && (
           <div style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
-              <h3 style={sectionTitleStyle}>Consults: {selectedCenter?.name}</h3>
+              <h3 style={sectionTitleStyle}>Consultation: {selectedCenter?.name}</h3>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <input
                   type="date"
@@ -3695,6 +3853,110 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
         onClose={() => setReportsModalOpen(false)}
         clinic={selectedCenter}
       />
+
+      <CenterNotificationModal
+        message={actionPopup}
+        onClose={() => setActionPopup('')}
+      />
+      <DeleteConfirmModal
+        isOpen={Boolean(pendingDeleteAssignmentId)}
+        title="Delete Form Assignment"
+        message="Do you really want to remove this assigned form from the doctor?"
+        onCancel={() => setPendingDeleteAssignmentId(null)}
+        onConfirm={confirmDeleteAssignment}
+      />
+
+      {/* RIGHT-BOTTOM LIVE COMPLETION & DOCTOR ALERTS */}
+      {alertsData.receive_alerts &&
+        (alertsData.alerts || []).filter((a) => !a.is_read && !dismissedAlertIds.includes(a.id)).length > 0 && (
+          <div
+            style={{
+              position: 'fixed',
+              right: '20px',
+              bottom: '20px',
+              zIndex: 1300,
+              display: 'grid',
+              gap: '10px',
+              width: '350px',
+              maxWidth: 'calc(100vw - 32px)',
+            }}
+          >
+            {(alertsData.alerts || [])
+              .filter((a) => !a.is_read && !dismissedAlertIds.includes(a.id))
+              .slice(0, 1)
+              .map((al) => (
+                <motion.div
+                  key={al.id}
+                  initial={{ opacity: 0, x: 30, scale: 0.96 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  style={{
+                    background: '#0f172a',
+                    color: '#ffffff',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    boxShadow: '0 16px 36px rgba(15, 23, 42, 0.35)',
+                    border: al.alert_type === 'doctor_notify' ? '1px solid #f59e0b' : '1px solid #10b981',
+                    display: 'grid',
+                    gap: '6px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: '999px',
+                        background: al.alert_type === 'doctor_notify' ? '#f59e0b' : '#10b981',
+                        color: '#0f172a',
+                      }}
+                    >
+                      {al.alert_type === 'doctor_notify' ? 'Doctor Alert' : 'Completed'}
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await updateSuperAdminAlerts({ alert_id: al.id });
+                          setAlertsData(res);
+                        }}
+                        style={{
+                          background: 'rgba(255,255,255,0.12)',
+                          border: 'none',
+                          color: '#93c5fd',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          padding: '3px 8px',
+                          borderRadius: '6px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Mark Read
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDismissedAlertIds((prev) => [...prev, al.id])}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: '#94a3b8',
+                          cursor: 'pointer',
+                          padding: '2px',
+                          display: 'grid',
+                          placeItems: 'center',
+                        }}
+                        title="Dismiss popup"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '13px', fontWeight: 700, lineHeight: 1.3 }}>{al.title}</div>
+                  <div style={{ fontSize: '11.5px', color: '#cbd5e1', lineHeight: 1.4 }}>{al.message}</div>
+                </motion.div>
+              ))}
+          </div>
+        )}
     </div>
   );
 }
@@ -3854,7 +4116,7 @@ function FormattedClinicalFormPreview({ templateTitle, category, doctor, fields,
               +
             </span>
             <span style={{ fontSize: '15px', fontWeight: 800, letterSpacing: '-0.01em' }}>
-              UtageHealthCare Clinical Assessment Form
+              KindleCare Clinical Assessment Form
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '6px', paddingLeft: '32px' }}>

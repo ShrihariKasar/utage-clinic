@@ -126,7 +126,7 @@ export default function LoginPage({ onLoginSuccess }) {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '21px', fontWeight: 700, letterSpacing: '-0.02em' }}>
-                UtageHealthCare
+                KindleCare
               </span>
               <span
                 style={{
@@ -294,7 +294,7 @@ export default function LoginPage({ onLoginSuccess }) {
         </div>
 
         <div style={{ fontSize: '12.5px', color: 'rgba(255,255,255,0.5)' }}>
-          © {new Date().getFullYear()} UtageHealthCare Clinical Suite
+          © {new Date().getFullYear()} KindleCare Clinical Suite
         </div>
       </div>
 

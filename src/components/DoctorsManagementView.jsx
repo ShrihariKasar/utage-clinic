@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { fetchDoctors, updateDoctor } from '../api/client';
+import { CenterNotificationModal } from './CenterActionModal';
 
 const PERMISSION_ITEMS = [
   { key: 'appointments', label: 'Appointments Queue' },
@@ -237,25 +238,11 @@ export default function DoctorsManagementView({
         </div>
       </div>
 
-      {toast && (
-        <div
-          style={{
-            padding: '10px 14px',
-            borderRadius: '10px',
-            background: '#ecfdf5',
-            border: '1px solid #a7f3d0',
-            color: '#065f46',
-            fontSize: '12.5px',
-            fontWeight: 700,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <CheckCircle2 size={15} />
-          {toast}
-        </div>
-      )}
+      <CenterNotificationModal
+        message={toast}
+        onClose={() => setToast('')}
+        title="Permissions & Profile Updated"
+      />
 
       {/* Doctors Grid */}
       {loading ? (

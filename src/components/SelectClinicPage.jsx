@@ -93,7 +93,7 @@ export default function SelectClinicPage({ user, onClinicSelected, onLogout }) {
           </div>
           <div>
             <div style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>
-              UtageHealthCare
+              KindleCare
             </div>
             <div style={{ fontSize: '12px', color: '#64748b' }}>
               {user?.full_name || 'Dr. Rajesh Utage'} • Code:{' '}

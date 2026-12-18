@@ -51,7 +51,7 @@ export default function LegalComplianceModal({ isOpen, initialTab = 'privacy', o
         >
           <div>
             <div style={{ fontSize: '16px', fontWeight: 700 }}>
-              UtageHealthCare — {modalTitle}
+              KindleCare — {modalTitle}
             </div>
             <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
               Effective Version: v1.0-DPDP-2023 • Multi-Center Clinical Data Governance
@@ -81,7 +81,7 @@ export default function LegalComplianceModal({ isOpen, initialTab = 'privacy', o
             <div style={{ display: 'grid', gap: '12px' }}>
               <h4 style={{ margin: 0, color: '#0f172a', fontSize: '15px' }}>1. Clinical Privacy Policy</h4>
               <p style={{ margin: 0 }}>
-                UtageHealthCare (&ldquo;Utage Child Development Centres &amp; UMANG Institute&rdquo;) collects and processes patient demographic, developmental assessment, prescription, and billing records solely for clinical care, therapy continuity, and statutory medical recordkeeping.
+                KindleCare (&ldquo;Utage Child Development Centres &amp; UMANG Institute&rdquo;) collects and processes patient demographic, developmental assessment, prescription, and billing records solely for clinical care, therapy continuity, and statutory medical recordkeeping.
               </p>
               <p style={{ margin: 0 }}>
                 <strong>Data Isolation &amp; Encryption:</strong> Every patient and appointment identifier is protected with HMAC-signed encrypted IDs (`encrypted_id`), JWT authentication, HTTPS transport security, and strict role-based &amp; center-based data isolation. Doctors can access only patients assigned to their care.
@@ -112,7 +112,7 @@ export default function LegalComplianceModal({ isOpen, initialTab = 'privacy', o
                 </li>
               </ul>
               <div style={{ padding: '10px 14px', borderRadius: '8px', background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', fontSize: '12.5px' }}>
-                <strong>Data Protection Grievance Officer:</strong> UtageHealthCare Compliance Desk • Email: compliance@utagehealthcare.in
+                <strong>Data Protection Grievance Officer:</strong> KindleCare Compliance Desk • Email: compliance@utagehealthcare.in
               </div>
             </div>
           )}
@@ -121,7 +121,7 @@ export default function LegalComplianceModal({ isOpen, initialTab = 'privacy', o
             <div style={{ display: 'grid', gap: '12px' }}>
               <h4 style={{ margin: 0, color: '#0f172a', fontSize: '15px' }}>3. Terms of Use &amp; Clinical Disclaimer</h4>
               <p style={{ margin: 0 }}>
-                Access to the Super Admin, Center Admin, and Doctor Portals is restricted to authorized UtageHealthCare personnel. All API requests are authenticated via signed JWT tokens and rate-limited against unauthorized access.
+                Access to the Super Admin, Center Admin, and Doctor Portals is restricted to authorized KindleCare personnel. All API requests are authenticated via signed JWT tokens and rate-limited against unauthorized access.
               </p>
               <p style={{ margin: 0 }}>
                 <strong>AI Voice Scribe Notice:</strong> AI-generated clinical summaries are assistive documentation tools and must be reviewed and verified by the treating clinician before finalizing prescriptions or care plans.

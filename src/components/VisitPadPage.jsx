@@ -23,6 +23,7 @@ import {
   uploadPatientDocument,
 } from '../api/client';
 import CreateVisitEditor from './CreateVisitEditor';
+import { CenterNotificationModal, DeleteConfirmModal } from './CenterActionModal';
 
 function formatVisitDate(isoDate) {
   if (!isoDate) return '--';
@@ -54,6 +55,7 @@ function ordinal(n) {
 
 export default function VisitPadPage({
   appointment,
+  refreshKey = 0,
   onBack,
   onOpenAIScribe,
   onVisitSaved,
@@ -73,10 +75,13 @@ export default function VisitPadPage({
   const [newTestText, setNewTestText] = useState('');
   const [savingTest, setSavingTest] = useState(false);
   const [patientDocs, setPatientDocs] = useState([]);
+  const [pendingDeleteDocId, setPendingDeleteDocId] = useState(null);
+  const [loadError, setLoadError] = useState('');
 
   const loadVisitPad = useCallback(async () => {
     if (!appointment?.id) return;
     setLoading(true);
+    setLoadError('');
     try {
       const res = await fetchVisitPad(appointment.id);
       setData(res);
@@ -87,6 +92,8 @@ export default function VisitPadPage({
           res.past_visits.some((v) => v.id === prev) ? prev : res.past_visits[0].id
         );
       }
+    } catch (err) {
+      setLoadError(err?.response?.data?.detail || 'Unable to load Visit Pad for this appointment.');
     } finally {
       setLoading(false);
     }
@@ -94,7 +101,7 @@ export default function VisitPadPage({
 
   useEffect(() => {
     loadVisitPad();
-  }, [loadVisitPad]);
+  }, [loadVisitPad, refreshKey]);
 
   const showToast = (msg) => {
     setActionToast(msg);
@@ -163,6 +170,30 @@ export default function VisitPadPage({
     return (
       <div style={{ padding: '48px 24px', textAlign: 'center', color: '#64748b' }}>
         Loading patient Visit Pad...
+      </div>
+    );
+  }
+
+  if (loadError && !data) {
+    return (
+      <div style={{ padding: '48px 24px', display: 'grid', justifyItems: 'center', gap: '12px' }}>
+        <div style={{ fontSize: '14px', fontWeight: 600, color: '#dc2626' }}>{loadError}</div>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button
+            type="button"
+            onClick={loadVisitPad}
+            style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', cursor: 'pointer', fontWeight: 600 }}
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            onClick={onBack}
+            style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: '#1f2d52', color: '#ffffff', cursor: 'pointer', fontWeight: 600 }}
+          >
+            Back to Appointments
+          </button>
+        </div>
       </div>
     );
   }
@@ -461,6 +492,7 @@ export default function VisitPadPage({
             <CreateVisitEditor
               visitNumber={visitSummary.visit_number}
               latestVisit={pastVisits[0] || null}
+              aiSummary={data?.appointment?.ai_summary || null}
               saving={savingVisit}
               onViewPast={() => setCreatingVisit(false)}
               onSaveVisit={handleSaveNewVisit}
@@ -492,8 +524,9 @@ export default function VisitPadPage({
           </div>
         ) : (
         <div style={{ flex: 1, padding: '14px 18px 28px', display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
-          {/* Top Centered Create New Visit Card */}
-          <motion.div
+          {/* Top Centered Create New Visit Card (Case History only) */}
+          {activeRail === 'Case History' && (
+            <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             style={{
@@ -552,9 +585,10 @@ export default function VisitPadPage({
                 </>
               )}
             </div>
-          </motion.div>
+            </motion.div>
+          )}
 
-          {/* Contextual Left Rail Banner / Interactive Assigned Forms */}
+          {/* Contextual Left Rail Panels (each tab shown separately) */}
           {activeRail === 'Forms' ? (
             <AssignedDoctorFormsPanel
               assignedForms={assignedForms}
@@ -588,15 +622,8 @@ export default function VisitPadPage({
                   showToast(err?.response?.data?.detail || 'Failed to upload document.');
                 }
               }}
-              onDeleteDoc={async (docId) => {
-                if (!patient.id) return;
-                try {
-                  const res = await deletePatientDocument(patient.id, docId);
-                  setPatientDocs(res.documents || []);
-                  showToast('Document removed.');
-                } catch (err) {
-                  showToast(err?.response?.data?.detail || 'Failed to delete document.');
-                }
+              onDeleteDoc={(docId) => {
+                setPendingDeleteDocId(docId);
               }}
               onBack={() => setActiveRail('Case History')}
             />
@@ -646,31 +673,8 @@ export default function VisitPadPage({
               onBack={() => setActiveRail('Case History')}
             />
           ) : (
-            assignedForms.length > 0 && (
-              <AssignedDoctorFormsPanel
-                assignedForms={assignedForms}
-                formResponses={formResponses}
-                onChangeField={(tplFilename, fieldKey, value) =>
-                  setFormResponses((prev) => ({
-                    ...prev,
-                    [tplFilename]: {
-                      ...(prev[tplFilename] || {}),
-                      [fieldKey]: value,
-                    },
-                  }))
-                }
-                onSaveForms={handleSaveAssignedForms}
-                saving={savingForms}
-                patient={patient}
-                appointment={data?.appointment}
-                onBack={() => setActiveRail('Case History')}
-                inlineMode={true}
-              />
-            )
-          )}
-
-          {/* PAST VISITS TIMELINE + DETAIL SHEET (matching screenshot) */}
-          <div>
+            /* PAST VISITS TIMELINE + DETAIL SHEET (Case History only) */
+            <div>
             <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#334155', marginBottom: '10px' }}>
               Past Visits
             </div>
@@ -909,35 +913,33 @@ export default function VisitPadPage({
               </div>
             )}
           </div>
+          )}
         </div>
         )}
       </div>
 
-      {/* Toast */}
-      <AnimatePresence>
-        {actionToast && (
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            style={{
-              position: 'fixed',
-              bottom: '20px',
-              right: '20px',
-              background: '#1f2d52',
-              color: '#ffffff',
-              padding: '10px 16px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 600,
-              boxShadow: '0 12px 28px rgba(15, 23, 42, 0.25)',
-              zIndex: 70,
-            }}
-          >
-            {actionToast}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <CenterNotificationModal
+        message={actionToast}
+        onClose={() => setActionToast('')}
+      />
+      <DeleteConfirmModal
+        isOpen={Boolean(pendingDeleteDocId)}
+        title="Delete Document"
+        message="Do you really want to delete this patient document? This action cannot be undone."
+        onCancel={() => setPendingDeleteDocId(null)}
+        onConfirm={async () => {
+          const docId = pendingDeleteDocId;
+          setPendingDeleteDocId(null);
+          if (!patient.id || !docId) return;
+          try {
+            const res = await deletePatientDocument(patient.id, docId);
+            setPatientDocs(res.documents || []);
+            showToast('Document removed.');
+          } catch (err) {
+            showToast(err?.response?.data?.detail || 'Failed to delete document.');
+          }
+        }}
+      />
     </div>
   );
 }
@@ -966,6 +968,21 @@ function AssignedDoctorFormsPanel({
   onBack,
   inlineMode = false,
 }) {
+  const [selectedFormKey, setSelectedFormKey] = useState(
+    () => assignedForms[0]?.template_filename || ''
+  );
+
+  useEffect(() => {
+    if (assignedForms.length === 0) return;
+    if (!assignedForms.some((f) => f.template_filename === selectedFormKey)) {
+      setSelectedFormKey(assignedForms[0].template_filename);
+    }
+  }, [assignedForms, selectedFormKey]);
+
+  const visibleForms = assignedForms.filter(
+    (f) => f.template_filename === (selectedFormKey || assignedForms[0]?.template_filename)
+  );
+
   const splitMultiParts = (text) => {
     const colonMatches = [...text.matchAll(/([A-Za-z0-9\s/().-]+?:)/g)];
     if (colonMatches.length >= 2) {
@@ -988,6 +1005,63 @@ function AssignedDoctorFormsPanel({
     if (/^(\d+\.|[A-Z]\.|[IVX]+\.)\s+/.test(trimmed)) return true;
     const letters = trimmed.replace(/[^A-Za-z]/g, '');
     return letters.length >= 4 && letters === letters.toUpperCase() && !trimmed.includes(':');
+  };
+
+  const getAutoFillValue = (rawLabel) => {
+    const key = String(rawLabel || '')
+      .toLowerCase()
+      .replace(/[:\-–—;.*]+$/g, '')
+      .trim();
+    if (!key) return '';
+    const ai = appointment?.ai_summary || {};
+    if (key === 'name' || key === 'patient name' || key === 'child name' || key === 'full name') {
+      return patient?.full_name || '';
+    }
+    if (key === 'age') {
+      return patient?.age !== undefined && patient?.age !== null && patient?.age !== ''
+        ? `${patient.age} ${patient.age_unit || 'Years'}`
+        : '';
+    }
+    if (key === 'sex' || key === 'gender') {
+      return patient?.gender || '';
+    }
+    if (key.includes('reg no') || key.includes('reg. no') || key.includes('registration') || key === 'patient id' || key === 'uhid') {
+      return patient?.patient_code || '';
+    }
+    if (key.includes('language')) {
+      return patient?.preferred_language || '';
+    }
+    if (key === 'address' || key === 'residence' || key === 'city') {
+      return patient?.address || patient?.city || '';
+    }
+    if (key.includes('phone') || key.includes('mobile') || key.includes('contact')) {
+      return patient?.phone || '';
+    }
+    if (key === 'email' || key === 'e-mail') {
+      return patient?.email || '';
+    }
+    if (key === 'dob' || key.includes('date of birth')) {
+      return patient?.date_of_birth || '';
+    }
+    if (key.includes('parent') || key.includes('guardian')) {
+      return patient?.guardian_name || '';
+    }
+    if (key.includes('chief complaint')) {
+      if (Array.isArray(ai.chief_complaints) && ai.chief_complaints.length > 0) {
+        return ai.chief_complaints.join(', ');
+      }
+      return appointment?.chief_complaint || appointment?.purpose || '';
+    }
+    if (key.includes('on examination') && Array.isArray(ai.vitals_and_observations) && ai.vitals_and_observations.length > 0) {
+      return ai.vitals_and_observations.join('; ');
+    }
+    if ((key.includes('provisional diagnosis') || key === 'diagnosis') && ai.concise_summary) {
+      return ai.concise_summary;
+    }
+    if ((key.includes('recommendation') || key === 'advice') && ai.follow_up_plan) {
+      return ai.follow_up_plan;
+    }
+    return '';
   };
 
   return (
@@ -1071,7 +1145,7 @@ function AssignedDoctorFormsPanel({
           No custom clinical forms are assigned to this doctor yet. Super Admin can assign forms in Settings -&gt; Clinical Format Templates.
         </div>
       ) : (
-        assignedForms.map((form) => {
+        visibleForms.map((form) => {
           const enabledFields = (form.field_config || []).filter((f) => f.enabled !== false);
           const tplKey = form.template_filename;
           const savedVals = formResponses[tplKey] || {};
@@ -1119,7 +1193,7 @@ function AssignedDoctorFormsPanel({
                       +
                     </span>
                     <span style={{ fontSize: '15px', fontWeight: 800 }}>
-                      UtageHealthCare Clinical Assessment Form
+                      KindleCare Clinical Assessment Form
                     </span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '6px', paddingLeft: '32px' }}>
@@ -1129,14 +1203,43 @@ function AssignedDoctorFormsPanel({
                     </span>
                   </div>
                 </div>
-                {appointment && (
-                  <div style={{ fontSize: '11px', color: '#e2e8f0', background: 'rgba(255,255,255,0.1)', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)' }}>
-                    <div style={{ fontWeight: 700, fontSize: '12px', color: '#ffffff' }}>{appointment.doctor_name}</div>
-                    <div style={{ marginTop: '2px', color: '#cbd5e1' }}>
-                      Code: <strong style={{ color: '#6ee7b7' }}>{appointment.doctor_code}</strong> • {appointment.clinic_name}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  {assignedForms.length > 1 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.12)', padding: '6px 10px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.22)' }}>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#cbd5e1' }}>Form:</span>
+                      <select
+                        value={selectedFormKey}
+                        onChange={(e) => setSelectedFormKey(e.target.value)}
+                        aria-label="Select Assigned Clinical Form"
+                        style={{
+                          background: '#0f2544',
+                          color: '#ffffff',
+                          border: '1px solid rgba(255,255,255,0.28)',
+                          borderRadius: '6px',
+                          padding: '4px 8px',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          outline: 'none',
+                        }}
+                      >
+                        {assignedForms.map((f) => (
+                          <option key={f.id || f.template_filename} value={f.template_filename}>
+                            {f.template_title || f.template_filename}
+                          </option>
+                        ))}
+                      </select>
                     </div>
-                  </div>
-                )}
+                  )}
+                  {appointment && (
+                    <div style={{ fontSize: '11px', color: '#e2e8f0', background: 'rgba(255,255,255,0.1)', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)' }}>
+                      <div style={{ fontWeight: 700, fontSize: '12px', color: '#ffffff' }}>{appointment.doctor_name}</div>
+                      <div style={{ marginTop: '2px', color: '#cbd5e1' }}>
+                        Code: <strong style={{ color: '#6ee7b7' }}>{appointment.doctor_code}</strong> • {appointment.clinic_name}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '10px' }}>
@@ -1171,12 +1274,16 @@ function AssignedDoctorFormsPanel({
                           const savedPart = field.partSizes?.[idx] || {};
                           const pW = savedPart.widthPct ? `${savedPart.widthPct}%` : '100%';
                           const pH = savedPart.heightPx ? `${savedPart.heightPx}px` : boxHeight;
+                          const resolvedPartVal =
+                            savedVals[pKey] !== undefined && savedVals[pKey] !== ''
+                              ? savedVals[pKey]
+                              : getAutoFillValue(part);
                           return (
                             <div key={pKey} style={{ display: 'grid', gap: '4px' }}>
                               <label style={{ fontSize: '11.5px', fontWeight: 700, color: '#334155' }}>{part}</label>
                               <input
                                 type="text"
-                                value={savedVals[pKey] || ''}
+                                value={resolvedPartVal}
                                 onChange={(e) => onChangeField(tplKey, pKey, e.target.value)}
                                 placeholder={`Enter ${part.toLowerCase()}...`}
                                 style={{
@@ -1230,6 +1337,10 @@ function AssignedDoctorFormsPanel({
                       : label.replace(/[:\-–—;]+$/, '').trim();
                     const ph = inlineDashMatch ? inlineDashMatch[2].trim() : 'Enter clinical notes...';
                     const isMultiline = fType === 'textarea' || (field.customHeightPx && field.customHeightPx >= 46);
+                    const resolvedVal =
+                      savedVals[field.id] !== undefined && savedVals[field.id] !== ''
+                        ? savedVals[field.id]
+                        : getAutoFillValue(cleanLabel);
                     return (
                       <div
                         key={field.id}
@@ -1244,7 +1355,7 @@ function AssignedDoctorFormsPanel({
                         <label style={{ fontSize: '12px', fontWeight: 600, color: '#1e293b' }}>{cleanLabel}</label>
                         {isMultiline ? (
                           <textarea
-                            value={savedVals[field.id] || ''}
+                            value={resolvedVal}
                             onChange={(e) => onChangeField(tplKey, field.id, e.target.value)}
                             placeholder={ph}
                             style={{
@@ -1262,7 +1373,7 @@ function AssignedDoctorFormsPanel({
                         ) : (
                           <input
                             type="text"
-                            value={savedVals[field.id] || ''}
+                            value={resolvedVal}
                             onChange={(e) => onChangeField(tplKey, field.id, e.target.value)}
                             placeholder={ph}
                             style={{
