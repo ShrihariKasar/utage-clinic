@@ -30,6 +30,16 @@ export const fetchClinics = async () => {
   return data.clinics;
 };
 
+export const createClinic = async (payload) => {
+  const { data } = await api.post('/clinics/', payload);
+  return data.clinic;
+};
+
+export const updateClinic = async (clinicId, payload) => {
+  const { data } = await api.patch(`/clinics/${clinicId}/`, payload);
+  return data.clinic;
+};
+
 export const selectClinic = async (clinicId) => {
   const { data } = await api.post(`/clinics/${clinicId}/select/`);
   return data;

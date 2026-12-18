@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import {
   createCenterAdmin,
+  createClinic,
   deleteDoctorFormAssignment,
   downloadFormatTemplate,
   fetchCenterAdmins,
@@ -115,6 +116,14 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   const [savingAdmin, setSavingAdmin] = useState(false);
   const [adminMsg, setAdminMsg] = useState('');
   const [adminErr, setAdminErr] = useState('');
+  const [newCenterName, setNewCenterName] = useState('');
+  const [newCenterCode, setNewCenterCode] = useState('');
+  const [newCenterCity, setNewCenterCity] = useState('');
+  const [newCenterAddress, setNewCenterAddress] = useState('');
+  const [newCenterPhone, setNewCenterPhone] = useState('');
+  const [savingCenter, setSavingCenter] = useState(false);
+  const [editingAdminId, setEditingAdminId] = useState(null);
+  const [editAdminForm, setEditAdminForm] = useState({ full_name: '', email: '', password: '' });
 
   // Clinical Format Templates state
   const [templates, setTemplates] = useState([]);
@@ -438,6 +447,61 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   }, [centerAdmins]);
 
   const selectedCenterAdmins = selectedCenter ? adminsByClinicId[selectedCenter.id] || [] : [];
+
+  const handleCreateCenter = async (e) => {
+    e.preventDefault();
+    setAdminErr('');
+    setAdminMsg('');
+    if (!newCenterName.trim() || !newCenterCode.trim()) {
+      setAdminErr('Center Name and Center Code are required.');
+      return;
+    }
+    setSavingCenter(true);
+    try {
+      const created = await createClinic({
+        name: newCenterName.trim(),
+        clinic_code: newCenterCode.trim().toUpperCase(),
+        city: newCenterCity.trim(),
+        address: newCenterAddress.trim(),
+        phone: newCenterPhone.trim(),
+      });
+      const updatedClinics = await fetchClinics();
+      setClinics(updatedClinics || []);
+      setNewCenterName('');
+      setNewCenterCode('');
+      setNewCenterCity('');
+      setNewCenterAddress('');
+      setNewCenterPhone('');
+      if (created?.id) {
+        setNewAdminClinicId(String(created.id));
+      }
+      setAdminMsg(`Center "${created?.name || newCenterName}" created successfully.`);
+    } catch (err) {
+      setAdminErr(err.response?.data?.detail || 'Failed to create center.');
+    } finally {
+      setSavingCenter(false);
+    }
+  };
+
+  const handleSaveAdminEdit = async (admId) => {
+    setAdminErr('');
+    setAdminMsg('');
+    try {
+      const payload = {
+        full_name: editAdminForm.full_name.trim(),
+        email: editAdminForm.email.trim(),
+      };
+      if (editAdminForm.password.trim()) {
+        payload.password = editAdminForm.password.trim();
+      }
+      await updateCenterAdmin(admId, payload);
+      setEditingAdminId(null);
+      setAdminMsg('Center admin details updated.');
+      await refreshAdmins();
+    } catch (err) {
+      setAdminErr(err.response?.data?.detail || 'Failed to update admin details.');
+    }
+  };
 
   const handleCreateAdmin = async (e) => {
     e.preventDefault();
@@ -2062,7 +2126,84 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             )}
 
             {settingsSubTab === 'admins' && (
-              <>
+              <div style={{ display: 'grid', gap: '12px', overflowY: 'auto', paddingRight: '4px' }}>
+            {/* Create New Center Card */}
+            <div style={{ ...cardStyle, padding: '12px 14px' }}>
+              <h3 style={{ ...sectionTitleStyle, fontSize: '14px' }}>Create New Center</h3>
+              <form
+                onSubmit={handleCreateCenter}
+                style={{ display: 'grid', gridTemplateColumns: '1.3fr 0.8fr 0.8fr 1.3fr 0.8fr auto', gap: '8px', marginTop: '8px', alignItems: 'end' }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <label style={labelStyle}>Center Name*</label>
+                  <input
+                    value={newCenterName}
+                    onChange={(e) => setNewCenterName(e.target.value)}
+                    placeholder="Utage Child Care, MUMBAI"
+                    style={{ ...filterInputStyle, width: '100%' }}
+                  />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <label style={labelStyle}>Center Code*</label>
+                  <input
+                    value={newCenterCode}
+                    onChange={(e) => setNewCenterCode(e.target.value)}
+                    placeholder="UTG-MUM-06"
+                    style={{ ...filterInputStyle, width: '100%' }}
+                  />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <label style={labelStyle}>City</label>
+                  <input
+                    value={newCenterCity}
+                    onChange={(e) => setNewCenterCity(e.target.value)}
+                    placeholder="Mumbai"
+                    style={{ ...filterInputStyle, width: '100%' }}
+                  />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <label style={labelStyle}>Address</label>
+                  <input
+                    value={newCenterAddress}
+                    onChange={(e) => setNewCenterAddress(e.target.value)}
+                    placeholder="Andheri West, Mumbai"
+                    style={{ ...filterInputStyle, width: '100%' }}
+                  />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <label style={labelStyle}>Phone</label>
+                  <input
+                    value={newCenterPhone}
+                    onChange={(e) => setNewCenterPhone(e.target.value)}
+                    placeholder="9876543210"
+                    style={{ ...filterInputStyle, width: '100%' }}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingCenter}
+                  style={{
+                    height: '36px',
+                    padding: '0 14px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    background: '#059669',
+                    color: '#ffffff',
+                    fontSize: '12.5px',
+                    fontWeight: 600,
+                    cursor: savingCenter ? 'wait' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Building2 size={14} />
+                  {savingCenter ? 'Creating...' : '+ Create Center'}
+                </button>
+              </form>
+            </div>
+
             <div style={{ ...cardStyle, padding: '12px 14px' }}>
               <h3 style={{ ...sectionTitleStyle, fontSize: '14px' }}>Create &amp; Assign Center Admin</h3>
               <form
@@ -2197,9 +2338,77 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                       </div>
 
                       <div style={{ fontSize: '12px', color: '#334155', background: '#ffffff', padding: '7px 9px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                        <div style={{ fontWeight: 700, color: '#1e293b' }}>{adm.username}</div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                          <div style={{ fontWeight: 700, color: '#1e293b' }}>{adm.username}</div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (editingAdminId === adm.id) {
+                                setEditingAdminId(null);
+                              } else {
+                                setEditingAdminId(adm.id);
+                                setEditAdminForm({
+                                  full_name: adm.full_name || '',
+                                  email: adm.email || '',
+                                  password: '',
+                                });
+                              }
+                            }}
+                            style={{
+                              border: 'none',
+                              background: 'transparent',
+                              color: '#2563eb',
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              padding: 0,
+                            }}
+                          >
+                            {editingAdminId === adm.id ? 'Cancel' : 'Edit'}
+                          </button>
+                        </div>
                         <div style={{ fontSize: '11px', color: '#64748b', wordBreak: 'break-all' }}>{adm.email || '-'}</div>
                       </div>
+
+                      {editingAdminId === adm.id && (
+                        <div style={{ display: 'grid', gap: '6px', padding: '8px', background: '#ffffff', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                          <input
+                            value={editAdminForm.full_name}
+                            onChange={(e) => setEditAdminForm({ ...editAdminForm, full_name: e.target.value })}
+                            placeholder="Full Name"
+                            style={{ ...filterInputStyle, height: '28px', fontSize: '11.5px' }}
+                          />
+                          <input
+                            value={editAdminForm.email}
+                            onChange={(e) => setEditAdminForm({ ...editAdminForm, email: e.target.value })}
+                            placeholder="Email"
+                            style={{ ...filterInputStyle, height: '28px', fontSize: '11.5px' }}
+                          />
+                          <input
+                            type="password"
+                            value={editAdminForm.password}
+                            onChange={(e) => setEditAdminForm({ ...editAdminForm, password: e.target.value })}
+                            placeholder="New Password (optional)"
+                            style={{ ...filterInputStyle, height: '28px', fontSize: '11.5px' }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveAdminEdit(adm.id)}
+                            style={{
+                              height: '28px',
+                              borderRadius: '6px',
+                              border: 'none',
+                              background: '#2563eb',
+                              color: '#ffffff',
+                              fontSize: '11.5px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Save Admin
+                          </button>
+                        </div>
+                      )}
 
                       <div>
                         <label style={{ ...labelStyle, fontSize: '10.5px', marginBottom: '3px' }}>Assigned Center</label>
@@ -2220,7 +2429,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 })}
               </div>
             </div>
-              </>
+              </div>
             )}
 
             {/* CLINICAL FORMAT TEMPLATES */}
