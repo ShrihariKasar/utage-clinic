@@ -41,6 +41,7 @@ const STATUS_STYLES = {
 const STATUS_OPTIONS = [
   { value: 'arrived', label: 'ARRIVED' },
   { value: 'booked', label: 'BOOKED' },
+  { value: 'complete', label: 'COMPLETED' },
   { value: 'cancelled', label: 'CANCELLED' },
   { value: 'rescheduled', label: 'RESCHEDULED' },
 ];

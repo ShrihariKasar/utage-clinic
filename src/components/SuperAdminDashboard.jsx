@@ -4232,8 +4232,10 @@ function KpiCard({ label, value, sub, icon: Icon, accent, index = 0 }) {
 
 function StatusBadge({ status }) {
   const s = String(status || '').toLowerCase();
-  const isDone = s === 'reviewed' || s === 'complete';
-  const isPending = s === 'pending' || s === 'booked';
+  const isDone = s === 'reviewed' || s === 'complete' || s === 'completed';
+  const isCancelled = s === 'cancelled';
+  const isPending = s === 'pending' || s === 'booked' || s === 'rescheduled';
+  const label = s === 'complete' ? 'Completed' : s.replace('_', ' ') || 'pending';
   return (
     <span
       style={{
@@ -4243,11 +4245,11 @@ function StatusBadge({ status }) {
         fontSize: '11px',
         fontWeight: 700,
         textTransform: 'capitalize',
-        background: isDone ? '#dcfce7' : isPending ? '#fef3c7' : '#e0f2fe',
-        color: isDone ? '#166534' : isPending ? '#92400e' : '#075985',
+        background: isDone ? '#dcfce7' : isCancelled ? '#fee2e2' : isPending ? '#fef3c7' : '#e0f2fe',
+        color: isDone ? '#166534' : isCancelled ? '#991b1b' : isPending ? '#92400e' : '#075985',
       }}
     >
-      {s.replace('_', ' ') || 'pending'}
+      {label}
     </span>
   );
 }
