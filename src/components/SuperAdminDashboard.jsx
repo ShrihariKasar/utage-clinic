@@ -138,7 +138,6 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
 
   // Telecom Appointments tab state (no date filter by default; latest entries first)
   const [apptDate, setApptDate] = useState('');
-  const [apptCategory, setApptCategory] = useState('tele_consult');
   const [apptSearch, setApptSearch] = useState('');
   const [appointments, setAppointments] = useState([]);
   const [loadingAppts, setLoadingAppts] = useState(false);
@@ -422,6 +421,8 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
         pageSize: 50,
       });
       setConsultations(res?.results || res?.consultations || []);
+    } catch {
+      setConsultations([]);
     } finally {
       setLoadingConsults(false);
     }
@@ -438,6 +439,8 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
         search: apptSearch,
       });
       setAppointments(res?.appointments || []);
+    } catch {
+      setAppointments([]);
     } finally {
       setLoadingAppts(false);
     }

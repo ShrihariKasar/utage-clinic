@@ -662,6 +662,8 @@ export default function CreateVisitEditor({
                 if (latestVisit) {
                   applyVisitData(latestVisit);
                   onNotify?.('Loaded previous visit medicines & diagnosis.');
+                } else {
+                  onNotify?.('No previous visit found for this patient.');
                 }
               }}
               style={topToolLinkStyle}

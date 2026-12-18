@@ -6,15 +6,19 @@ import SelectClinicPage from './components/SelectClinicPage';
 import DashboardPage from './components/DashboardPage';
 import SuperAdminDashboard from './components/SuperAdminDashboard';
 
+function safeParseStorage(key) {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    localStorage.removeItem(key);
+    return null;
+  }
+}
+
 export default function App() {
-  const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('uh_user');
-    return saved ? JSON.parse(saved) : null;
-  });
-  const [selectedClinic, setSelectedClinic] = useState(() => {
-    const saved = localStorage.getItem('uh_clinic');
-    return saved ? JSON.parse(saved) : null;
-  });
+  const [user, setUser] = useState(() => safeParseStorage('uh_user'));
+  const [selectedClinic, setSelectedClinic] = useState(() => safeParseStorage('uh_clinic'));
   const [bootstrapping, setBootstrapping] = useState(() =>
     Boolean(localStorage.getItem('uh_access_token'))
   );

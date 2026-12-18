@@ -14,7 +14,14 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { createVisitRecord, fetchVisitPad, updatePatientTags } from '../api/client';
+import {
+  createVisitRecord,
+  deletePatientDocument,
+  fetchVisitPad,
+  sendAppointmentSession,
+  updatePatientTags,
+  uploadPatientDocument,
+} from '../api/client';
 import CreateVisitEditor from './CreateVisitEditor';
 
 function formatVisitDate(isoDate) {
@@ -74,14 +81,7 @@ export default function VisitPadPage({
       const res = await fetchVisitPad(appointment.id);
       setData(res);
       setFormResponses(res.latest_form_responses || {});
-      if (res.patient?.id) {
-        try {
-          const savedDocs = JSON.parse(localStorage.getItem(`uh_patient_docs_${res.patient.id}`) || '[]');
-          setPatientDocs(Array.isArray(savedDocs) ? savedDocs : []);
-        } catch {
-          setPatientDocs([]);
-        }
-      }
+      setPatientDocs(Array.isArray(res.patient?.documents) ? res.patient.documents : []);
       if (res.past_visits?.length > 0) {
         setSelectedVisitId((prev) =>
           res.past_visits.some((v) => v.id === prev) ? prev : res.past_visits[0].id
@@ -104,24 +104,32 @@ export default function VisitPadPage({
   const handleAddTag = async (e) => {
     e.preventDefault();
     if (!newTagText.trim() || !data?.patient) return;
-    const nextTags = Array.from(new Set([...(data.patient.tags || []), newTagText.trim()]));
-    const res = await updatePatientTags(data.patient.id, nextTags);
-    setData((prev) => ({
-      ...prev,
-      patient: { ...prev.patient, tags: res.tags },
-    }));
-    setNewTagText('');
-    setTagInputOpen(false);
+    try {
+      const nextTags = Array.from(new Set([...(data.patient.tags || []), newTagText.trim()]));
+      const res = await updatePatientTags(data.patient.id, nextTags);
+      setData((prev) => ({
+        ...prev,
+        patient: { ...prev.patient, tags: res.tags },
+      }));
+      setNewTagText('');
+      setTagInputOpen(false);
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Failed to update patient tag.');
+    }
   };
 
   const handleRemoveTag = async (tagToRemove) => {
     if (!data?.patient) return;
-    const nextTags = (data.patient.tags || []).filter((t) => t !== tagToRemove);
-    const res = await updatePatientTags(data.patient.id, nextTags);
-    setData((prev) => ({
-      ...prev,
-      patient: { ...prev.patient, tags: res.tags },
-    }));
+    try {
+      const nextTags = (data.patient.tags || []).filter((t) => t !== tagToRemove);
+      const res = await updatePatientTags(data.patient.id, nextTags);
+      setData((prev) => ({
+        ...prev,
+        patient: { ...prev.patient, tags: res.tags },
+      }));
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Failed to remove patient tag.');
+    }
   };
 
   const handleSaveNewVisit = async (payload, endConsultation) => {
@@ -144,6 +152,8 @@ export default function VisitPadPage({
         setCreatingVisit(false);
         showToast('Visit & Rx saved successfully.');
       }
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Failed to save visit record.');
     } finally {
       setSavingVisit(false);
     }
@@ -179,6 +189,8 @@ export default function VisitPadPage({
       setFormResponses(res.latest_form_responses || formResponses);
       onVisitSaved?.();
       showToast('Form data saved for patient - it will carry forward on future visits.');
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Failed to save form responses.');
     } finally {
       setSavingForms(false);
     }
@@ -566,21 +578,25 @@ export default function VisitPadPage({
               patient={patient}
               docs={patientDocs}
               pastVisits={pastVisits}
-              onUploadDoc={(docItem) => {
-                const next = [docItem, ...patientDocs];
-                setPatientDocs(next);
-                if (patient.id) {
-                  localStorage.setItem(`uh_patient_docs_${patient.id}`, JSON.stringify(next));
+              onUploadDoc={async (docItem) => {
+                if (!patient.id) return;
+                try {
+                  const res = await uploadPatientDocument(patient.id, docItem);
+                  setPatientDocs(res.documents || []);
+                  showToast(`Uploaded "${docItem.name}"`);
+                } catch (err) {
+                  showToast(err?.response?.data?.detail || 'Failed to upload document.');
                 }
-                showToast(`Uploaded "${docItem.name}"`);
               }}
-              onDeleteDoc={(docId) => {
-                const next = patientDocs.filter((d) => d.id !== docId);
-                setPatientDocs(next);
-                if (patient.id) {
-                  localStorage.setItem(`uh_patient_docs_${patient.id}`, JSON.stringify(next));
+              onDeleteDoc={async (docId) => {
+                if (!patient.id) return;
+                try {
+                  const res = await deletePatientDocument(patient.id, docId);
+                  setPatientDocs(res.documents || []);
+                  showToast('Document removed.');
+                } catch (err) {
+                  showToast(err?.response?.data?.detail || 'Failed to delete document.');
                 }
-                showToast('Document removed.');
               }}
               onBack={() => setActiveRail('Case History')}
             />
@@ -609,6 +625,8 @@ export default function VisitPadPage({
                   setNewTestText('');
                   onVisitSaved?.();
                   showToast('Test request saved to patient record.');
+                } catch (err) {
+                  showToast(err?.response?.data?.detail || 'Failed to save test request.');
                 } finally {
                   setSavingTest(false);
                 }
@@ -771,7 +789,21 @@ export default function VisitPadPage({
                         </button>
                         <button
                           type="button"
-                          onClick={() => showToast(`Prescription emailed to ${patient.full_name}.`)}
+                          onClick={async () => {
+                            try {
+                              await sendAppointmentSession(appointment.id, {
+                                channel: 'Email',
+                                recipient_type: 'Patient',
+                                recipient_email: patient.email || '',
+                                recipient_phone: patient.phone || '',
+                                note: `Prescription (${formatVisitDate(activeVisit.visit_date)})`,
+                              });
+                              await loadVisitPad();
+                              showToast(`Prescription emailed & logged for ${patient.full_name}.`);
+                            } catch (err) {
+                              showToast(err?.response?.data?.detail || 'Failed to send prescription email.');
+                            }
+                          }}
                           style={sheetActionBtnStyle}
                         >
                           <Mail size={14} />

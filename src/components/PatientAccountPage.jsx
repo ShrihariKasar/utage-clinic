@@ -432,6 +432,8 @@ export default function PatientAccountPage({
         address: data.patient?.address || '',
         email: data.patient?.email || '',
       });
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Failed to load patient account.');
     } finally {
       setLoading(false);
     }
@@ -470,15 +472,21 @@ export default function PatientAccountPage({
       setDiscount('0');
       setPaidNow('');
       showToast('Bill added to patient account.');
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Failed to add bill.');
     } finally {
       setAddingBill(false);
     }
   };
 
   const handlePayBill = async (bill) => {
-    const updated = await payPatientBill(patientId, bill.id, bill.balance_due);
-    setAccount(updated);
-    showToast(`Payment of ${formatInr(bill.balance_due)} recorded for ${bill.bill_number}.`);
+    try {
+      const updated = await payPatientBill(patientId, bill.id, bill.balance_due);
+      setAccount(updated);
+      showToast(`Payment of ${formatInr(bill.balance_due)} recorded for ${bill.bill_number}.`);
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Failed to record payment.');
+    }
   };
 
   const handleSendReminder = async (e) => {
@@ -493,6 +501,8 @@ export default function PatientAccountPage({
       });
       setAccount(updated);
       showToast(`Reminder sent via ${remChannel}.`);
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Failed to send reminder.');
     } finally {
       setSendingRem(false);
     }
@@ -505,6 +515,8 @@ export default function PatientAccountPage({
       const updated = await updatePatientDetails(patientId, editForm);
       setAccount(updated);
       showToast('Patient details updated.');
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Failed to update patient details.');
     } finally {
       setSavingEdit(false);
     }

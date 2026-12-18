@@ -94,7 +94,11 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
 
   const [submittingAction, setSubmittingAction] = useState(null);
   const [error, setError] = useState('');
+  const [dpdpConsent, setDpdpConsent] = useState(true);
+  const [guardianVerified, setGuardianVerified] = useState(false);
   const dobInputRef = useRef(null);
+
+  const isMinor = ageUnit !== 'Years' || (age !== '' && Number(age) < 18);
 
   useEffect(() => {
     if (isOpen) {
@@ -158,6 +162,8 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
     setEmail('');
     setPurpose('');
     setShowMore(false);
+    setDpdpConsent(true);
+    setGuardianVerified(false);
   };
 
   const handleActionSubmit = async (actionType) => {
@@ -172,6 +178,14 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
     }
     if (!age && !dob) {
       setError('Please enter Age or select DOB.');
+      return;
+    }
+    if (!dpdpConsent) {
+      setError('DPDP Act 2023 consent is required before registering clinical data.');
+      return;
+    }
+    if (isMinor && (!guardianName.trim() || !guardianVerified)) {
+      setError('For patients under 18, DPDP Act Section 9 requires Parent/Guardian name and verifiable guardian consent.');
       return;
     }
 
@@ -201,6 +215,9 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
         purpose: purpose.trim() || 'Speech Therapy',
         chief_complaint: purpose.trim() || 'Speech Therapy',
         action_type: actionType,
+        dpdp_consent_given: dpdpConsent,
+        age_verified: true,
+        guardian_verified: isMinor ? guardianVerified : false,
       });
       resetForm();
       onCreated(created, actionType);
@@ -677,6 +694,76 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                 </motion.div>
               )}
             </AnimatePresence>
+
+            {/* DPDP Act 2023 Consent & Age Verification */}
+            <div
+              style={{
+                marginTop: '14px',
+                padding: '12px 14px',
+                borderRadius: '10px',
+                background: '#f8fafc',
+                border: '1px solid #cbd5e1',
+                display: 'grid',
+                gap: '8px',
+                fontSize: '12.5px',
+                color: '#334155',
+              }}
+            >
+              <div style={{ fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>DPDP Act 2023 Consent &amp; Age Verification</span>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    background: isMinor ? '#fef3c7' : '#dcfce7',
+                    color: isMinor ? '#92400e' : '#166534',
+                    fontWeight: 700,
+                  }}
+                >
+                  {isMinor ? 'Minor (<18 yrs) — Guardian Required' : 'Adult (18+ yrs)'}
+                </span>
+              </div>
+
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={dpdpConsent}
+                  onChange={(e) => setDpdpConsent(e.target.checked)}
+                  style={{ marginTop: '2px' }}
+                />
+                <span>
+                  Patient/Representative consents to clinical data processing under the <strong>DPDP Act, 2023</strong> &amp; UtageHealthCare Privacy Policy.
+                </span>
+              </label>
+
+              {isMinor && (
+                <div style={{ display: 'grid', gap: '8px', paddingTop: '4px', borderTop: '1px dashed #cbd5e1' }}>
+                  <input
+                    value={guardianName}
+                    onChange={(e) => setGuardianName(e.target.value)}
+                    placeholder="Parent / Legal Guardian Full Name *"
+                    style={{
+                      padding: '7px 10px',
+                      borderRadius: '6px',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '12.5px',
+                    }}
+                  />
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={guardianVerified}
+                      onChange={(e) => setGuardianVerified(e.target.checked)}
+                      style={{ marginTop: '2px' }}
+                    />
+                    <span>
+                      <strong>Section 9 Verifiable Parental Consent:</strong> I confirm I am the parent/legal guardian of this minor patient and authorize clinical care &amp; recordkeeping.
+                    </span>
+                  </label>
+                </div>
+              )}
+            </div>
 
             {error && <div style={errorBoxStyle}>{error}</div>}
           </div>

@@ -14,6 +14,7 @@ import {
   Video,
 } from 'lucide-react';
 import { loginDoctor } from '../api/client';
+import LegalComplianceModal from './LegalComplianceModal';
 
 export default function LoginPage({ onLoginSuccess }) {
   const [username, setUsername] = useState('');
@@ -22,6 +23,7 @@ export default function LoginPage({ onLoginSuccess }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [shakeKey, setShakeKey] = useState(0);
+  const [legalTab, setLegalTab] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -547,9 +549,54 @@ export default function LoginPage({ onLoginSuccess }) {
               )}
             </motion.button>
           </form>
+
+          <div
+            style={{
+              marginTop: '18px',
+              paddingTop: '14px',
+              borderTop: '1px solid #e2e8f0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '14px',
+              flexWrap: 'wrap',
+              fontSize: '12px',
+              color: '#64748b',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setLegalTab('privacy')}
+              style={{ background: 'none', border: 'none', color: '#1e40af', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+            >
+              Privacy Policy
+            </button>
+            <span>•</span>
+            <button
+              type="button"
+              onClick={() => setLegalTab('dpdp')}
+              style={{ background: 'none', border: 'none', color: '#1e40af', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+            >
+              DPDP Act 2023 &amp; Age Policy
+            </button>
+            <span>•</span>
+            <button
+              type="button"
+              onClick={() => setLegalTab('terms')}
+              style={{ background: 'none', border: 'none', color: '#1e40af', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+            >
+              Terms of Use
+            </button>
+          </div>
         </motion.div>
       </div>
       </div>
+
+      <LegalComplianceModal
+        isOpen={Boolean(legalTab)}
+        initialTab={legalTab || 'privacy'}
+        onClose={() => setLegalTab(null)}
+      />
     </div>
   );
 }

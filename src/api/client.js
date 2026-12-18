@@ -141,6 +141,21 @@ export const updatePatientTags = async (patientId, tags) => {
   return data;
 };
 
+export const uploadPatientDocument = async (patientId, docItem) => {
+  const { data } = await api.post(`/patients/${patientId}/documents/`, docItem);
+  return data;
+};
+
+export const deletePatientDocument = async (patientId, docId) => {
+  const { data } = await api.delete(`/patients/${patientId}/documents/${encodeURIComponent(docId)}/`);
+  return data;
+};
+
+export const recordPatientConsent = async (patientId, payload) => {
+  const { data } = await api.post(`/patients/${patientId}/consent/`, payload);
+  return data;
+};
+
 export const fetchPatientAccount = async (patientId) => {
   const { data } = await api.get(`/patients/${patientId}/account/`);
   return data;
