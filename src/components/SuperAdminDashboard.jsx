@@ -83,13 +83,49 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   const [centerScope, setCenterScope] = useState(
     () => localStorage.getItem('uh_sa_center_scope') || 'all'
   );
-  const [clinics, setClinics] = useState([]);
-  const [selectedCenter, setSelectedCenter] = useState(null);
-  const [centerAdmins, setCenterAdmins] = useState([]);
-  const [loadingClinics, setLoadingClinics] = useState(true);
+  const [clinics, setClinics] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('uh_sa_cache_clinics') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [selectedCenter, setSelectedCenter] = useState(() => {
+    try {
+      const list = JSON.parse(localStorage.getItem('uh_sa_cache_clinics') || '[]');
+      const savedId = localStorage.getItem('uh_sa_center_id');
+      return (savedId && list.find((c) => String(c.id) === savedId)) || list[0] || null;
+    } catch {
+      return null;
+    }
+  });
+  const [centerAdmins, setCenterAdmins] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('uh_sa_cache_admins') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [loadingClinics, setLoadingClinics] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('uh_sa_cache_clinics') || '[]').length === 0;
+    } catch {
+      return true;
+    }
+  });
 
-  // Dashboard tab state
-  const [overview, setOverview] = useState(null);
+  // Dashboard tab state (hydrated from cache for instant open)
+  const [overview, setOverview] = useState(() => {
+    try {
+      const scope = localStorage.getItem('uh_sa_center_scope') || 'all';
+      const cid = localStorage.getItem('uh_sa_center_id');
+      const key = scope === 'all' ? 'uh_sa_cache_overview_all' : `uh_sa_cache_overview_${cid}`;
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const [dashSummary, setDashSummary] = useState(null);
   const [loadingDash, setLoadingDash] = useState(false);
 
@@ -219,6 +255,12 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
         if (!active) return;
         setClinics(clinicList || []);
         setCenterAdmins(adminList || []);
+        try {
+          localStorage.setItem('uh_sa_cache_clinics', JSON.stringify(clinicList || []));
+          localStorage.setItem('uh_sa_cache_admins', JSON.stringify(adminList || []));
+        } catch {
+          // ignore storage quota errors
+        }
         setDoctorsList(formRes?.doctors || []);
         setFormAssignments(formRes?.assignments || []);
         setTemplates(tplList || []);
@@ -309,7 +351,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
           (ov.pending_accounts || []).forEach((acc) => allPending.push(acc));
         });
 
-        setOverview({
+        const allPayload = {
           kpis: aggKpis,
           charts: {
             line_series: Array.from(lineMap.values()),
@@ -321,7 +363,16 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
           priority_queue: allPriority.slice(0, 8),
           pending_accounts: allPending.sort((a, b) => Number(b.total_due || 0) - Number(a.total_due || 0)).slice(0, 8),
           per_center: valid.map(({ clinic, ov }) => ({ clinic, kpis: ov.kpis || {} })),
-        });
+        };
+        setOverview(allPayload);
+        try {
+          localStorage.setItem('uh_sa_cache_overview_all', JSON.stringify(allPayload));
+          valid.forEach(({ clinic, ov }) => {
+            localStorage.setItem(`uh_sa_cache_overview_${clinic.id}`, JSON.stringify(ov));
+          });
+        } catch {
+          // ignore storage quota errors
+        }
       } finally {
         setLoadingDash(false);
       }
@@ -329,6 +380,14 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
     }
 
     if (!selectedCenter?.id) return;
+    try {
+      const cached = localStorage.getItem(`uh_sa_cache_overview_${selectedCenter.id}`);
+      if (cached) {
+        setOverview(JSON.parse(cached));
+      }
+    } catch {
+      // ignore
+    }
     setLoadingDash(true);
     try {
       const [ov, dash] = await Promise.all([
@@ -341,6 +400,11 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
       ]);
       setOverview(ov);
       setDashSummary(dash);
+      try {
+        localStorage.setItem(`uh_sa_cache_overview_${selectedCenter.id}`, JSON.stringify(ov));
+      } catch {
+        // ignore
+      }
     } finally {
       setLoadingDash(false);
     }
@@ -1599,7 +1663,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
         {/* TAB 1: DASHBOARD */}
         {activeNav === 'dashboard' && (
           <div style={{ display: 'grid', gap: '18px' }}>
-            {loadingDash ? (
+            {loadingDash && !overview ? (
               <div style={cardStyle}>Loading center dashboard metrics...</div>
             ) : (
               <>
