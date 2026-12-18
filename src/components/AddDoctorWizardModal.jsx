@@ -77,7 +77,7 @@ export default function AddDoctorWizardModal({
   // Step 1: Doctor & Department / Speciality
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('password123');
+  const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [clinicId, setClinicId] = useState('');
@@ -102,7 +102,7 @@ export default function AddDoctorWizardModal({
     setStep(1);
     setFullName('');
     setUsername('');
-    setPassword('password123');
+    setPassword('');
     setEmail('');
     setPhone('');
     setClinicId(String(defaultClinic?.id || clinics[0]?.id || ''));

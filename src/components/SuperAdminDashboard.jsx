@@ -147,7 +147,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   const [newAdminName, setNewAdminName] = useState('');
   const [newAdminUsername, setNewAdminUsername] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
-  const [newAdminPassword, setNewAdminPassword] = useState('password123');
+  const [newAdminPassword, setNewAdminPassword] = useState('');
   const [newAdminClinicId, setNewAdminClinicId] = useState('');
   const [savingAdmin, setSavingAdmin] = useState(false);
   const [adminMsg, setAdminMsg] = useState('');
@@ -587,7 +587,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
       setNewAdminName('');
       setNewAdminUsername('');
       setNewAdminEmail('');
-      setNewAdminPassword('password123');
+      setNewAdminPassword('');
       setAdminMsg('Center admin created and assigned successfully.');
       await refreshAdmins();
     } catch (err) {

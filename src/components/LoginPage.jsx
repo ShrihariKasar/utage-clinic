@@ -48,28 +48,6 @@ export default function LoginPage({ onLoginSuccess }) {
     }
   };
 
-  const fillDemoCredentials = () => {
-    setUsername('dr.utage');
-    setPassword('password123');
-    setError('');
-  };
-
-  const quickLoginDoctor = async (docUser) => {
-    setUsername(docUser);
-    setPassword('password123');
-    setError('');
-    setLoading(true);
-    try {
-      const data = await loginDoctor({ username: docUser, password: 'password123' });
-      onLoginSuccess(data);
-    } catch (err) {
-      setError(err.response?.data?.detail || 'Unable to open Doctor Portal.');
-      setShakeKey((k) => k + 1);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="login-shell">
       {/* Animated ambient orbs */}
@@ -411,7 +389,7 @@ export default function LoginPage({ onLoginSuccess }) {
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g. dr.utage"
+                  placeholder="Enter your username or email"
                   autoComplete="username"
                   style={{
                     width: '100%',
@@ -569,118 +547,6 @@ export default function LoginPage({ onLoginSuccess }) {
               )}
             </motion.button>
           </form>
-
-          {/* Quick demo credentials */}
-          <div
-            style={{
-              marginTop: '14px',
-              padding: '11px 13px',
-              borderRadius: '12px',
-              background: '#f8fafc',
-              border: '1px dashed #cbd5e1',
-              display: 'grid',
-              gap: '8px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-              <div style={{ fontSize: '12.5px', color: '#475569' }}>
-                <div style={{ fontWeight: 700, color: '#1e293b' }}>Super Admin Access</div>
-                <div>
-                  User: <code>dr.utage</code> • Pass: <code>password123</code>
-                </div>
-              </div>
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={fillDemoCredentials}
-                style={{
-                  padding: '7px 12px',
-                  borderRadius: '8px',
-                  border: '1px solid #cbd5e1',
-                  background: '#ffffff',
-                  color: '#1f2f57',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Auto-Fill Super Admin
-              </motion.button>
-            </div>
-
-            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '9px' }}>
-              <div style={{ marginBottom: '6px' }}>
-                <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#475569' }}>
-                  Center Admin Portal Quick-Access (Pass: <code>password123</code>)
-                </span>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'nowrap', gap: '4px' }}>
-                {[
-                  { label: 'Latur', user: 'admin.latur' },
-                  { label: 'Hyderabad', user: 'admin.hyderabad' },
-                  { label: 'Nanded', user: 'admin.nanded' },
-                  { label: 'Umang Latur', user: 'admin.umang' },
-                  { label: 'Pune', user: 'admin.pune' },
-                ].map((c) => (
-                  <button
-                    key={c.user}
-                    type="button"
-                    onClick={() => quickLoginDoctor(c.user)}
-                    style={{
-                      padding: '5px 7px',
-                      borderRadius: '6px',
-                      border: '1px solid #cbd5e1',
-                      background: username === c.user ? '#1f2f57' : '#ffffff',
-                      color: username === c.user ? '#ffffff' : '#334155',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      whiteSpace: 'nowrap',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '9px' }}>
-              <div style={{ marginBottom: '6px' }}>
-                <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#475569' }}>
-                  Doctor Portal Quick-Access (Pass: <code>password123</code>)
-                </span>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'nowrap', gap: '6px' }}>
-                {[
-                  { label: 'Dr. Sneha', user: 'dr.sneha' },
-                  { label: 'Dr. Aditya', user: 'dr.aditya' },
-                  { label: 'Dr. Pranoti', user: 'dr.pranoti' },
-                  { label: 'Dr. Aparna', user: 'dr.aparna' },
-                  { label: 'Dr. Samiksha', user: 'dr.samiksha' },
-                ].map((d) => (
-                  <button
-                    key={d.user}
-                    type="button"
-                    onClick={() => quickLoginDoctor(d.user)}
-                    style={{
-                      padding: '5px 7px',
-                      borderRadius: '6px',
-                      border: '1px solid #cbd5e1',
-                      background: username === d.user ? '#059669' : '#ffffff',
-                      color: username === d.user ? '#ffffff' : '#334155',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      whiteSpace: 'nowrap',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
         </motion.div>
       </div>
       </div>
