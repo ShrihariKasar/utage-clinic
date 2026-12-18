@@ -434,14 +434,14 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
       const res = await fetchDashboard({
         clinicId: selectedCenter.id,
         date: apptDate || 'all',
-        category: activeNav === 'appointments' ? 'appointment' : apptCategory,
+        category: activeNav === 'appointments' ? 'appointment' : 'tele_consult',
         search: apptSearch,
       });
       setAppointments(res?.appointments || []);
     } finally {
       setLoadingAppts(false);
     }
-  }, [selectedCenter, activeNav, apptDate, apptCategory, apptSearch]);
+  }, [selectedCenter, activeNav, apptDate, apptSearch]);
 
   const refreshAdmins = useCallback(async () => {
     try {
@@ -2035,31 +2035,6 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 {activeNav === 'appointments' ? 'Appointments' : 'Tele Consults'}: {selectedCenter?.name}
               </h3>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                {activeNav === 'telecom_appointments' && (
-                  <div style={{ display: 'inline-flex', borderRadius: '8px', border: '1px solid #cbd5e1', overflow: 'hidden' }}>
-                    {[
-                      { key: 'tele_consult', label: 'Tele Consults' },
-                      { key: 'appointment', label: 'Appointments' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => setApptCategory(opt.key)}
-                        style={{
-                          padding: '6px 12px',
-                          border: 'none',
-                          background: apptCategory === opt.key ? '#1f2d52' : '#ffffff',
-                          color: apptCategory === opt.key ? '#ffffff' : '#475569',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
                 <input
                   type="date"
                   value={apptDate}
