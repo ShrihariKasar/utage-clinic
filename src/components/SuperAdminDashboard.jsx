@@ -79,6 +79,9 @@ const NAV_ITEMS = [
 
 export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout }) {
   const [activeNav, setActiveNav] = useState(() => localStorage.getItem('uh_sa_nav') || 'dashboard');
+  const [centerScope, setCenterScope] = useState(
+    () => localStorage.getItem('uh_sa_center_scope') || 'all'
+  );
   const [clinics, setClinics] = useState([]);
   const [selectedCenter, setSelectedCenter] = useState(null);
   const [centerAdmins, setCenterAdmins] = useState([]);
@@ -173,6 +176,10 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   }, [activeNav]);
 
   useEffect(() => {
+    localStorage.setItem('uh_sa_center_scope', centerScope);
+  }, [centerScope]);
+
+  useEffect(() => {
     localStorage.setItem('uh_sa_settings_tab', settingsSubTab);
   }, [settingsSubTab]);
 
@@ -231,6 +238,87 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   }, [selectedCenter]);
 
   const loadCenterDashboard = useCallback(async () => {
+    if (centerScope === 'all') {
+      if (!clinics.length) return;
+      setLoadingDash(true);
+      try {
+        const results = await Promise.all(
+          clinics.map((c) => fetchClinicOverview(c.id, todayISO()).catch(() => null))
+        );
+        const valid = results
+          .map((ov, i) => (ov ? { clinic: clinics[i], ov } : null))
+          .filter(Boolean);
+
+        const aggKpis = {
+          registered_patients: 0,
+          total_visits_recorded: 0,
+          today_total: 0,
+          today_pending: 0,
+          today_complete: 0,
+          total_paid: 0,
+          today_paid: 0,
+          total_due: 0,
+          total_billed: 0,
+          active_reminders: 0,
+        };
+        const lineMap = new Map();
+        const barMap = new Map();
+        const statusMap = new Map();
+        const allPriority = [];
+        const allPending = [];
+
+        valid.forEach(({ ov }) => {
+          const k = ov.kpis || {};
+          Object.keys(aggKpis).forEach((key) => {
+            aggKpis[key] += Number(k[key] || 0);
+          });
+
+          (ov.charts?.line_series || []).forEach((pt) => {
+            const cur = lineMap.get(pt.label) || { label: pt.label, billed: 0, collected: 0, due: 0 };
+            cur.billed += Number(pt.billed || 0);
+            cur.collected += Number(pt.collected || 0);
+            cur.due += Number(pt.due || 0);
+            lineMap.set(pt.label, cur);
+          });
+
+          (ov.charts?.bar_series || []).forEach((svc) => {
+            const cur = barMap.get(svc.service) || { service: svc.service, billed: 0, paid: 0, due: 0, count: 0 };
+            cur.billed += Number(svc.billed || 0);
+            cur.paid += Number(svc.paid || 0);
+            cur.due += Number(svc.due || 0);
+            cur.count += Number(svc.count || 0);
+            barMap.set(svc.service, cur);
+          });
+
+          (ov.charts?.status_breakdown || []).forEach((st) => {
+            const cur = statusMap.get(st.key) || { ...st, count: 0 };
+            cur.count += Number(st.count || 0);
+            statusMap.set(st.key, cur);
+          });
+
+          (ov.priority_queue || []).forEach((item) => allPriority.push(item));
+          (ov.pending_accounts || []).forEach((acc) => allPending.push(acc));
+        });
+
+        setOverview({
+          kpis: aggKpis,
+          charts: {
+            line_series: Array.from(lineMap.values()),
+            bar_series: Array.from(barMap.values())
+              .sort((a, b) => b.billed - a.billed)
+              .slice(0, 6),
+            status_breakdown: Array.from(statusMap.values()),
+          },
+          priority_queue: allPriority.slice(0, 8),
+          pending_accounts: allPending.sort((a, b) => Number(b.total_due || 0) - Number(a.total_due || 0)).slice(0, 8),
+          per_center: valid.map(({ clinic, ov }) => ({ clinic, kpis: ov.kpis || {} })),
+        });
+      } finally {
+        setLoadingDash(false);
+      }
+      return;
+    }
+
     if (!selectedCenter?.id) return;
     setLoadingDash(true);
     try {
@@ -247,7 +335,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
     } finally {
       setLoadingDash(false);
     }
-  }, [selectedCenter]);
+  }, [centerScope, clinics, selectedCenter]);
 
   const loadCenterConsultations = useCallback(async () => {
     if (!selectedCenter?.id) return;
@@ -747,24 +835,47 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '17px', fontWeight: 700 }}>
-                {selectedCenter ? selectedCenter.name : 'Select a Center'}
+                {centerScope === 'all' && activeNav === 'dashboard'
+                  ? 'All Centers - Overall Network Dashboard'
+                  : selectedCenter
+                  ? selectedCenter.name
+                  : 'Select a Center'}
               </span>
-              {selectedCenter?.clinic_code && (
+              {centerScope === 'all' && activeNav === 'dashboard' ? (
                 <span
                   style={{
                     padding: '3px 9px',
                     borderRadius: '999px',
-                    background: '#f6c945',
-                    color: '#1e293b',
+                    background: '#34d399',
+                    color: '#0f172a',
                     fontSize: '11px',
                     fontWeight: 800,
                   }}
                 >
-                  {selectedCenter.clinic_code}
+                  {clinics.length} CENTERS COMBINED
                 </span>
+              ) : (
+                selectedCenter?.clinic_code && (
+                  <span
+                    style={{
+                      padding: '3px 9px',
+                      borderRadius: '999px',
+                      background: '#f6c945',
+                      color: '#1e293b',
+                      fontSize: '11px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {selectedCenter.clinic_code}
+                  </span>
+                )
               )}
             </div>
-            {selectedCenter && (
+            {centerScope === 'all' && activeNav === 'dashboard' ? (
+              <div style={{ fontSize: '12.5px', color: 'rgba(255,255,255,0.82)', marginTop: '4px' }}>
+                Combined metrics across all {clinics.length} Utage &amp; Umang centers • Select any center on the right to view its individual dashboard.
+              </div>
+            ) : selectedCenter && (
               <div style={{ fontSize: '12.5px', color: 'rgba(255,255,255,0.8)', marginTop: '4px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                 <span>{selectedCenter.address}</span>
                 <span>•</span>
@@ -1652,6 +1763,56 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                     )}
                   </motion.div>
                 </div>
+
+                {/* Center-Wise Breakdown when viewing All Centers */}
+                {centerScope === 'all' && Array.isArray(overview?.per_center) && overview.per_center.length > 0 && (
+                  <div style={cardStyle}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                      <h3 style={sectionTitleStyle}>Center-Wise Breakdown (Click a Center to Switch)</h3>
+                      <span style={{ fontSize: '11.5px', color: '#64748b' }}>
+                        {overview.per_center.length} active branches
+                      </span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                      {overview.per_center.map(({ clinic: cItem, kpis: cKpis }) => (
+                        <button
+                          key={cItem.id}
+                          type="button"
+                          onClick={() => {
+                            setCenterScope('single');
+                            setSelectedCenter(cItem);
+                          }}
+                          style={{
+                            textAlign: 'left',
+                            padding: '12px 14px',
+                            borderRadius: '11px',
+                            border: '1px solid #cbd5e1',
+                            background: '#f8fafc',
+                            cursor: 'pointer',
+                            display: 'grid',
+                            gap: '6px',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>
+                              {cItem.city || cItem.name}
+                            </span>
+                            <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: '#e0f2fe', color: '#0369a1' }}>
+                              {cItem.clinic_code}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '11.5px', color: '#475569' }}>
+                            Patients: <strong>{cKpis.registered_patients ?? 0}</strong> • Today: <strong>{cKpis.today_total ?? 0}</strong>
+                          </div>
+                          <div style={{ fontSize: '12px', display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}>
+                            <span style={{ color: '#059669', fontWeight: 700 }}>Paid: {formatCurrency(cKpis.total_paid)}</span>
+                            <span style={{ color: '#d97706', fontWeight: 700 }}>Due: {formatCurrency(cKpis.total_due)}</span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -2905,15 +3066,39 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
           <div style={{ fontSize: '13px', color: '#64748b' }}>...</div>
         ) : rightCollapsed ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minHeight: 0, overflowY: 'auto', alignItems: 'center' }}>
+            <button
+              type="button"
+              title="All Centers (Overall Dashboard)"
+              onClick={() => setCenterScope('all')}
+              style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '11px',
+                border: centerScope === 'all' ? '2px solid #059669' : '1px solid #cbd5e1',
+                background: centerScope === 'all' ? '#059669' : '#f8fafc',
+                color: centerScope === 'all' ? '#ffffff' : '#334155',
+                fontSize: '11px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+              }}
+            >
+              ALL
+            </button>
             {clinics.map((c) => {
-              const active = selectedCenter?.id === c.id;
+              const active = centerScope === 'single' && selectedCenter?.id === c.id;
               const shortTag = (c.city || c.clinic_code || 'CTR').slice(0, 3).toUpperCase();
               return (
                 <button
                   key={c.id}
                   type="button"
                   title={`${c.name} (${c.clinic_code})`}
-                  onClick={() => setSelectedCenter(c)}
+                  onClick={() => {
+                    setCenterScope('single');
+                    setSelectedCenter(c);
+                  }}
                   style={{
                     width: '44px',
                     height: '44px',
@@ -2936,14 +3121,41 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minHeight: 0, overflowY: 'auto', paddingRight: '4px' }}>
+            <button
+              type="button"
+              onClick={() => setCenterScope('all')}
+              style={{
+                textAlign: 'left',
+                padding: '11px 12px',
+                borderRadius: '12px',
+                border: centerScope === 'all' ? '2px solid #059669' : '1px solid #e2e8f0',
+                background: centerScope === 'all' ? 'linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%)' : '#ffffff',
+                cursor: 'pointer',
+                display: 'grid',
+                gap: '4px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>All Centers (Overall)</span>
+                <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 7px', borderRadius: '999px', background: '#059669', color: '#ffffff' }}>
+                  ALL {clinics.length}
+                </span>
+              </div>
+              <div style={{ fontSize: '11.5px', color: '#475569' }}>
+                Combined KPIs, revenue &amp; center breakdown
+              </div>
+            </button>
             {clinics.map((c) => {
-              const active = selectedCenter?.id === c.id;
+              const active = centerScope === 'single' && selectedCenter?.id === c.id;
               const assigned = adminsByClinicId[c.id] || [];
               return (
                 <button
                   key={c.id}
                   type="button"
-                  onClick={() => setSelectedCenter(c)}
+                  onClick={() => {
+                    setCenterScope('single');
+                    setSelectedCenter(c);
+                  }}
                   style={{
                     textAlign: 'left',
                     padding: '12px',
