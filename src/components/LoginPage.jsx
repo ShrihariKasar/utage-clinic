@@ -535,9 +535,9 @@ export default function LoginPage({ onLoginSuccess }) {
                           transition={{ duration: 0.35, delay: 0.25 + rIdx * 0.1 }}
                           style={{
                             display: 'grid',
-                            gridTemplateColumns: '34px 60px 1fr auto',
+                            gridTemplateColumns: '28px 54px minmax(0, 1fr) auto',
                             alignItems: 'center',
-                            gap: '6px',
+                            gap: '4px',
                             padding: '4px 6px',
                             borderRadius: '6px',
                             background: row.active ? 'rgba(13, 148, 136, 0.24)' : 'transparent',
@@ -901,6 +901,7 @@ export default function LoginPage({ onLoginSuccess }) {
           </form>
 
           <div
+            className="login-legal-links"
             style={{
               marginTop: '18px',
               paddingTop: '14px',
@@ -909,8 +910,7 @@ export default function LoginPage({ onLoginSuccess }) {
               alignItems: 'center',
               justifyContent: 'center',
               gap: '10px',
-              flexWrap: 'nowrap',
-              whiteSpace: 'nowrap',
+              flexWrap: 'wrap',
               fontSize: '11.5px',
               color: '#64748b',
             }}
