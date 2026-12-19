@@ -70,7 +70,7 @@ function ModalBackdrop({ onClose, children, maxWidth = '540px' }) {
 }
 
 export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultCategory, onCreated }) {
-  const [salutation, setSalutation] = useState('');
+  const [salutation, setSalutation] = useState('Mr.');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [gender, setGender] = useState('Male');
@@ -148,7 +148,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
   };
 
   const resetForm = () => {
-    setSalutation('');
+    setSalutation('Mr.');
     setFullName('');
     setPhone('');
     setGender('Male');
