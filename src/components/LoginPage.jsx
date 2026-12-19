@@ -2,10 +2,16 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowRight,
+  AudioLines,
+  Bell,
+  Calendar,
   Eye,
   EyeOff,
   Lock,
+  Stethoscope,
   User,
+  Video,
+  Wallet,
 } from 'lucide-react';
 import logoImg from '../logo.png';
 import { loginDoctor } from '../api/client';
@@ -106,20 +112,357 @@ export default function LoginPage({ onLoginSuccess }) {
         />
       </motion.div>
 
-      {/* Centered Login Card */}
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '480px',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          position: 'relative',
-          zIndex: 1,
-          marginTop: '42px',
-        }}
-      >
-        {/* Login card panel */}
+      {/* Two-Column Login Layout */}
+      <div className="login-grid" style={{ marginTop: '46px' }}>
+        {/* Left Panel: One connected system. Clinic Overview Preview */}
+        <motion.div
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+            color: '#f8fafc',
+          }}
+        >
+          <div style={{ textAlign: 'center' }}>
+            <h2
+              style={{
+                margin: 0,
+                fontSize: 'clamp(26px, 3vw, 36px)',
+                fontWeight: 800,
+                letterSpacing: '-0.03em',
+                lineHeight: 1.12,
+                color: '#ffffff',
+              }}
+            >
+              One connected{' '}
+              <span
+                style={{
+                  background: 'linear-gradient(90deg, #2dd4bf 0%, #38bdf8 100%)',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                }}
+              >
+                system.
+              </span>
+            </h2>
+            <p
+              style={{
+                margin: '8px auto 0',
+                maxWidth: '470px',
+                fontSize: '12.5px',
+                lineHeight: 1.5,
+                color: 'rgba(226, 232, 240, 0.8)',
+              }}
+            >
+              Appointments, sessions, AI notes and reminders stay in one place, so everyone caring for your child works from the same plan.
+            </p>
+          </div>
+
+          {/* Floating chips + Product Preview Window */}
+          <div style={{ position: 'relative', padding: '12px 6px 18px' }}>
+            {/* Top floating pills */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-around',
+                gap: '8px',
+                marginBottom: '-10px',
+                position: 'relative',
+                zIndex: 2,
+              }}
+            >
+              {[
+                { icon: Calendar, label: 'Appointments' },
+                { icon: Video, label: 'Tele Consults' },
+                { icon: Stethoscope, label: 'Visit Pad' },
+              ].map(({ icon: Icon, label }) => (
+                <div
+                  key={label}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '6px 11px',
+                    borderRadius: '10px',
+                    background: 'rgba(15, 29, 54, 0.9)',
+                    border: '1px solid rgba(148, 163, 184, 0.22)',
+                    boxShadow: '0 10px 24px rgba(2, 6, 23, 0.4)',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    color: '#e2e8f0',
+                  }}
+                >
+                  <Icon size={12} color="#2dd4bf" />
+                  {label}
+                </div>
+              ))}
+            </div>
+
+            {/* Main Mockup Card */}
+            <div
+              style={{
+                background: 'linear-gradient(160deg, rgba(16, 33, 62, 0.96) 0%, rgba(11, 24, 46, 0.98) 100%)',
+                borderRadius: '18px',
+                border: '1px solid rgba(148, 163, 184, 0.22)',
+                boxShadow: '0 26px 56px rgba(2, 6, 23, 0.55)',
+                overflow: 'hidden',
+              }}
+            >
+              {/* Window Top Bar */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '10px 14px',
+                  borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
+                  fontSize: '11px',
+                  color: '#94a3b8',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#f87171' }} />
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#fbbf24' }} />
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#34d399' }} />
+                </div>
+                <span>Kindlecare / Product preview</span>
+                <span
+                  style={{
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    background: 'rgba(16, 185, 129, 0.15)',
+                    color: '#34d399',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                  }}
+                >
+                  • Sample data
+                </span>
+              </div>
+
+              {/* Mockup Body */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '126px minmax(0, 1fr)',
+                  minHeight: '268px',
+                }}
+              >
+                {/* Mini Sidebar */}
+                <div
+                  style={{
+                    padding: '14px 10px',
+                    borderRight: '1px solid rgba(148, 163, 184, 0.14)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                  }}
+                >
+                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#ffffff', marginBottom: '6px', paddingLeft: '6px' }}>
+                    Kindlecare
+                  </div>
+                  <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.08em', color: '#64748b', paddingLeft: '6px' }}>
+                    WORKSPACE
+                  </div>
+                  {[
+                    { label: 'Overview', active: true },
+                    { label: 'Appointments', active: false },
+                    { label: 'Consults', active: false },
+                    { label: 'Tele Consults', active: false },
+                  ].map((item) => (
+                    <div
+                      key={item.label}
+                      style={{
+                        padding: '6px 8px',
+                        borderRadius: '8px',
+                        fontSize: '11px',
+                        fontWeight: item.active ? 700 : 500,
+                        color: item.active ? '#ffffff' : '#94a3b8',
+                        background: item.active ? 'rgba(13, 148, 136, 0.25)' : 'transparent',
+                        border: item.active ? '1px solid rgba(45, 212, 191, 0.35)' : '1px solid transparent',
+                      }}
+                    >
+                      {item.label}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Mini Main Content */}
+                <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <div>
+                      <div style={{ fontSize: '15px', fontWeight: 800, color: '#ffffff' }}>Clinic overview</div>
+                      <div style={{ fontSize: '10.5px', color: '#94a3b8' }}>Center A · Today</div>
+                    </div>
+                    <div
+                      style={{
+                        padding: '5px 10px',
+                        borderRadius: '8px',
+                        background: '#059669',
+                        color: '#ffffff',
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                      }}
+                    >
+                      Explore a visit ↗
+                    </div>
+                  </div>
+
+                  {/* 3 KPI Cards */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+                    {[
+                      { label: 'Appointments', val: '24', color: '#34d399', icon: Calendar },
+                      { label: 'Checked in', val: '12', color: '#60a5fa', icon: User },
+                      { label: 'Reminders', val: '08', color: '#c084fc', icon: Bell },
+                    ].map(({ label, val, color, icon: Icon }) => (
+                      <div
+                        key={label}
+                        style={{
+                          padding: '9px 10px',
+                          borderRadius: '10px',
+                          background: 'rgba(15, 23, 42, 0.55)',
+                          border: '1px solid rgba(148, 163, 184, 0.14)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px', color: '#94a3b8' }}>
+                          <Icon size={11} color={color} />
+                          {label}
+                        </div>
+                        <div style={{ fontSize: '18px', fontWeight: 800, color: '#ffffff', marginTop: '4px' }}>
+                          {val}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Today's Appointments Table */}
+                  <div
+                    style={{
+                      borderRadius: '10px',
+                      background: 'rgba(15, 23, 42, 0.55)',
+                      border: '1px solid rgba(148, 163, 184, 0.14)',
+                      padding: '9px 10px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}>
+                      <span>Today's appointments</span>
+                      <span style={{ color: '#2dd4bf', fontSize: '10px' }}>Queue →</span>
+                    </div>
+                    {[
+                      { token: '#07', time: '10:00 AM', purpose: 'Assessment', status: 'Reviewed', bg: 'rgba(16,185,129,0.2)', fg: '#34d399' },
+                      { token: '#08', time: '10:30 AM', purpose: 'Follow-up', status: 'Arrived', bg: 'rgba(56,189,248,0.2)', fg: '#7dd3fc', active: true },
+                      { token: '#09', time: '11:00 AM', purpose: 'Consultation', status: 'Booked', bg: 'rgba(251,191,36,0.2)', fg: '#fcd34d' },
+                    ].map((row) => (
+                      <div
+                        key={row.token}
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: '38px 64px 1fr auto',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '5px 6px',
+                          borderRadius: '6px',
+                          background: row.active ? 'rgba(13, 148, 136, 0.18)' : 'transparent',
+                          fontSize: '10.5px',
+                          color: '#cbd5e1',
+                        }}
+                      >
+                        <strong style={{ color: '#ffffff' }}>{row.token}</strong>
+                        <span>{row.time}</span>
+                        <span>{row.purpose}</span>
+                        <span
+                          style={{
+                            padding: '2px 7px',
+                            borderRadius: '999px',
+                            background: row.bg,
+                            color: row.fg,
+                            fontSize: '9.5px',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {row.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom floating badges */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '10px',
+                marginTop: '-12px',
+                padding: '0 8px',
+                position: 'relative',
+                zIndex: 2,
+              }}
+            >
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '8px 12px',
+                  borderRadius: '12px',
+                  background: 'rgba(15, 29, 54, 0.94)',
+                  border: '1px solid rgba(45, 212, 191, 0.35)',
+                  boxShadow: '0 12px 28px rgba(2, 6, 23, 0.45)',
+                }}
+              >
+                <Calendar size={14} color="#2dd4bf" />
+                <div>
+                  <div style={{ fontSize: '9.5px', color: '#94a3b8' }}>10:30 AM</div>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#ffffff' }}>Patient checked in</div>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '8px 12px',
+                  borderRadius: '12px',
+                  background: 'rgba(15, 29, 54, 0.94)',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  boxShadow: '0 12px 28px rgba(2, 6, 23, 0.45)',
+                }}
+              >
+                <AudioLines size={14} color="#38bdf8" />
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#ffffff' }}>AI Voice Scribe</div>
+              </div>
+
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '7px 11px',
+                  borderRadius: '10px',
+                  background: 'rgba(15, 29, 54, 0.92)',
+                  border: '1px solid rgba(148, 163, 184, 0.22)',
+                  boxShadow: '0 10px 24px rgba(2, 6, 23, 0.4)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  color: '#e2e8f0',
+                }}
+              >
+                <Wallet size={12} color="#2dd4bf" />
+                Billing
+              </div>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Right Panel: Sign-in Card */}
         <div
           style={{
             width: '100%',
