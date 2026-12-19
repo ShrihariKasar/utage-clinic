@@ -234,7 +234,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
   return (
     <AnimatePresence>
       {isOpen && (
-        <ModalBackdrop onClose={onClose} maxWidth="760px">
+        <ModalBackdrop onClose={onClose} maxWidth="980px">
           {/* Clean white modal header matching screenshot */}
           <div
             style={{
@@ -529,7 +529,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
               </div>
             </div>
 
-            {/* Row 3: City | Pin */}
+            {/* Row 3 (Landscape 3-column): City | Pin | Address */}
             <div
               style={{
                 display: 'grid',
@@ -557,17 +557,16 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                   style={{ ...inputStyle, height: '40px', borderColor: '#cbd5e1' }}
                 />
               </div>
-            </div>
 
-            {/* Row 4: Full-width Address */}
-            <div>
-              <label style={modalFieldLabelStyle}>Address</label>
-              <input
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Enter Address"
-                style={{ ...inputStyle, height: '40px', borderColor: '#cbd5e1' }}
-              />
+              <div>
+                <label style={modalFieldLabelStyle}>Address</label>
+                <input
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Enter Address"
+                  style={{ ...inputStyle, height: '40px', borderColor: '#cbd5e1' }}
+                />
+              </div>
             </div>
 
             {/* Click Here for More Details */}
@@ -755,16 +754,18 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
             {error && <div style={errorBoxStyle}>{error}</div>}
           </div>
 
-          {/* Footer matching screenshot: Add & Create Rx / or / Add & Create Bill & Add & Create Appointment */}
+          {/* Landscape Footer: Add & Create Rx | Add & Create Bill | Add & Create Appointment */}
           <div
             style={{
-              padding: '16px 24px 20px',
+              padding: '14px 24px 16px',
               borderTop: '1px solid #e2e8f0',
               background: '#ffffff',
               display: 'flex',
-              flexDirection: 'column',
+              flexDirection: 'row',
               alignItems: 'center',
-              gap: '8px',
+              justifyContent: 'center',
+              flexWrap: 'wrap',
+              gap: '12px',
             }}
           >
             <motion.button
@@ -788,31 +789,29 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
               {submittingAction === 'rx' ? 'Saving...' : 'Add & Create Rx'}
             </motion.button>
 
-            <div style={{ fontSize: '12.5px', color: '#64748b' }}>or</div>
+            <span style={{ fontSize: '12.5px', color: '#94a3b8' }}>or</span>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
-              <motion.button
-                type="button"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.98 }}
-                disabled={Boolean(submittingAction)}
-                onClick={() => handleActionSubmit('bill')}
-                style={outlineActionBlueBtnStyle}
-              >
-                {submittingAction === 'bill' ? 'Saving...' : 'Add & Create Bill'}
-              </motion.button>
+            <motion.button
+              type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.98 }}
+              disabled={Boolean(submittingAction)}
+              onClick={() => handleActionSubmit('bill')}
+              style={outlineActionBlueBtnStyle}
+            >
+              {submittingAction === 'bill' ? 'Saving...' : 'Add & Create Bill'}
+            </motion.button>
 
-              <motion.button
-                type="button"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.98 }}
-                disabled={Boolean(submittingAction)}
-                onClick={() => handleActionSubmit('appointment')}
-                style={outlineActionBlueBtnStyle}
-              >
-                {submittingAction === 'appointment' ? 'Saving...' : 'Add & Create Appointment'}
-              </motion.button>
-            </div>
+            <motion.button
+              type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.98 }}
+              disabled={Boolean(submittingAction)}
+              onClick={() => handleActionSubmit('appointment')}
+              style={outlineActionBlueBtnStyle}
+            >
+              {submittingAction === 'appointment' ? 'Saving...' : 'Add & Create Appointment'}
+            </motion.button>
           </div>
         </ModalBackdrop>
       )}
