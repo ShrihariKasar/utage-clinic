@@ -79,7 +79,7 @@ export default function LegalComplianceModal({ isOpen, initialTab = 'privacy', o
         <div style={{ padding: '20px 24px', overflowY: 'auto', fontSize: '13.5px', lineHeight: 1.65, color: '#334155' }}>
           {initialTab === 'privacy' && (
             <div style={{ display: 'grid', gap: '12px' }}>
-              <h4 style={{ margin: 0, color: '#0f172a', fontSize: '15px' }}>1. Clinical Privacy Policy</h4>
+              <h4 style={{ margin: 0, color: '#0f172a', fontSize: '15px' }}>Clinical Privacy Policy</h4>
               <p style={{ margin: 0 }}>
                 KindleCare (&ldquo;Utage Child Development Centres &amp; UMANG Institute&rdquo;) collects and processes patient demographic, developmental assessment, prescription, and billing records solely for clinical care, therapy continuity, and statutory medical recordkeeping.
               </p>
@@ -95,7 +95,7 @@ export default function LegalComplianceModal({ isOpen, initialTab = 'privacy', o
           {initialTab === 'dpdp' && (
             <div style={{ display: 'grid', gap: '12px' }}>
               <h4 style={{ margin: 0, color: '#0f172a', fontSize: '15px' }}>
-                2. Digital Personal Data Protection (DPDP) Act, 2023 &amp; Age Verification
+                Digital Personal Data Protection (DPDP) Act, 2023 &amp; Age Verification
               </h4>
               <p style={{ margin: 0 }}>
                 In accordance with the <strong>Digital Personal Data Protection Act, 2023 (India)</strong>:
@@ -119,7 +119,7 @@ export default function LegalComplianceModal({ isOpen, initialTab = 'privacy', o
 
           {initialTab === 'terms' && (
             <div style={{ display: 'grid', gap: '12px' }}>
-              <h4 style={{ margin: 0, color: '#0f172a', fontSize: '15px' }}>3. Terms of Use &amp; Clinical Disclaimer</h4>
+              <h4 style={{ margin: 0, color: '#0f172a', fontSize: '15px' }}>Terms of Use &amp; Clinical Disclaimer</h4>
               <p style={{ margin: 0 }}>
                 Access to the Super Admin, Center Admin, and Doctor Portals is restricted to authorized KindleCare personnel. All API requests are authenticated via signed JWT tokens and rate-limited against unauthorized access.
               </p>
