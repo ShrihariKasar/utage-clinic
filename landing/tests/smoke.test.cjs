@@ -126,7 +126,9 @@ for (const [page, width, height, reduced] of [
     assert(!one("#journey") && !one("#benefits"), "family-only sections stay off /centres");
   } else {
     // Home (families): roadmap, merged gap + remote, early signs, connected system, benefits, parent FAQ.
-    assert.equal(all(".roadmap li").length, 4);
+    assert.equal(all("[data-stop]").length, 4);
+    all("[data-stop]")[2].click();
+    assert.match(one(".stopcard h3").textContent, /Global expertise/);
     assert(
       one(".family span").textContent.includes("village") && one(".callcard b").textContent.includes("Teleconsultation")
     );
@@ -134,7 +136,9 @@ for (const [page, width, height, reduced] of [
     assert(one('[data-gap="1"]').getAttribute("aria-pressed") === "true" && all(".gapcard").length === 4);
     for (let i = 0; i < 4; i++) click('[data-early="' + i + '"]');
     assert(one(".pipeview h3").textContent === "Plan early");
-    assert.equal(all(".benefits article").length, 3);
+    assert.equal(all("[data-perk]").length, 4);
+    all("[data-perk]")[3].click();
+    assert.ok(all(".perkview")[3].classList.contains("on"), "milestone album preview shows");
     assert(one("#faq summary").textContent.includes("clinically proven"));
     assert(
       one('.audience a[href="/centres"]') && one(".audience [aria-current]").textContent.includes("families"),

@@ -6287,3 +6287,1370 @@ button.simtarget:hover {
     right: -6%;
   }
 }
+
+/* #journey: full-width wave line, travelling spark, four stops and a detail card */
+#journey {
+  padding: 80px 0 56px;
+  overflow: visible;
+}
+main {
+  overflow-x: clip; /* the journey line runs edge to edge (100vw) */
+}
+.trail {
+  position: relative;
+  width: 100vw;
+  margin: 26px 0 0 calc(50% - 50vw);
+  height: clamp(240px, 23vw, 330px);
+}
+.trailsvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#trailbase {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 12;
+  vector-effect: non-scaling-stroke;
+}
+.dark #trailbase {
+  stroke: #9fe9dc40;
+}
+#trailglow {
+  fill: none;
+  stroke: url(#trailgrad);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0.83;
+  filter: drop-shadow(0 0 8px #2dd4bf88);
+}
+.trailspark {
+  position: absolute;
+  z-index: 3;
+  width: 54px;
+  height: 54px;
+  transform: translate(-50%, -50%) rotate(var(--r, 0deg));
+  filter: drop-shadow(0 0 14px #f68e0acc);
+  pointer-events: none;
+}
+.trailspark svg {
+  width: 100%;
+  height: 100%;
+}
+.stops .stop {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transform: translate(-50%, -29px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.stops .stop.low {
+  flex-direction: column-reverse;
+  transform: translate(-50%, calc(-100% + 29px));
+}
+.stop .node {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  transition:
+    transform 0.35s,
+    background 0.35s,
+    color 0.35s,
+    box-shadow 0.35s,
+    border-color 0.35s;
+}
+.stop .node .ico {
+  width: 24px;
+  height: 24px;
+}
+.stop.lit .node {
+  border-color: #04a884;
+  color: #04a884;
+}
+.stop[aria-selected="true"] .node {
+  border-color: transparent;
+  background: linear-gradient(135deg, #0f9a8a, #2467be);
+  color: #fff;
+  transform: scale(1.14);
+  box-shadow:
+    0 0 0 8px #0f9a8a22,
+    0 0 34px #2dd4bf66;
+}
+.stop:hover .node {
+  transform: scale(1.1);
+}
+.stoplabel {
+  display: grid;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.stoplabel small {
+  color: var(--brand);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+.stopcard {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 26px;
+  align-items: center;
+  max-width: 780px;
+  margin: 18px auto 0;
+  padding: 26px 32px;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: linear-gradient(150deg, var(--paper), var(--wash));
+  box-shadow: var(--shadow);
+}
+.stopnum {
+  font-size: 68px;
+  font-weight: 800;
+  line-height: 1;
+  background: linear-gradient(135deg, #04a884, #2f8fd1);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.stopcard h3 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+.stopcard p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+.stoptags span {
+  display: inline-flex;
+  margin: 12px 6px 0 0;
+  padding: 5px 11px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  color: var(--brand);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .trail {
+    width: auto;
+    height: auto;
+    margin: 28px 0 0;
+  }
+  .trailsvg,
+  .trailspark {
+    display: none;
+  }
+  .stops {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 10px;
+  }
+  .stops .stop,
+  .stops .stop.low {
+    position: static;
+    flex-direction: column;
+    transform: none;
+  }
+  .stopcard {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 22px;
+  }
+  .stopnum {
+    font-size: 44px;
+  }
+}
+/* #remote (home): one-line heading across the section, compact compare cards, larger map */
+#remote .remotehead {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+  text-align: center;
+}
+@media (min-width: 951px) {
+  #remote.split {
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+    gap: 3.5%;
+    row-gap: 22px;
+    align-items: center;
+    padding: 64px 0;
+    min-height: 100svh;
+    align-content: center;
+  }
+  #remote .remotehead {
+    white-space: nowrap;
+    font-size: clamp(32px, 3.3vw, 54px);
+  }
+  #remote p {
+    font-size: 15.5px;
+    margin: 0;
+  }
+  #remote .gapswitch {
+    margin-top: 16px;
+  }
+  #remote .gapcards {
+    gap: 10px;
+    margin-top: 14px;
+  }
+  #remote .gapcard {
+    padding: 12px 14px;
+    border-radius: 16px;
+  }
+  #remote .gapcard .gapico {
+    margin-bottom: 6px;
+  }
+  #remote .gapcard small {
+    display: none;
+  }
+  #remote .gapcard b {
+    font-size: 14.5px;
+  }
+  #remote .gapcard p {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  #remote .map {
+    min-height: 500px;
+  }
+  #remote .map > svg {
+    height: 100%;
+    min-height: 500px;
+    object-fit: cover;
+  }
+}
+/* #benefits (home): tab rail + live preview */
+.perks {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: clamp(24px, 4vw, 64px);
+  align-items: center;
+  margin-top: 34px;
+}
+.perklist {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding-left: 34px;
+}
+.perkrail {
+  position: absolute;
+  left: 10px;
+  top: 30px;
+  bottom: 30px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.perkrail b {
+  --k: 0;
+  position: absolute;
+  left: -8px;
+  top: calc(var(--k) * 33.333%);
+  width: 19px;
+  height: 19px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffd27a 0 25%, #f68e0a 60%, transparent 72%);
+  box-shadow: 0 0 22px #f68e0acc;
+  transition: top 0.6s cubic-bezier(0.65, 0, 0.25, 1);
+}
+.perk {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 18px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.35s,
+    border-color 0.35s,
+    transform 0.35s;
+}
+.perk:hover {
+  transform: translateX(4px);
+}
+.perk[aria-selected="true"] {
+  border-color: var(--line);
+  background: linear-gradient(120deg, var(--paper), var(--wash));
+  box-shadow: var(--shadow);
+}
+.perkico {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: var(--wash);
+  color: var(--brand);
+  transition:
+    background 0.35s,
+    color 0.35s;
+}
+.perk[aria-selected="true"] .perkico {
+  background: linear-gradient(135deg, #0f9a8a, #2467be);
+  color: #fff;
+}
+.perk b {
+  display: block;
+  font-size: 17px;
+}
+.perk small {
+  display: block;
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  margin-top: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  transition:
+    max-height 0.45s,
+    opacity 0.45s,
+    margin 0.45s;
+}
+.perk[aria-selected="true"] small {
+  max-height: 90px;
+  opacity: 1;
+  margin-top: 5px;
+}
+.perkstage {
+  position: relative;
+  min-height: 380px;
+  border-radius: 28px;
+  border: 1px solid var(--line);
+  background: linear-gradient(160deg, var(--paper), var(--wash));
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.perkglow {
+  position: absolute;
+  width: 70%;
+  aspect-ratio: 1;
+  right: -20%;
+  top: -30%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #2dd4bf33, transparent 65%);
+  animation: perkglow 7s ease-in-out infinite alternate;
+}
+@keyframes perkglow {
+  to {
+    transform: translate(-30%, 40%);
+  }
+}
+.perkview {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  padding: 30px clamp(22px, 3vw, 40px);
+  opacity: 0;
+  transform: translateY(18px) scale(0.98);
+  pointer-events: none;
+  transition:
+    opacity 0.45s,
+    transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.perkview.on {
+  opacity: 1;
+  transform: none;
+}
+.perkview > * {
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.perkview:not(.on) > * {
+  transform: translateY(14px);
+}
+.perkview.on > :nth-child(2) {
+  transition-delay: 0.06s;
+}
+.perkview.on > :nth-child(3) {
+  transition-delay: 0.12s;
+}
+.perkview.on > :nth-child(4) {
+  transition-delay: 0.18s;
+}
+.pv-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 800;
+  font-size: 17px;
+}
+.pv-head .ico {
+  color: var(--brand);
+}
+.pv-head small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.pv-days {
+  display: flex;
+  gap: 8px;
+}
+.pv-days span {
+  flex: 1;
+  padding: 10px 0;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.pv-days .sel {
+  border-color: transparent;
+  background: linear-gradient(135deg, #0f9a8a, #2467be);
+  color: #fff;
+}
+.pv-slot,
+.pv-mod,
+.pv-step {
+  display: grid;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.pv-slot {
+  grid-template-columns: 1fr auto;
+}
+.pv-slot small {
+  grid-row: 2;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pv-slot em {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  padding: 7px 14px;
+  border-radius: 99px;
+  background: #04a884;
+  color: #fff;
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.pv-slot.dim em {
+  background: var(--wash);
+  color: var(--muted);
+}
+.pv-mod {
+  grid-template-columns: auto 1fr;
+}
+.pv-mod small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pv-mod i {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 6px;
+  background: var(--wash);
+  overflow: hidden;
+}
+.pv-mod u {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #04a884, #2f8fd1);
+}
+.pv-tile {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+.pv-tile.a,
+.pv-album .a {
+  background: linear-gradient(135deg, #f68e0a, #ffd27a);
+}
+.pv-tile.b,
+.pv-album .b {
+  background: linear-gradient(135deg, #2f8fd1, #9fd3ff);
+}
+.pv-tile.c,
+.pv-album .c {
+  background: linear-gradient(135deg, #04a884, #9fe9dc);
+}
+.pv-album .d {
+  background: linear-gradient(135deg, #a46be8, #f0b8ff);
+}
+.pv-step {
+  grid-template-columns: auto 1fr auto;
+}
+.pv-step .ico {
+  color: var(--line);
+}
+.pv-step.done .ico {
+  color: #04a884;
+}
+.pv-step small,
+.pv-note {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pv-album {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.pv-album figure {
+  position: relative;
+  display: grid;
+  align-content: end;
+  min-height: 118px;
+  margin: 0;
+  padding: 12px;
+  border-radius: 18px;
+  color: #fff;
+  overflow: hidden;
+}
+.pv-album figure span {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  opacity: 0.85;
+}
+.pv-album figcaption {
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: 0 1px 6px #0006;
+}
+.perkview.on .pv-album figure {
+  animation: albumpop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.perkview.on .pv-album .b {
+  animation-delay: 0.08s;
+}
+.perkview.on .pv-album .c {
+  animation-delay: 0.16s;
+}
+.perkview.on .pv-album .d {
+  animation-delay: 0.24s;
+}
+@keyframes albumpop {
+  from {
+    transform: scale(0.7) rotate(-6deg);
+    opacity: 0;
+  }
+}
+.quiet .perkglow,
+.quiet .perkview.on .pv-album figure {
+  animation: none;
+}
+@media (max-width: 860px) {
+  .perks {
+    grid-template-columns: 1fr;
+  }
+  .perkstage {
+    min-height: 360px;
+  }
+}
+
+/* Benefits stage v2: preview on top, family scene below, timer bar on the active tab */
+.perkstage {
+  display: grid;
+  grid-template-rows: auto auto;
+  min-height: 0;
+}
+.perkviews {
+  position: relative;
+  height: 330px;
+}
+.perkview {
+  align-content: start;
+  padding-bottom: 0;
+}
+.famscene {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  height: 190px;
+  margin-top: -6px;
+  border-top: 1px dashed var(--line);
+  background: radial-gradient(ellipse 60% 90% at 70% 100%, #2dd4bf1f, transparent 70%);
+}
+.famsvg {
+  width: min(330px, 70%);
+  height: 100%;
+  overflow: visible;
+}
+.famshadow {
+  fill: #0006;
+}
+:root:not(.dark) .famshadow {
+  fill: #071f3f1a;
+}
+.fambubble {
+  position: absolute;
+  left: clamp(18px, 3vw, 36px);
+  top: 34px;
+  padding: 10px 15px;
+  border-radius: 16px 16px 16px 4px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  font-size: 13.5px;
+  font-weight: 700;
+  animation: bubble 4.5s ease-in-out infinite;
+}
+.fambubble b {
+  color: #04a884;
+}
+@keyframes bubble {
+  0%,
+  12% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  22%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.famsvg .kid {
+  transform-origin: 152px 205px;
+  animation: kidbob 2.6s ease-in-out infinite;
+}
+@keyframes kidbob {
+  50% {
+    transform: translateY(-3px) rotate(-1.5deg);
+  }
+}
+.famsvg .mum {
+  transform-origin: 110px 205px;
+  animation: lean 5s ease-in-out infinite;
+}
+.famsvg .dad {
+  transform-origin: 198px 205px;
+  animation: lean 5s ease-in-out -2.5s infinite reverse;
+}
+@keyframes lean {
+  50% {
+    transform: rotate(-2.5deg);
+  }
+}
+.famscreen {
+  fill: #9fe9dc;
+  animation: screenpulse 2.2s ease-in-out infinite;
+}
+@keyframes screenpulse {
+  50% {
+    fill: #e6fffa;
+    filter: drop-shadow(0 0 6px #2dd4bf);
+  }
+}
+.famsvg .fl {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: floatup 3s ease-out infinite;
+}
+.famsvg .f2 {
+  animation-delay: 1s;
+}
+.famsvg .f3 {
+  animation-delay: 2s;
+}
+@keyframes floatup {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -70px) scale(1.2);
+  }
+}
+/* timer bar on the active tab while auto-advancing */
+.perk {
+  position: relative;
+  overflow: hidden;
+}
+.perk[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #04a884, #2f8fd1, #f68e0a);
+  transform-origin: left;
+  animation: perktime 4.5s linear both;
+}
+.perks.manual .perk::after,
+.quiet .perk::after {
+  display: none;
+}
+@keyframes perktime {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* the tab icon gives a little bounce when it becomes active */
+.perk[aria-selected="true"] .perkico {
+  animation: icopop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.5);
+}
+@keyframes icopop {
+  from {
+    transform: scale(0.7) rotate(-12deg);
+  }
+}
+.quiet .famsvg *,
+.quiet .fambubble,
+.quiet .perk .perkico {
+  animation: none;
+}
+.quiet .fambubble {
+  opacity: 1;
+}
+@media (max-width: 860px) {
+  .perkviews {
+    height: 340px;
+  }
+  .famscene {
+    height: 170px;
+  }
+  .famsvg {
+    width: 62%;
+  }
+  .fambubble {
+    top: 22px;
+    font-size: 12.5px;
+  }
+}
+@media (min-width: 861px) {
+  .perkviews {
+    height: 300px;
+  }
+  .famscene {
+    height: 230px;
+  }
+  .famsvg {
+    width: min(380px, 74%);
+  }
+}
+
+/* Benefits v3: scroll story (replaces the tab rail) */
+.perks {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+.perkflow {
+  display: grid;
+}
+.perkstep {
+  min-height: 62vh;
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  padding: 20px 0;
+  opacity: 0.28;
+  transform: translateX(-14px);
+  transition:
+    opacity 0.6s,
+    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  cursor: pointer;
+}
+.perkstep.on {
+  opacity: 1;
+  transform: none;
+}
+.perknum {
+  font-size: clamp(84px, 9vw, 140px);
+  font-weight: 800;
+  line-height: 0.85;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--line);
+  background: linear-gradient(135deg, #04a884, #2f8fd1 55%, #f68e0a) no-repeat;
+  background-size: 0% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  transition: background-size 0.9s cubic-bezier(0.65, 0, 0.25, 1);
+}
+.perkstep.on .perknum {
+  background-size: 100% 100%;
+  -webkit-text-stroke-color: transparent;
+}
+.perktag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  color: var(--brand);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.perkstep h3 {
+  margin: 4px 0 0;
+  font-size: clamp(28px, 2.8vw, 42px);
+  line-height: 1.1;
+}
+.perkstep p {
+  max-width: 460px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.6;
+}
+.perkstage {
+  --k: 0;
+  position: sticky;
+  top: calc(50vh - 270px);
+  margin-top: 10vh;
+  transform: perspective(1200px) rotateY(calc(-6deg + var(--k) * 4deg)) rotateX(2deg);
+  transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (max-width: 860px) {
+  .perks {
+    grid-template-columns: 1fr;
+  }
+  .perkstage {
+    position: relative;
+    top: 0;
+    margin-top: 0;
+    order: -1;
+    transform: none;
+  }
+  .perkstep {
+    min-height: 0;
+    padding: 26px 0;
+    opacity: 1;
+    transform: none;
+  }
+  .perkstep .perknum {
+    background-size: 100% 100%;
+    -webkit-text-stroke-color: transparent;
+    font-size: 64px;
+  }
+}
+.quiet .perkstage {
+  transition: none;
+}
+
+/* Warm logo tone: soft yellow/orange glows added to the white-blue page background (fixed, so they follow the scroll) */
+body {
+  background-image:
+    radial-gradient(55vw 55vh at 100% 0%, #ffc24a26, transparent 70%),
+    radial-gradient(50vw 50vh at 0% 100%, #f68e0a1c, transparent 70%),
+    radial-gradient(40vw 40vh at 15% 30%, #ffe1a01a, transparent 70%);
+  background-attachment: fixed;
+}
+.dark body {
+  background-image:
+    radial-gradient(55vw 55vh at 100% 0%, #f68e0a1a, transparent 70%),
+    radial-gradient(50vw 50vh at 0% 100%, #ffc24a12, transparent 70%);
+}
+/* "One connected system" band: the white-to-blue shade gets a warm logo-yellow glow too */
+.platform {
+  background:
+    radial-gradient(45% 55% at 92% 8%, #ffc24a40, transparent 70%),
+    radial-gradient(40% 50% at 4% 92%, #f68e0a26, transparent 70%), linear-gradient(var(--bg), #fff6e6 55%, var(--wash));
+}
+.dark .platform {
+  background:
+    radial-gradient(45% 55% at 92% 8%, #f68e0a24, transparent 70%),
+    radial-gradient(40% 50% at 4% 92%, #ffc24a14, transparent 70%), linear-gradient(var(--bg), #141a24 55%, var(--wash));
+}
+
+/* Journey card lives inside the trail, under the wave line, and glides to the active stop (desktop) */
+@media (min-width: 761px) {
+  .trail {
+    height: clamp(430px, 36vw, 520px);
+  }
+  .trailsvg {
+    z-index: 2;
+    pointer-events: none;
+  }
+  .trail .stopcard {
+    --x: 17%;
+    position: absolute;
+    z-index: 1;
+    left: clamp(220px, var(--x), calc(100% - 220px));
+    top: 97%;
+    width: 400px;
+    max-width: none;
+    margin: 0;
+    grid-template-columns: auto 1fr;
+    gap: 18px;
+    padding: 20px 24px;
+    transform: translate(-50%, -100%);
+    background: linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--paper) 82%, transparent),
+      color-mix(in srgb, var(--wash) 70%, transparent)
+    );
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    transition:
+      left 0.8s cubic-bezier(0.65, 0, 0.25, 1),
+      top 0.8s cubic-bezier(0.65, 0, 0.25, 1),
+      transform 0.8s cubic-bezier(0.65, 0, 0.25, 1);
+  }
+  .trail .stopcard.up {
+    top: 3%;
+    transform: translate(-50%, 0);
+  }
+  .trail .stopnum {
+    font-size: 52px;
+  }
+  .trail .stopcard h3 {
+    font-size: 19px;
+  }
+  .trail .stopcard p {
+    font-size: 14px;
+  }
+  .trail .stoptags span {
+    margin-top: 9px;
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 760px) {
+  .trail .stopcard {
+    margin-top: 22px;
+  }
+}
+.quiet .trail .stopcard {
+  transition: none;
+}
+/* Journey card v2: sits just under the wave and glides sideways to the active stop */
+@media (min-width: 761px) {
+  .trail {
+    height: clamp(240px, 23vw, 330px);
+    margin-bottom: 210px;
+  }
+  .trail .stopcard,
+  .trail .stopcard.up {
+    top: calc(100% + 6px);
+    width: 470px;
+    transform: translateX(-50%);
+    left: clamp(250px, var(--x), calc(100% - 250px));
+  }
+  .trail .stopcard::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -12px;
+    width: 2px;
+    height: 12px;
+    background: linear-gradient(#2dd4bf, transparent);
+  }
+}
+
+/* Journey v3: pinned section; card redesigned; the wave also shows on phones and tablets */
+#journey {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 90px 0 40px;
+}
+.trail .stopcard,
+.trail .stopcard.up {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 18px;
+  align-items: start;
+  padding: 22px 24px 20px;
+  border-radius: 26px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(150deg, var(--paper), var(--wash)) padding-box,
+    linear-gradient(120deg, #04a884, #2f8fd1 55%, #f68e0a) border-box;
+  box-shadow:
+    0 24px 60px -24px #0008,
+    0 0 0 6px #2dd4bf10;
+}
+.stopnum {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #0f9a8a, #2467be);
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font-size: 26px !important;
+  box-shadow: 0 10px 26px -10px #2dd4bf99;
+}
+.stopcard h3 {
+  font-size: 20px !important;
+}
+.stopcard .stoptags {
+  grid-column: 2;
+}
+.trail .stopcard::before {
+  top: -14px;
+  height: 14px;
+}
+@media (max-width: 760px) {
+  #journey {
+    padding: 78px 0 24px;
+  }
+  #journey .intro h2 {
+    font-size: 30px;
+  }
+  #journey .intro p {
+    font-size: 14px;
+  }
+  .trail {
+    width: 100vw;
+    height: 170px;
+    margin: 14px 0 0 calc(50% - 50vw);
+  }
+  .trailsvg,
+  .trailspark {
+    display: block;
+  }
+  .trailspark {
+    width: 38px;
+    height: 38px;
+  }
+  .stops {
+    display: block;
+  }
+  .stops .stop,
+  .stops .stop.low {
+    position: absolute;
+    flex-direction: column;
+    transform: translate(-50%, -50%);
+  }
+  .stop .node {
+    width: 44px;
+    height: 44px;
+  }
+  .stop .node .ico {
+    width: 19px;
+    height: 19px;
+  }
+  .stoplabel {
+    display: none;
+  }
+  .trail .stopcard,
+  .trail .stopcard.up {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: auto;
+    margin: 18px 16px 0;
+    transform: none;
+    grid-template-columns: auto 1fr;
+    padding: 18px;
+  }
+  .trail .stopcard::before {
+    display: none;
+  }
+  .stopnum {
+    width: 52px;
+    height: 52px;
+    font-size: 21px !important;
+  }
+  .stopcard h3 {
+    font-size: 18px !important;
+  }
+  .stopcard p {
+    font-size: 14px !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .trail {
+    margin-bottom: 250px;
+  }
+  .trail .stopcard,
+  .trail .stopcard.up {
+    position: absolute;
+    top: calc(100% + 14px);
+    left: 16px;
+    right: 16px;
+    margin: 0;
+  }
+}
+/* ===== Phone polish ===== */
+@media (max-width: 860px) {
+  /* Benefits: the scroll story works on phones too. The preview stays pinned under the header. */
+  .perkstage {
+    position: sticky;
+    top: 122px;
+    z-index: 2;
+    order: -1;
+  }
+  .perks {
+    gap: 0;
+  }
+  .perkviews {
+    height: 236px;
+  }
+  .perkview {
+    gap: 8px;
+    padding: 18px 18px 0;
+  }
+  .perkview .pv-slot,
+  .perkview .pv-mod,
+  .perkview .pv-step {
+    padding: 9px 12px;
+  }
+  .pv-album figure {
+    min-height: 64px;
+  }
+  .pv-days span {
+    padding: 7px 0;
+  }
+  .famscene {
+    height: 104px;
+  }
+  .famsvg {
+    width: 44%;
+  }
+  .fambubble {
+    top: 18px;
+    font-size: 11.5px;
+    padding: 7px 10px;
+  }
+  .perkstep {
+    min-height: 58vh;
+    padding: 30px 4px;
+    opacity: 0.25;
+  }
+  .perkstep.on {
+    opacity: 1;
+  }
+  .perkstep .perknum {
+    font-size: 56px;
+    background-size: 0% 100%;
+    -webkit-text-stroke-color: var(--line);
+  }
+  .perkstep.on .perknum {
+    background-size: 100% 100%;
+    -webkit-text-stroke-color: transparent;
+  }
+  .perkstep h3 {
+    font-size: 24px;
+  }
+  .perkstep p {
+    font-size: 15px;
+  }
+  .perkflow {
+    padding-bottom: 20vh;
+  }
+}
+@media (max-width: 640px) {
+  /* Help exists: compare cards as a compact 2x2 grid */
+  #remote .gapcards {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  #remote .gapcard {
+    padding: 12px;
+    border-radius: 16px;
+  }
+  #remote .gapcard .gapico {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 6px;
+  }
+  #remote .gapcard small {
+    display: none;
+  }
+  #remote .gapcard b {
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  #remote .gapcard p {
+    font-size: 12px;
+    line-height: 1.4;
+    margin-top: 4px;
+  }
+  #remote .remotehead {
+    font-size: 30px;
+  }
+}
+/* ===== Tablet polish ===== */
+.nav .signin,
+.nav a,
+.nav .btn {
+  white-space: nowrap;
+}
+@media (min-width: 641px) and (max-width: 860px) {
+  .perkstage {
+    top: 84px;
+  }
+  .perkviews {
+    height: 290px;
+  }
+  .famscene {
+    height: 130px;
+  }
+  .famsvg {
+    width: 34%;
+  }
+}
+
+/* Journey v4: CSS sticky instead of a GSAP pin. The section is tall; .jstick stays on screen while
+   scrolling moves the spark through the four stops. Everything fits in one screen height. */
+#journey {
+  display: block;
+  min-height: 0;
+  height: 320vh;
+  padding: 0;
+}
+#journey .jstick {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 84px 0 16px;
+  box-sizing: border-box;
+}
+#journey .intro h2 {
+  font-size: clamp(30px, 4.2vw, 64px);
+  margin-bottom: 6px;
+}
+#journey .intro p {
+  margin: 0;
+}
+@media (min-width: 761px) {
+  .trail {
+    height: clamp(190px, min(20vw, 30vh), 290px);
+    margin: clamp(8px, 2vh, 26px) 0 0 calc(50% - 50vw);
+    margin-bottom: 200px;
+  }
+  .trail .stopcard,
+  .trail .stopcard.up {
+    left: clamp(260px, var(--x), calc(100vw - 260px));
+  }
+}
+@media (max-width: 760px) {
+  #journey {
+    height: 300vh;
+  }
+  #journey .jstick {
+    padding: 128px 0 10px;
+    justify-content: flex-start;
+  }
+}
+.quiet #journey {
+  height: auto;
+}
+.quiet #journey .jstick {
+  position: static;
+  height: auto;
+}
+
+/* YouTube film: the player fills the card like the video did, slightly oversized so YouTube's top title bar and
+   corner logo fall outside the visible area. It ignores the mouse; our buttons control it. */
+.art .ytfilm {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  background: #050d1c;
+  container-type: size;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.art.playing .ytfilm {
+  opacity: 1;
+}
+.ytfilm iframe {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100cqw, 177.78cqh); /* whole video, never cropped */
+  height: min(100cqh, 56.25cqw);
+  transform: translate(-50%, -50%);
+  border: 0;
+  pointer-events: none;
+}
+img.herobg {
+  object-fit: cover;
+}
+
+/* Map: place labels sit above the illustrated figures, and the village label clears the mother's head */
+#remote .map .place {
+  z-index: 3;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px #0004;
+}
+#remote .map .place.family {
+  top: 36%;
+  left: 21%;
+}
+/* Map labels sit beside the figures (never over them) at every width */
+#remote .map .place.family {
+  left: 27%;
+  right: auto;
+  top: 50%;
+  transform: none;
+}
+#remote .map .place.expert {
+  left: auto;
+  right: 27%;
+  top: 33%;
+  transform: none;
+}
+@media (max-width: 560px) {
+  #remote .map .place {
+    font-size: 11px;
+    padding: 5px 9px;
+  }
+  #remote .map .place.family {
+    left: 33%;
+    top: 56%;
+  }
+  #remote .map .place.expert {
+    right: 33%;
+    top: 30%;
+  }
+}

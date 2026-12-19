@@ -3,7 +3,7 @@
   Kindlecare landing page template. Do not open this file directly: run `npm run build` and open dist/index.html.
   %%...%% placeholders and @[...] icon tokens are filled in by scripts/build.cjs. Section order and ids: docs/HANDOVER.md.
 -->
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -15,14 +15,30 @@
     />
     
     
-    <meta property="og:title" content="Kindlecare — Ignite the potential within." />
-    <meta property="og:description" content="Lighting a small spark that keeps burning." />
+    <!-- SEO: canonical, social cards and structured data. The url, page title, description and JSON-LD placeholders
+         are filled per page by scripts/build.cjs; set the real domain in src/brand.json (siteUrl). -->
+    <link rel="canonical" href="https://kindlecare-landing-page.vercel.app/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="Kindlecare" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Kindlecare" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:url" content="https://kindlecare-landing-page.vercel.app/" />
+    <meta property="og:title" content="Kindlecare — Ignite the potential within." />
+    <meta property="og:description" content="Kindlecare helps every child in need with early intervention through AI, remote therapy and global experts, wherever the family lives." />
+    <meta property="og:image" content="https://kindlecare-landing-page.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Kindlecare logo and tagline: Ignite the potential within." />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Kindlecare — Ignite the potential within." />
-    <meta name="twitter:description" content="Lighting a small spark that keeps burning." />
-    <meta name="theme-color" content="#0a1526" />
+    <meta name="twitter:description" content="Kindlecare helps every child in need with early intervention through AI, remote therapy and global experts, wherever the family lives." />
+    <meta name="twitter:image" content="https://kindlecare-landing-page.vercel.app/og-image.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://kindlecare-landing-page.vercel.app/#org","name":"Kindlecare","url":"https://kindlecare-landing-page.vercel.app/","logo":"https://kindlecare-landing-page.vercel.app/apple-touch-icon.png","slogan":"Ignite the potential within.","email":"care@kindlecare.in"},{"@type":"WebSite","@id":"https://kindlecare-landing-page.vercel.app/#site","name":"Kindlecare","url":"https://kindlecare-landing-page.vercel.app/","publisher":{"@id":"https://kindlecare-landing-page.vercel.app/#org"}},{"@type":"WebPage","@id":"https://kindlecare-landing-page.vercel.app/","url":"https://kindlecare-landing-page.vercel.app/","name":"Kindlecare — Ignite the potential within.","description":"Kindlecare helps every child in need with early intervention through AI, remote therapy and global experts, wherever the family lives.","isPartOf":{"@id":"https://kindlecare-landing-page.vercel.app/#site"}},{"@type":"FAQPage","@id":"https://kindlecare-landing-page.vercel.app/#faq","mainEntity":[{"@type":"Question","name":"Is the AI assessment clinically proven?","acceptedAnswer":{"@type":"Answer","text":"The AI assessment is a preliminary assessment. Clinical experts also go through the footage and review each parameter flagged by the AI, so the report you receive is clinically approved. It supports expert review and does not replace a diagnosis."}},{"@type":"Question","name":"How does remote therapy work?","acceptedAnswer":{"@type":"Answer","text":"Remote therapy connects you with global experts for your child's needs. These are clinically approved experts, bringing their expertise across borders through live video sessions from your home."}},{"@type":"Question","name":"Is my information secure?","acceptedAnswer":{"@type":"Answer","text":"Yes. Kindlecare is built to follow India's DPDP Act and global GDPR requirements to protect your personal information."}},{"@type":"Question","name":"What do we need for a remote session?","acceptedAnswer":{"@type":"Answer","text":"A phone, tablet or laptop with a camera and a stable internet connection. You receive the session link and a reminder before each session."}},{"@type":"Question","name":"Can we continue therapy at home between sessions?","acceptedAnswer":{"@type":"Answer","text":"Yes. AI-based modules and guided exercises set by your child's therapist help you continue at home, and the therapist sees the progress before the next session."}},{"@type":"Question","name":"Which languages are updates sent in?","acceptedAnswer":{"@type":"Answer","text":"Reminders, home activities and updates can be sent in English, मराठी or हिंदी."}}]}]}
+    </script>
+    <meta name="theme-color" content="#f3f8fb" />
     <link
       rel="icon"
       type="image/svg+xml"
@@ -6345,6 +6361,1373 @@ button.simtarget:hover {
   }
 }
 
+/* #journey: full-width wave line, travelling spark, four stops and a detail card */
+#journey {
+  padding: 80px 0 56px;
+  overflow: visible;
+}
+main {
+  overflow-x: clip; /* the journey line runs edge to edge (100vw) */
+}
+.trail {
+  position: relative;
+  width: 100vw;
+  margin: 26px 0 0 calc(50% - 50vw);
+  height: clamp(240px, 23vw, 330px);
+}
+.trailsvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#trailbase {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 12;
+  vector-effect: non-scaling-stroke;
+}
+.dark #trailbase {
+  stroke: #9fe9dc40;
+}
+#trailglow {
+  fill: none;
+  stroke: url(#trailgrad);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0.83;
+  filter: drop-shadow(0 0 8px #2dd4bf88);
+}
+.trailspark {
+  position: absolute;
+  z-index: 3;
+  width: 54px;
+  height: 54px;
+  transform: translate(-50%, -50%) rotate(var(--r, 0deg));
+  filter: drop-shadow(0 0 14px #f68e0acc);
+  pointer-events: none;
+}
+.trailspark svg {
+  width: 100%;
+  height: 100%;
+}
+.stops .stop {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transform: translate(-50%, -29px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.stops .stop.low {
+  flex-direction: column-reverse;
+  transform: translate(-50%, calc(-100% + 29px));
+}
+.stop .node {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  transition:
+    transform 0.35s,
+    background 0.35s,
+    color 0.35s,
+    box-shadow 0.35s,
+    border-color 0.35s;
+}
+.stop .node .ico {
+  width: 24px;
+  height: 24px;
+}
+.stop.lit .node {
+  border-color: #04a884;
+  color: #04a884;
+}
+.stop[aria-selected="true"] .node {
+  border-color: transparent;
+  background: linear-gradient(135deg, #0f9a8a, #2467be);
+  color: #fff;
+  transform: scale(1.14);
+  box-shadow:
+    0 0 0 8px #0f9a8a22,
+    0 0 34px #2dd4bf66;
+}
+.stop:hover .node {
+  transform: scale(1.1);
+}
+.stoplabel {
+  display: grid;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.stoplabel small {
+  color: var(--brand);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+.stopcard {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 26px;
+  align-items: center;
+  max-width: 780px;
+  margin: 18px auto 0;
+  padding: 26px 32px;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: linear-gradient(150deg, var(--paper), var(--wash));
+  box-shadow: var(--shadow);
+}
+.stopnum {
+  font-size: 68px;
+  font-weight: 800;
+  line-height: 1;
+  background: linear-gradient(135deg, #04a884, #2f8fd1);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.stopcard h3 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+.stopcard p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+.stoptags span {
+  display: inline-flex;
+  margin: 12px 6px 0 0;
+  padding: 5px 11px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  color: var(--brand);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .trail {
+    width: auto;
+    height: auto;
+    margin: 28px 0 0;
+  }
+  .trailsvg,
+  .trailspark {
+    display: none;
+  }
+  .stops {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 10px;
+  }
+  .stops .stop,
+  .stops .stop.low {
+    position: static;
+    flex-direction: column;
+    transform: none;
+  }
+  .stopcard {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 22px;
+  }
+  .stopnum {
+    font-size: 44px;
+  }
+}
+/* #remote (home): one-line heading across the section, compact compare cards, larger map */
+#remote .remotehead {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+  text-align: center;
+}
+@media (min-width: 951px) {
+  #remote.split {
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+    gap: 3.5%;
+    row-gap: 22px;
+    align-items: center;
+    padding: 64px 0;
+    min-height: 100svh;
+    align-content: center;
+  }
+  #remote .remotehead {
+    white-space: nowrap;
+    font-size: clamp(32px, 3.3vw, 54px);
+  }
+  #remote p {
+    font-size: 15.5px;
+    margin: 0;
+  }
+  #remote .gapswitch {
+    margin-top: 16px;
+  }
+  #remote .gapcards {
+    gap: 10px;
+    margin-top: 14px;
+  }
+  #remote .gapcard {
+    padding: 12px 14px;
+    border-radius: 16px;
+  }
+  #remote .gapcard .gapico {
+    margin-bottom: 6px;
+  }
+  #remote .gapcard small {
+    display: none;
+  }
+  #remote .gapcard b {
+    font-size: 14.5px;
+  }
+  #remote .gapcard p {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  #remote .map {
+    min-height: 500px;
+  }
+  #remote .map > svg {
+    height: 100%;
+    min-height: 500px;
+    object-fit: cover;
+  }
+}
+/* #benefits (home): tab rail + live preview */
+.perks {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: clamp(24px, 4vw, 64px);
+  align-items: center;
+  margin-top: 34px;
+}
+.perklist {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding-left: 34px;
+}
+.perkrail {
+  position: absolute;
+  left: 10px;
+  top: 30px;
+  bottom: 30px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.perkrail b {
+  --k: 0;
+  position: absolute;
+  left: -8px;
+  top: calc(var(--k) * 33.333%);
+  width: 19px;
+  height: 19px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffd27a 0 25%, #f68e0a 60%, transparent 72%);
+  box-shadow: 0 0 22px #f68e0acc;
+  transition: top 0.6s cubic-bezier(0.65, 0, 0.25, 1);
+}
+.perk {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 18px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.35s,
+    border-color 0.35s,
+    transform 0.35s;
+}
+.perk:hover {
+  transform: translateX(4px);
+}
+.perk[aria-selected="true"] {
+  border-color: var(--line);
+  background: linear-gradient(120deg, var(--paper), var(--wash));
+  box-shadow: var(--shadow);
+}
+.perkico {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: var(--wash);
+  color: var(--brand);
+  transition:
+    background 0.35s,
+    color 0.35s;
+}
+.perk[aria-selected="true"] .perkico {
+  background: linear-gradient(135deg, #0f9a8a, #2467be);
+  color: #fff;
+}
+.perk b {
+  display: block;
+  font-size: 17px;
+}
+.perk small {
+  display: block;
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  margin-top: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  transition:
+    max-height 0.45s,
+    opacity 0.45s,
+    margin 0.45s;
+}
+.perk[aria-selected="true"] small {
+  max-height: 90px;
+  opacity: 1;
+  margin-top: 5px;
+}
+.perkstage {
+  position: relative;
+  min-height: 380px;
+  border-radius: 28px;
+  border: 1px solid var(--line);
+  background: linear-gradient(160deg, var(--paper), var(--wash));
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.perkglow {
+  position: absolute;
+  width: 70%;
+  aspect-ratio: 1;
+  right: -20%;
+  top: -30%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #2dd4bf33, transparent 65%);
+  animation: perkglow 7s ease-in-out infinite alternate;
+}
+@keyframes perkglow {
+  to {
+    transform: translate(-30%, 40%);
+  }
+}
+.perkview {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  padding: 30px clamp(22px, 3vw, 40px);
+  opacity: 0;
+  transform: translateY(18px) scale(0.98);
+  pointer-events: none;
+  transition:
+    opacity 0.45s,
+    transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.perkview.on {
+  opacity: 1;
+  transform: none;
+}
+.perkview > * {
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.perkview:not(.on) > * {
+  transform: translateY(14px);
+}
+.perkview.on > :nth-child(2) {
+  transition-delay: 0.06s;
+}
+.perkview.on > :nth-child(3) {
+  transition-delay: 0.12s;
+}
+.perkview.on > :nth-child(4) {
+  transition-delay: 0.18s;
+}
+.pv-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 800;
+  font-size: 17px;
+}
+.pv-head .ico {
+  color: var(--brand);
+}
+.pv-head small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.pv-days {
+  display: flex;
+  gap: 8px;
+}
+.pv-days span {
+  flex: 1;
+  padding: 10px 0;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.pv-days .sel {
+  border-color: transparent;
+  background: linear-gradient(135deg, #0f9a8a, #2467be);
+  color: #fff;
+}
+.pv-slot,
+.pv-mod,
+.pv-step {
+  display: grid;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.pv-slot {
+  grid-template-columns: 1fr auto;
+}
+.pv-slot small {
+  grid-row: 2;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pv-slot em {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  padding: 7px 14px;
+  border-radius: 99px;
+  background: #04a884;
+  color: #fff;
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.pv-slot.dim em {
+  background: var(--wash);
+  color: var(--muted);
+}
+.pv-mod {
+  grid-template-columns: auto 1fr;
+}
+.pv-mod small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pv-mod i {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 6px;
+  background: var(--wash);
+  overflow: hidden;
+}
+.pv-mod u {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #04a884, #2f8fd1);
+}
+.pv-tile {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+.pv-tile.a,
+.pv-album .a {
+  background: linear-gradient(135deg, #f68e0a, #ffd27a);
+}
+.pv-tile.b,
+.pv-album .b {
+  background: linear-gradient(135deg, #2f8fd1, #9fd3ff);
+}
+.pv-tile.c,
+.pv-album .c {
+  background: linear-gradient(135deg, #04a884, #9fe9dc);
+}
+.pv-album .d {
+  background: linear-gradient(135deg, #a46be8, #f0b8ff);
+}
+.pv-step {
+  grid-template-columns: auto 1fr auto;
+}
+.pv-step .ico {
+  color: var(--line);
+}
+.pv-step.done .ico {
+  color: #04a884;
+}
+.pv-step small,
+.pv-note {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pv-album {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.pv-album figure {
+  position: relative;
+  display: grid;
+  align-content: end;
+  min-height: 118px;
+  margin: 0;
+  padding: 12px;
+  border-radius: 18px;
+  color: #fff;
+  overflow: hidden;
+}
+.pv-album figure span {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  opacity: 0.85;
+}
+.pv-album figcaption {
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: 0 1px 6px #0006;
+}
+.perkview.on .pv-album figure {
+  animation: albumpop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.perkview.on .pv-album .b {
+  animation-delay: 0.08s;
+}
+.perkview.on .pv-album .c {
+  animation-delay: 0.16s;
+}
+.perkview.on .pv-album .d {
+  animation-delay: 0.24s;
+}
+@keyframes albumpop {
+  from {
+    transform: scale(0.7) rotate(-6deg);
+    opacity: 0;
+  }
+}
+.quiet .perkglow,
+.quiet .perkview.on .pv-album figure {
+  animation: none;
+}
+@media (max-width: 860px) {
+  .perks {
+    grid-template-columns: 1fr;
+  }
+  .perkstage {
+    min-height: 360px;
+  }
+}
+
+/* Benefits stage v2: preview on top, family scene below, timer bar on the active tab */
+.perkstage {
+  display: grid;
+  grid-template-rows: auto auto;
+  min-height: 0;
+}
+.perkviews {
+  position: relative;
+  height: 330px;
+}
+.perkview {
+  align-content: start;
+  padding-bottom: 0;
+}
+.famscene {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  height: 190px;
+  margin-top: -6px;
+  border-top: 1px dashed var(--line);
+  background: radial-gradient(ellipse 60% 90% at 70% 100%, #2dd4bf1f, transparent 70%);
+}
+.famsvg {
+  width: min(330px, 70%);
+  height: 100%;
+  overflow: visible;
+}
+.famshadow {
+  fill: #0006;
+}
+:root:not(.dark) .famshadow {
+  fill: #071f3f1a;
+}
+.fambubble {
+  position: absolute;
+  left: clamp(18px, 3vw, 36px);
+  top: 34px;
+  padding: 10px 15px;
+  border-radius: 16px 16px 16px 4px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  font-size: 13.5px;
+  font-weight: 700;
+  animation: bubble 4.5s ease-in-out infinite;
+}
+.fambubble b {
+  color: #04a884;
+}
+@keyframes bubble {
+  0%,
+  12% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  22%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.famsvg .kid {
+  transform-origin: 152px 205px;
+  animation: kidbob 2.6s ease-in-out infinite;
+}
+@keyframes kidbob {
+  50% {
+    transform: translateY(-3px) rotate(-1.5deg);
+  }
+}
+.famsvg .mum {
+  transform-origin: 110px 205px;
+  animation: lean 5s ease-in-out infinite;
+}
+.famsvg .dad {
+  transform-origin: 198px 205px;
+  animation: lean 5s ease-in-out -2.5s infinite reverse;
+}
+@keyframes lean {
+  50% {
+    transform: rotate(-2.5deg);
+  }
+}
+.famscreen {
+  fill: #9fe9dc;
+  animation: screenpulse 2.2s ease-in-out infinite;
+}
+@keyframes screenpulse {
+  50% {
+    fill: #e6fffa;
+    filter: drop-shadow(0 0 6px #2dd4bf);
+  }
+}
+.famsvg .fl {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: floatup 3s ease-out infinite;
+}
+.famsvg .f2 {
+  animation-delay: 1s;
+}
+.famsvg .f3 {
+  animation-delay: 2s;
+}
+@keyframes floatup {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -70px) scale(1.2);
+  }
+}
+/* timer bar on the active tab while auto-advancing */
+.perk {
+  position: relative;
+  overflow: hidden;
+}
+.perk[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #04a884, #2f8fd1, #f68e0a);
+  transform-origin: left;
+  animation: perktime 4.5s linear both;
+}
+.perks.manual .perk::after,
+.quiet .perk::after {
+  display: none;
+}
+@keyframes perktime {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* the tab icon gives a little bounce when it becomes active */
+.perk[aria-selected="true"] .perkico {
+  animation: icopop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.5);
+}
+@keyframes icopop {
+  from {
+    transform: scale(0.7) rotate(-12deg);
+  }
+}
+.quiet .famsvg *,
+.quiet .fambubble,
+.quiet .perk .perkico {
+  animation: none;
+}
+.quiet .fambubble {
+  opacity: 1;
+}
+@media (max-width: 860px) {
+  .perkviews {
+    height: 340px;
+  }
+  .famscene {
+    height: 170px;
+  }
+  .famsvg {
+    width: 62%;
+  }
+  .fambubble {
+    top: 22px;
+    font-size: 12.5px;
+  }
+}
+@media (min-width: 861px) {
+  .perkviews {
+    height: 300px;
+  }
+  .famscene {
+    height: 230px;
+  }
+  .famsvg {
+    width: min(380px, 74%);
+  }
+}
+
+/* Benefits v3: scroll story (replaces the tab rail) */
+.perks {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+.perkflow {
+  display: grid;
+}
+.perkstep {
+  min-height: 62vh;
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  padding: 20px 0;
+  opacity: 0.28;
+  transform: translateX(-14px);
+  transition:
+    opacity 0.6s,
+    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  cursor: pointer;
+}
+.perkstep.on {
+  opacity: 1;
+  transform: none;
+}
+.perknum {
+  font-size: clamp(84px, 9vw, 140px);
+  font-weight: 800;
+  line-height: 0.85;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--line);
+  background: linear-gradient(135deg, #04a884, #2f8fd1 55%, #f68e0a) no-repeat;
+  background-size: 0% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  transition: background-size 0.9s cubic-bezier(0.65, 0, 0.25, 1);
+}
+.perkstep.on .perknum {
+  background-size: 100% 100%;
+  -webkit-text-stroke-color: transparent;
+}
+.perktag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  color: var(--brand);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.perkstep h3 {
+  margin: 4px 0 0;
+  font-size: clamp(28px, 2.8vw, 42px);
+  line-height: 1.1;
+}
+.perkstep p {
+  max-width: 460px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.6;
+}
+.perkstage {
+  --k: 0;
+  position: sticky;
+  top: calc(50vh - 270px);
+  margin-top: 10vh;
+  transform: perspective(1200px) rotateY(calc(-6deg + var(--k) * 4deg)) rotateX(2deg);
+  transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (max-width: 860px) {
+  .perks {
+    grid-template-columns: 1fr;
+  }
+  .perkstage {
+    position: relative;
+    top: 0;
+    margin-top: 0;
+    order: -1;
+    transform: none;
+  }
+  .perkstep {
+    min-height: 0;
+    padding: 26px 0;
+    opacity: 1;
+    transform: none;
+  }
+  .perkstep .perknum {
+    background-size: 100% 100%;
+    -webkit-text-stroke-color: transparent;
+    font-size: 64px;
+  }
+}
+.quiet .perkstage {
+  transition: none;
+}
+
+/* Warm logo tone: soft yellow/orange glows added to the white-blue page background (fixed, so they follow the scroll) */
+body {
+  background-image:
+    radial-gradient(55vw 55vh at 100% 0%, #ffc24a26, transparent 70%),
+    radial-gradient(50vw 50vh at 0% 100%, #f68e0a1c, transparent 70%),
+    radial-gradient(40vw 40vh at 15% 30%, #ffe1a01a, transparent 70%);
+  background-attachment: fixed;
+}
+.dark body {
+  background-image:
+    radial-gradient(55vw 55vh at 100% 0%, #f68e0a1a, transparent 70%),
+    radial-gradient(50vw 50vh at 0% 100%, #ffc24a12, transparent 70%);
+}
+/* "One connected system" band: the white-to-blue shade gets a warm logo-yellow glow too */
+.platform {
+  background:
+    radial-gradient(45% 55% at 92% 8%, #ffc24a40, transparent 70%),
+    radial-gradient(40% 50% at 4% 92%, #f68e0a26, transparent 70%), linear-gradient(var(--bg), #fff6e6 55%, var(--wash));
+}
+.dark .platform {
+  background:
+    radial-gradient(45% 55% at 92% 8%, #f68e0a24, transparent 70%),
+    radial-gradient(40% 50% at 4% 92%, #ffc24a14, transparent 70%), linear-gradient(var(--bg), #141a24 55%, var(--wash));
+}
+
+/* Journey card lives inside the trail, under the wave line, and glides to the active stop (desktop) */
+@media (min-width: 761px) {
+  .trail {
+    height: clamp(430px, 36vw, 520px);
+  }
+  .trailsvg {
+    z-index: 2;
+    pointer-events: none;
+  }
+  .trail .stopcard {
+    --x: 17%;
+    position: absolute;
+    z-index: 1;
+    left: clamp(220px, var(--x), calc(100% - 220px));
+    top: 97%;
+    width: 400px;
+    max-width: none;
+    margin: 0;
+    grid-template-columns: auto 1fr;
+    gap: 18px;
+    padding: 20px 24px;
+    transform: translate(-50%, -100%);
+    background: linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--paper) 82%, transparent),
+      color-mix(in srgb, var(--wash) 70%, transparent)
+    );
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    transition:
+      left 0.8s cubic-bezier(0.65, 0, 0.25, 1),
+      top 0.8s cubic-bezier(0.65, 0, 0.25, 1),
+      transform 0.8s cubic-bezier(0.65, 0, 0.25, 1);
+  }
+  .trail .stopcard.up {
+    top: 3%;
+    transform: translate(-50%, 0);
+  }
+  .trail .stopnum {
+    font-size: 52px;
+  }
+  .trail .stopcard h3 {
+    font-size: 19px;
+  }
+  .trail .stopcard p {
+    font-size: 14px;
+  }
+  .trail .stoptags span {
+    margin-top: 9px;
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 760px) {
+  .trail .stopcard {
+    margin-top: 22px;
+  }
+}
+.quiet .trail .stopcard {
+  transition: none;
+}
+/* Journey card v2: sits just under the wave and glides sideways to the active stop */
+@media (min-width: 761px) {
+  .trail {
+    height: clamp(240px, 23vw, 330px);
+    margin-bottom: 210px;
+  }
+  .trail .stopcard,
+  .trail .stopcard.up {
+    top: calc(100% + 6px);
+    width: 470px;
+    transform: translateX(-50%);
+    left: clamp(250px, var(--x), calc(100% - 250px));
+  }
+  .trail .stopcard::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -12px;
+    width: 2px;
+    height: 12px;
+    background: linear-gradient(#2dd4bf, transparent);
+  }
+}
+
+/* Journey v3: pinned section; card redesigned; the wave also shows on phones and tablets */
+#journey {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 90px 0 40px;
+}
+.trail .stopcard,
+.trail .stopcard.up {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 18px;
+  align-items: start;
+  padding: 22px 24px 20px;
+  border-radius: 26px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(150deg, var(--paper), var(--wash)) padding-box,
+    linear-gradient(120deg, #04a884, #2f8fd1 55%, #f68e0a) border-box;
+  box-shadow:
+    0 24px 60px -24px #0008,
+    0 0 0 6px #2dd4bf10;
+}
+.stopnum {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #0f9a8a, #2467be);
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font-size: 26px !important;
+  box-shadow: 0 10px 26px -10px #2dd4bf99;
+}
+.stopcard h3 {
+  font-size: 20px !important;
+}
+.stopcard .stoptags {
+  grid-column: 2;
+}
+.trail .stopcard::before {
+  top: -14px;
+  height: 14px;
+}
+@media (max-width: 760px) {
+  #journey {
+    padding: 78px 0 24px;
+  }
+  #journey .intro h2 {
+    font-size: 30px;
+  }
+  #journey .intro p {
+    font-size: 14px;
+  }
+  .trail {
+    width: 100vw;
+    height: 170px;
+    margin: 14px 0 0 calc(50% - 50vw);
+  }
+  .trailsvg,
+  .trailspark {
+    display: block;
+  }
+  .trailspark {
+    width: 38px;
+    height: 38px;
+  }
+  .stops {
+    display: block;
+  }
+  .stops .stop,
+  .stops .stop.low {
+    position: absolute;
+    flex-direction: column;
+    transform: translate(-50%, -50%);
+  }
+  .stop .node {
+    width: 44px;
+    height: 44px;
+  }
+  .stop .node .ico {
+    width: 19px;
+    height: 19px;
+  }
+  .stoplabel {
+    display: none;
+  }
+  .trail .stopcard,
+  .trail .stopcard.up {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: auto;
+    margin: 18px 16px 0;
+    transform: none;
+    grid-template-columns: auto 1fr;
+    padding: 18px;
+  }
+  .trail .stopcard::before {
+    display: none;
+  }
+  .stopnum {
+    width: 52px;
+    height: 52px;
+    font-size: 21px !important;
+  }
+  .stopcard h3 {
+    font-size: 18px !important;
+  }
+  .stopcard p {
+    font-size: 14px !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .trail {
+    margin-bottom: 250px;
+  }
+  .trail .stopcard,
+  .trail .stopcard.up {
+    position: absolute;
+    top: calc(100% + 14px);
+    left: 16px;
+    right: 16px;
+    margin: 0;
+  }
+}
+/* ===== Phone polish ===== */
+@media (max-width: 860px) {
+  /* Benefits: the scroll story works on phones too. The preview stays pinned under the header. */
+  .perkstage {
+    position: sticky;
+    top: 122px;
+    z-index: 2;
+    order: -1;
+  }
+  .perks {
+    gap: 0;
+  }
+  .perkviews {
+    height: 236px;
+  }
+  .perkview {
+    gap: 8px;
+    padding: 18px 18px 0;
+  }
+  .perkview .pv-slot,
+  .perkview .pv-mod,
+  .perkview .pv-step {
+    padding: 9px 12px;
+  }
+  .pv-album figure {
+    min-height: 64px;
+  }
+  .pv-days span {
+    padding: 7px 0;
+  }
+  .famscene {
+    height: 104px;
+  }
+  .famsvg {
+    width: 44%;
+  }
+  .fambubble {
+    top: 18px;
+    font-size: 11.5px;
+    padding: 7px 10px;
+  }
+  .perkstep {
+    min-height: 58vh;
+    padding: 30px 4px;
+    opacity: 0.25;
+  }
+  .perkstep.on {
+    opacity: 1;
+  }
+  .perkstep .perknum {
+    font-size: 56px;
+    background-size: 0% 100%;
+    -webkit-text-stroke-color: var(--line);
+  }
+  .perkstep.on .perknum {
+    background-size: 100% 100%;
+    -webkit-text-stroke-color: transparent;
+  }
+  .perkstep h3 {
+    font-size: 24px;
+  }
+  .perkstep p {
+    font-size: 15px;
+  }
+  .perkflow {
+    padding-bottom: 20vh;
+  }
+}
+@media (max-width: 640px) {
+  /* Help exists: compare cards as a compact 2x2 grid */
+  #remote .gapcards {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  #remote .gapcard {
+    padding: 12px;
+    border-radius: 16px;
+  }
+  #remote .gapcard .gapico {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 6px;
+  }
+  #remote .gapcard small {
+    display: none;
+  }
+  #remote .gapcard b {
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  #remote .gapcard p {
+    font-size: 12px;
+    line-height: 1.4;
+    margin-top: 4px;
+  }
+  #remote .remotehead {
+    font-size: 30px;
+  }
+}
+/* ===== Tablet polish ===== */
+.nav .signin,
+.nav a,
+.nav .btn {
+  white-space: nowrap;
+}
+@media (min-width: 641px) and (max-width: 860px) {
+  .perkstage {
+    top: 84px;
+  }
+  .perkviews {
+    height: 290px;
+  }
+  .famscene {
+    height: 130px;
+  }
+  .famsvg {
+    width: 34%;
+  }
+}
+
+/* Journey v4: CSS sticky instead of a GSAP pin. The section is tall; .jstick stays on screen while
+   scrolling moves the spark through the four stops. Everything fits in one screen height. */
+#journey {
+  display: block;
+  min-height: 0;
+  height: 320vh;
+  padding: 0;
+}
+#journey .jstick {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 84px 0 16px;
+  box-sizing: border-box;
+}
+#journey .intro h2 {
+  font-size: clamp(30px, 4.2vw, 64px);
+  margin-bottom: 6px;
+}
+#journey .intro p {
+  margin: 0;
+}
+@media (min-width: 761px) {
+  .trail {
+    height: clamp(190px, min(20vw, 30vh), 290px);
+    margin: clamp(8px, 2vh, 26px) 0 0 calc(50% - 50vw);
+    margin-bottom: 200px;
+  }
+  .trail .stopcard,
+  .trail .stopcard.up {
+    left: clamp(260px, var(--x), calc(100vw - 260px));
+  }
+}
+@media (max-width: 760px) {
+  #journey {
+    height: 300vh;
+  }
+  #journey .jstick {
+    padding: 128px 0 10px;
+    justify-content: flex-start;
+  }
+}
+.quiet #journey {
+  height: auto;
+}
+.quiet #journey .jstick {
+  position: static;
+  height: auto;
+}
+
+/* YouTube film: the player fills the card like the video did, slightly oversized so YouTube's top title bar and
+   corner logo fall outside the visible area. It ignores the mouse; our buttons control it. */
+.art .ytfilm {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  background: #050d1c;
+  container-type: size;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.art.playing .ytfilm {
+  opacity: 1;
+}
+.ytfilm iframe {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100cqw, 177.78cqh); /* whole video, never cropped */
+  height: min(100cqh, 56.25cqw);
+  transform: translate(-50%, -50%);
+  border: 0;
+  pointer-events: none;
+}
+img.herobg {
+  object-fit: cover;
+}
+
+/* Map: place labels sit above the illustrated figures, and the village label clears the mother's head */
+#remote .map .place {
+  z-index: 3;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px #0004;
+}
+#remote .map .place.family {
+  top: 36%;
+  left: 21%;
+}
+/* Map labels sit beside the figures (never over them) at every width */
+#remote .map .place.family {
+  left: 27%;
+  right: auto;
+  top: 50%;
+  transform: none;
+}
+#remote .map .place.expert {
+  left: auto;
+  right: 27%;
+  top: 33%;
+  transform: none;
+}
+@media (max-width: 560px) {
+  #remote .map .place {
+    font-size: 11px;
+    padding: 5px 9px;
+  }
+  #remote .map .place.family {
+    left: 33%;
+    top: 56%;
+  }
+  #remote .map .place.expert {
+    right: 33%;
+    top: 30%;
+  }
+}
+
     </style>
   </head>
   <body id="top">
@@ -6358,16 +7741,8 @@ button.simtarget:hover {
   <path d="M14 21v-3a2 2 0 0 0-4 0v3" />
   <path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" />
   <path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
-</symbol><symbol viewBox="0 0 24 24" id="i-sun">
-  <circle cx="12" cy="12" r="4" />
-  <path d="M12 2v2" />
-  <path d="M12 20v2" />
-  <path d="m4.93 4.93 1.41 1.41" />
-  <path d="m17.66 17.66 1.41 1.41" />
-  <path d="M2 12h2" />
-  <path d="M20 12h2" />
-  <path d="m6.34 17.66-1.41 1.41" />
-  <path d="m19.07 4.93-1.41 1.41" />
+</symbol><symbol viewBox="0 0 24 24" id="i-moon">
+  <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
 </symbol><symbol viewBox="0 0 24 24" id="i-arrow-up-right">
   <path d="M7 7h10v10" />
   <path d="M7 17 17 7" />
@@ -6443,9 +7818,6 @@ button.simtarget:hover {
   <path d="M2 14h4" />
   <path d="M2 18h4" />
   <path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" />
-</symbol><symbol viewBox="0 0 24 24" id="i-shield-check">
-  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
-  <path d="m9 12 2 2 4-4" />
 </symbol><symbol viewBox="0 0 24 24" id="i-panels-top-left">
   <rect width="18" height="18" x="3" y="3" rx="2" />
   <path d="M3 9h18" />
@@ -6518,17 +7890,12 @@ button.simtarget:hover {
   <path d="M19 7h-9" />
   <circle cx="17" cy="17" r="3" />
   <circle cx="7" cy="7" r="3" />
-</symbol><symbol viewBox="0 0 24 24" id="i-calendar-clock">
-  <path d="M16 2v3" />
-  <path d="M17 15.5v1.7l1 .625" />
-  <path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935" />
-  <path d="M3 9h9.873" />
-  <path d="M8 2v3" />
-  <circle cx="17" cy="17" r="5" />
-</symbol><symbol viewBox="0 0 24 24" id="i-sprout">
-  <path d="M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3" />
-  <path d="M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4" />
-  <path d="M5 21h14" />
+</symbol><symbol viewBox="0 0 24 24" id="i-circle-check">
+  <circle cx="12" cy="12" r="10" />
+  <path d="m16 9-5.5 5.5L8 12" />
+</symbol><symbol viewBox="0 0 24 24" id="i-shield-check">
+  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+  <path d="m9 12 2 2 4-4" />
 </symbol><symbol viewBox="0 0 24 24" id="i-plus">
   <path d="M5 12h14" />
   <path d="M12 5v14" />
@@ -6569,11 +7936,16 @@ button.simtarget:hover {
 </symbol><symbol viewBox="0 0 24 24" id="i-rotate-ccw">
   <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
   <path d="M3 3v5h5" />
-</symbol><symbol viewBox="0 0 24 24" id="i-circle-check">
-  <circle cx="12" cy="12" r="10" />
-  <path d="m16 9-5.5 5.5L8 12" />
-</symbol><symbol viewBox="0 0 24 24" id="i-moon">
-  <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+</symbol><symbol viewBox="0 0 24 24" id="i-sun">
+  <circle cx="12" cy="12" r="4" />
+  <path d="M12 2v2" />
+  <path d="M12 20v2" />
+  <path d="m4.93 4.93 1.41 1.41" />
+  <path d="m17.66 17.66 1.41 1.41" />
+  <path d="M2 12h2" />
+  <path d="M20 12h2" />
+  <path d="m6.34 17.66-1.41 1.41" />
+  <path d="m19.07 4.93-1.41 1.41" />
 </symbol><symbol viewBox="0 0 24 24" id="i-sparkles">
   <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />
   <path d="M20 2v4" />
@@ -6658,13 +8030,13 @@ button.simtarget:hover {
           ><a href="/centres" target="_top"><svg class=ico aria-hidden=true><use href=#i-building-2 /></svg><span>For centres</span></a>
         </div>
         <nav id="links">
-          <a href="#journey">How it helps</a><a href="#remote">Remote therapy</a><a href="#early">Early signs</a
-          ><a href="#platform">Platform</a><a href="#faq">FAQ</a>
+          <a href="#journey">How it helps</a><a href="#remote">Remote therapy</a><a href="#platform">Platform</a
+          ><a href="#early">Early signs</a><a href="#faq">FAQ</a>
         </nav>
         
         
         <div class="actions">
-          <button class="circle" id="theme" aria-label="Switch to light mode"><svg class=ico aria-hidden=true><use href=#i-sun /></svg></button
+          <button class="circle" id="theme" aria-label="Switch to dark mode"><svg class=ico aria-hidden=true><use href=#i-moon /></svg></button
           ><button class="signin" id="sign">Sign in</button
           ><button class="btn deep" id="book">Request a demo <svg class=ico aria-hidden=true><use href=#i-arrow-up-right /></svg></button
           ><button class="circle" id="menu" aria-label="Menu" aria-controls="links" aria-expanded="false">
@@ -6684,6 +8056,7 @@ button.simtarget:hover {
           aria-hidden="true"
           tabindex="-1"
           data-src="media/kindlecare-parents.mp4"
+          data-yt="mDX1SRQHs2M"
         ></video>
         <div class="glow"></div>
         
@@ -6792,6 +8165,7 @@ button.simtarget:hover {
                 playsinline
                 preload="none"
                 data-src="media/kindlecare-parents.mp4"
+                data-yt="mDX1SRQHs2M"
                 aria-label="Kindlecare introduction film"
               ></video>
               <div class="filmbar">
@@ -6807,47 +8181,67 @@ button.simtarget:hover {
       </section>
       
       <section id="journey" class="wrap">
-        <div class="intro reveal">
-          <h2>How Kindlecare <span class="gradient">helps every child.</span></h2>
-          <p>Four steps that take a child from the first signs to expert care, wherever the family lives.</p>
+        <div class="jstick">
+          <div class="intro reveal">
+            <h2>How Kindlecare <span class="gradient">helps every child.</span></h2>
+            <p>Four steps that take a child from the first signs to expert care, wherever the family lives.</p>
+          </div>
+          <!-- Journey: a full-width wave line drawn on scroll; a spark travels along it and lights four stops.
+               Stops are positioned on the curve by journeyLine() in app.js; the detail card shows the active stop. -->
+          <div class="trail">
+            <div class="stopcard" aria-live="polite">
+              <div class="stopnum">01</div>
+              <div class="stopbody">
+                <h3></h3>
+                <p></p>
+                <div class="stoptags"></div>
+              </div>
+            </div>
+            <svg class="trailsvg" viewBox="0 0 1600 360" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="trailgrad" x1="0" x2="1">
+                  <stop offset="0" stop-color="#04a884" />
+                  <stop offset=".55" stop-color="#2f8fd1" />
+                  <stop offset="1" stop-color="#f68e0a" />
+                </linearGradient>
+              </defs>
+              <path
+                id="trailbase"
+                d="M-60 250C140 250 220 90 420 110S700 300 860 270 1100 70 1260 100 1500 280 1680 230"
+              />
+              <path
+                id="trailglow"
+                d="M-60 250C140 250 220 90 420 110S700 300 860 270 1100 70 1260 100 1500 280 1680 230"
+              />
+            </svg>
+            <div class="trailspark" aria-hidden="true">
+              <svg viewBox="300 96 290 260">
+                <path fill="#f68e0a" d="M362 276Q400 220 340 128Q452 200 580 106Q505 225 565 342Q495 296 440 318Z" />
+              </svg>
+            </div>
+            <div class="stops" role="tablist" aria-label="How Kindlecare helps">
+              <button class="stop" data-stop="0" role="tab" aria-selected="true">
+                <span class="node"><svg class=ico aria-hidden=true><use href=#i-scan-search /></svg></span
+                ><span class="stoplabel"><small>01</small>Early intervention</span>
+              </button>
+              <button class="stop" data-stop="1" role="tab" aria-selected="false">
+                <span class="node"><svg class=ico aria-hidden=true><use href=#i-video /></svg></span><span class="stoplabel"><small>02</small>Remote therapy</span>
+              </button>
+              <button class="stop" data-stop="2" role="tab" aria-selected="false">
+                <span class="node"><svg class=ico aria-hidden=true><use href=#i-globe /></svg></span><span class="stoplabel"><small>03</small>Global expertise</span>
+              </button>
+              <button class="stop" data-stop="3" role="tab" aria-selected="false">
+                <span class="node"><svg class=ico aria-hidden=true><use href=#i-heart-handshake /></svg></span><span class="stoplabel"><small>04</small>Expert care</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <ol class="roadmap">
-          <li>
-            <span class="node">01</span><i><svg class=ico aria-hidden=true><use href=#i-scan-search /></svg></i>
-            <h3>Early intervention through AI</h3>
-            <p>
-              An AI-based early screening system with 300+ clinically approved parameters, built with global experts, to
-              notice early signs sooner.
-            </p>
-          </li>
-          <li>
-            <span class="node">02</span><i><svg class=ico aria-hidden=true><use href=#i-video /></svg></i>
-            <h3>Remote therapy</h3>
-            <p>Global experts connect with children in need through remote therapy sessions, even in far-off areas.</p>
-          </li>
-          <li>
-            <span class="node">03</span><i><svg class=ico aria-hidden=true><use href=#i-globe /></svg></i>
-            <h3>Global expertise</h3>
-            <p>
-              Far too few experts for far too many, and rising, cases. Kindlecare connects global expertise to every
-              child in need.
-            </p>
-          </li>
-          <li>
-            <span class="node">04</span><i><svg class=ico aria-hidden=true><use href=#i-heart-handshake /></svg></i>
-            <h3>Expert care</h3>
-            <p>
-              Experts and therapists save the time lost to travel and use it to reach more children, helping them live
-              better lives.
-            </p>
-          </li>
-        </ol>
       </section>
       
       
       <section class="wrap split" id="remote">
+        <h2 class="remotehead reveal">Help exists. <span class="gradient">It is often too far away.</span></h2>
         <div class="reveal">
-          <h2>Help exists. <span class="gradient">It is often too far away.</span></h2>
           <p>
             Specialists are few, children who need them are many, and the distance between them costs time a child
             cannot get back. Remote sessions bring the expert to the child.
@@ -6946,24 +8340,6 @@ button.simtarget:hover {
           </div>
         </div>
       </section>
-      <section id="early" class="wrap split">
-        <div class="reveal">
-          <h2>Notice early signs. <span class="gradient">Act sooner.</span></h2>
-          <p>
-            The earlier a child gets support, the more time the family has to act on it. AI-assisted screening looks for
-            early signs of autism spectrum and other developmental conditions across
-            <strong>300+ clinically approved parameters</strong>, so clinical experts can review them sooner.
-          </p>
-          <p class="fine">
-            <svg class=ico aria-hidden=true><use href=#i-shield-check /></svg> Every result is reviewed by clinical experts. It supports expert review and does not provide
-            a diagnosis.
-          </p>
-        </div>
-        <div class="pipeline reveal">
-          <div class="pipesteps" role="group" aria-label="Screening workflow"></div>
-          <div class="pipeview" aria-live="polite"></div>
-        </div>
-      </section>
       
       <section class="platform" id="platform">
         <div class="intro reveal">
@@ -7041,25 +8417,203 @@ button.simtarget:hover {
       
       <section id="benefits" class="wrap">
         <div class="intro reveal">
-          <h2>What Kindlecare <span class="gradient">gives your family.</span></h2>
-          <p>Care that fits around your child and keeps going between sessions.</p>
+          <h2>Why <span class="gradient">Kindlecare?</span></h2>
+          <p>Early help, expert care and support at home, wherever your family lives.</p>
         </div>
-        <div class="benefits reveal">
-          <article>
-            <i><svg class=ico aria-hidden=true><use href=#i-calendar-clock /></svg></i>
-            <h3>Flexible remote sessions</h3>
-            <p>Therapy at timings that suit your family, with global experts, without the long journey.</p>
-          </article>
-          <article>
-            <i><svg class=ico aria-hidden=true><use href=#i-house /></svg></i>
-            <h3>AI modules at home</h3>
-            <p>AI-based modules help your child continue the journey at home after each session.</p>
-          </article>
-          <article>
-            <i><svg class=ico aria-hidden=true><use href=#i-sprout /></svg></i>
-            <h3>Guided exercises</h3>
-            <p>Step-by-step exercise modules, set by your child's therapist, to support everyday growth.</p>
-          </article>
+        <!-- Benefits: scroll story. Big text blocks scroll past on the left while the preview stays pinned on
+             the right and changes (with a slight 3D turn) as each block reaches the middle. See showBenefit(). -->
+        <div class="perks reveal">
+          <div class="perkflow">
+            <article class="perkstep on" data-perk="0">
+              <span class="perknum">01</span>
+              <span class="perktag"><svg class=ico aria-hidden=true><use href=#i-scan-search /></svg> Act early</span>
+              <h3>Early intervention</h3>
+              <p>
+                AI-based early screening with 300+ clinically approved parameters helps notice early signs sooner.
+                Clinical experts review every result.
+              </p>
+            </article>
+            <article class="perkstep" data-perk="1">
+              <span class="perknum">02</span>
+              <span class="perktag"><svg class=ico aria-hidden=true><use href=#i-video /></svg> No travel</span>
+              <h3>Remote therapy</h3>
+              <p>
+                Live therapy sessions with experts at timings that suit your family, from home, without the long
+                journey.
+              </p>
+            </article>
+            <article class="perkstep" data-perk="2">
+              <span class="perknum">03</span>
+              <span class="perktag"><svg class=ico aria-hidden=true><use href=#i-house /></svg> Every day</span>
+              <h3>AI modules at home</h3>
+              <p>AI-based modules help your child continue the journey at home after each session.</p>
+            </article>
+            <article class="perkstep" data-perk="3">
+              <span class="perknum">04</span>
+              <span class="perktag"><svg class=ico aria-hidden=true><use href=#i-globe /></svg> Across borders</span>
+              <h3>Global expertise</h3>
+              <p>Experts from around the world reach your child, wherever you live.</p>
+            </article>
+          </div>
+          <div class="perkstage" aria-hidden="true">
+            <span class="perkglow"></span>
+            <div class="perkviews">
+              <div class="perkview on">
+                <div class="pv-head"><svg class=ico aria-hidden=true><use href=#i-scan-search /></svg> Early screening <small>Sample</small></div>
+                <div class="pv-step done"><svg class=ico aria-hidden=true><use href=#i-circle-check /></svg><b>Speech and language</b><small>Observed</small></div>
+                <div class="pv-step done"><svg class=ico aria-hidden=true><use href=#i-circle-check /></svg><b>Movement and play</b><small>Observed</small></div>
+                <div class="pv-step"><svg class=ico aria-hidden=true><use href=#i-circle-check /></svg><b>Social interaction</b><small>In review</small></div>
+                <div class="pv-note">300+ parameters · reviewed by clinical experts · not a diagnosis</div>
+              </div>
+              <div class="perkview">
+                <div class="pv-head"><svg class=ico aria-hidden=true><use href=#i-video /></svg> Remote therapy <small>Sample</small></div>
+                <div class="pv-days">
+                  <span>Mon</span><span class="sel">Tue</span><span>Wed</span><span>Thu</span
+                  ><span class="sel">Sat</span>
+                </div>
+                <div class="pv-slot">
+                  <b>Speech therapy</b><small>Tue · 6:30 PM · Video session</small><em>Join</em>
+                </div>
+                <div class="pv-slot dim">
+                  <b>Occupational therapy</b><small>Sat · 10:00 AM · Video session</small><em>Booked</em>
+                </div>
+              </div>
+              <div class="perkview">
+                <div class="pv-head"><svg class=ico aria-hidden=true><use href=#i-house /></svg> Today at home <small>Sample</small></div>
+                <div class="pv-mod">
+                  <span class="pv-tile a"></span>
+                  <div>
+                    <b>Colour matching</b><small>Level 2 · 8 min</small><i><u style="width: 70%"></u></i>
+                  </div>
+                </div>
+                <div class="pv-mod">
+                  <span class="pv-tile b"></span>
+                  <div>
+                    <b>Sound and picture</b><small>Level 1 · 6 min</small><i><u style="width: 35%"></u></i>
+                  </div>
+                </div>
+                <div class="pv-mod">
+                  <span class="pv-tile c"></span>
+                  <div>
+                    <b>Follow the path</b><small>New · 5 min</small><i><u style="width: 0%"></u></i>
+                  </div>
+                </div>
+              </div>
+              <div class="perkview">
+                <div class="pv-head"><svg class=ico aria-hidden=true><use href=#i-globe /></svg> Experts near and far <small>Sample</small></div>
+                <div class="pv-slot"><b>Speech therapist</b><small>London, UK · Video session</small><em>Live</em></div>
+                <div class="pv-slot">
+                  <b>Developmental specialist</b><small>Bengaluru · Video session</small><em>Live</em>
+                </div>
+                <div class="pv-note">Clinically approved experts, connected across countries</div>
+              </div>
+            </div>
+            <!-- Family scene: a child doing a module on a phone while the parents watch from behind. -->
+            <div class="famscene">
+              <div class="fambubble">Well done! <b>Level 2</b> complete</div>
+              <svg viewBox="0 0 300 210" class="famsvg">
+                <ellipse cx="150" cy="200" rx="128" ry="9" class="famshadow" />
+                <g class="mum">
+                  <path d="M70 205C70 150 82 110 110 104 138 110 150 150 150 205Z" fill="#f68e0a" />
+                  <path d="M88 118C100 130 122 130 134 116L128 108C118 116 102 116 94 108Z" fill="#c96f05" />
+                  <circle cx="110" cy="80" r="21" fill="#b9805a" />
+                  <path
+                    d="M88 82C86 58 104 52 114 56 128 54 136 66 132 82 128 70 118 64 104 66 96 68 90 74 88 82Z"
+                    fill="#2b1b14"
+                  />
+                  <circle cx="132" cy="62" r="7" fill="#2b1b14" />
+                  <circle cx="104" cy="83" r="2" fill="#2b1b14" />
+                  <circle cx="117" cy="83" r="2" fill="#2b1b14" />
+                  <path
+                    d="M104 92Q110 97 117 92"
+                    stroke="#2b1b14"
+                    stroke-width="2"
+                    fill="none"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M128 140Q142 150 150 156"
+                    stroke="#b9805a"
+                    stroke-width="9"
+                    stroke-linecap="round"
+                    fill="none"
+                  />
+                </g>
+                <g class="dad">
+                  <path d="M156 205C156 146 168 104 198 98 228 104 242 146 242 205Z" fill="#2467be" />
+                  <path d="M186 102L198 124 210 102Z" fill="#eaf3ff" />
+                  <circle cx="198" cy="72" r="22" fill="#9c6a48" />
+                  <path
+                    d="M176 70C176 50 192 44 202 46 216 46 222 56 220 70 214 60 204 58 196 60 186 60 180 64 176 70Z"
+                    fill="#1d130e"
+                  />
+                  <circle cx="191" cy="75" r="2" fill="#1d130e" />
+                  <circle cx="205" cy="75" r="2" fill="#1d130e" />
+                  <path
+                    d="M191 85Q198 90 205 85"
+                    stroke="#1d130e"
+                    stroke-width="2"
+                    fill="none"
+                    stroke-linecap="round"
+                  />
+                </g>
+                <g class="kid">
+                  <path d="M118 205C118 168 130 146 152 142 174 146 186 168 186 205Z" fill="#0fb39a" />
+                  <circle cx="152" cy="122" r="18" fill="#c48d63" />
+                  <path
+                    d="M134 120C132 102 146 98 154 100 166 98 172 108 170 120 166 110 158 106 150 108 142 108 136 114 134 120Z"
+                    fill="#2b1b14"
+                  />
+                  <circle cx="146" cy="126" r="1.8" fill="#2b1b14" />
+                  <circle cx="158" cy="126" r="1.8" fill="#2b1b14" />
+                  <path
+                    d="M146 133Q152 138 158 133"
+                    stroke="#2b1b14"
+                    stroke-width="1.8"
+                    fill="none"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M130 176Q140 166 146 166M174 176Q164 166 160 166"
+                    stroke="#c48d63"
+                    stroke-width="8"
+                    stroke-linecap="round"
+                    fill="none"
+                  />
+                  <g class="phone">
+                    <rect x="140" y="148" width="24" height="38" rx="5" fill="#0b1f3a" />
+                    <rect x="143" y="152" width="18" height="29" rx="2" class="famscreen" />
+                    <circle cx="149" cy="160" r="3" fill="#f68e0a" />
+                    <circle cx="156" cy="168" r="3" fill="#fff" />
+                    <circle cx="149" cy="175" r="3" fill="#2f8fd1" />
+                  </g>
+                </g>
+                <g class="floaters">
+                  <path class="fl f1" d="M150 140l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6-4.5-4 6-1Z" fill="#ffd27a" />
+                  <path class="fl f2" d="M166 140c0-4 6-4 6 0 0-4 6-4 6 0 0 4-6 8-6 8s-6-4-6-8Z" fill="#ff7a9a" />
+                  <circle class="fl f3" cx="138" cy="142" r="3.5" fill="#2dd4bf" />
+                </g>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="early" class="wrap split">
+        <div class="reveal">
+          <h2>Find out early if your child <span class="gradient">needs help.</span></h2>
+          <p>
+            The earlier a child gets support, the more time the family has to act on it. AI-assisted screening looks for
+            early signs of autism spectrum and other developmental conditions across
+            <strong>300+ clinically approved parameters</strong>, so clinical experts can review them sooner.
+          </p>
+          <p class="fine">
+            <svg class=ico aria-hidden=true><use href=#i-shield-check /></svg> Every result is reviewed by clinical experts. It supports expert review and does not provide
+            a diagnosis.
+          </p>
+        </div>
+        <div class="pipeline reveal">
+          <div class="pipesteps" role="group" aria-label="Screening workflow"></div>
+          <div class="pipeview" aria-live="polite"></div>
         </div>
       </section>
       <section class="wrap faq" id="faq">
@@ -7116,15 +8670,18 @@ button.simtarget:hover {
       
       <section class="finish wrap reveal">
         <div class="glints" aria-hidden="true"></div>
+        
         <h2>
-          Bring care closer<br />
-          to more families.
+          Your child&#39;s next step<br />
+          can start from home.
         </h2>
+        <p>
+          Talk to us about early screening, remote therapy and support at home. We will help you find the right first
+          step.
+        </p>
+        <button class="btn pale" id="sales">Talk to our team <svg class=ico aria-hidden=true><use href=#i-arrow-right /></svg></button>
         
-        <p>Talk to us about early screening and remote therapy for your child.</p>
         
-        
-        <button class="btn pale" id="sales">Request a demo <svg class=ico aria-hidden=true><use href=#i-arrow-right /></svg></button>
       </section>
       <section id="contact" class="wrap contact">
         <div class="contactcopy reveal">
@@ -9410,6 +10967,108 @@ const gaps = [
     "Clinician-reviewed AI summaries keep one shared record for the team and family.",
   ],
 ];
+// ====================================================================================================
+// #journey (home): wave line with four stops, a spark that travels along it, and a detail card
+// ====================================================================================================
+const journey = [
+  [
+    "Early intervention through AI",
+    "An AI-based early screening system with 300+ clinically approved parameters, built with global experts, helps notice early signs sooner. Clinical experts review every result.",
+    ["300+ parameters", "Expert reviewed", "Early signs"],
+  ],
+  [
+    "Remote therapy",
+    "Global experts connect with children in need through live remote sessions, even in far-off villages and small towns.",
+    ["Live video sessions", "Flexible timings", "From home"],
+  ],
+  [
+    "Global expertise",
+    "Far too few experts for far too many, and rising, cases. Kindlecare connects global expertise to every child in need.",
+    ["Experts worldwide", "Every child", "Across borders"],
+  ],
+  [
+    "Expert care",
+    "Experts and therapists save the hours lost to travel and use them to reach more children, helping them live better lives.",
+    ["Less travel", "More children", "Better lives"],
+  ],
+];
+const STOP_AT = [0.17, 0.39, 0.61, 0.83]; // where each stop sits along the line (0–1)
+let stopIndex = -1,
+  journeyTouched = false;
+function showStop(k) {
+  if (k === stopIndex) return;
+  stopIndex = k;
+  $$("[data-stop]").forEach((b, i) => {
+    b.setAttribute("aria-selected", i === k);
+    b.classList.toggle("lit", i <= k);
+  });
+  const [title, text, tags] = journey[k],
+    card = $(".stopcard");
+  card.querySelector(".stopnum").textContent = "0" + (k + 1);
+  card.querySelector("h3").textContent = title;
+  card.querySelector("p").textContent = text;
+  card.querySelector(".stoptags").innerHTML = tags.map((t) => "<span>" + t + "</span>").join("");
+  // Desktop: the card glides along the line to the active stop, in the free half opposite the stop.
+  const stop = $$("[data-stop]")[k];
+  if (stop) card.style.setProperty("--x", stop.style.left || "50%");
+  // a CSS fade, not reveal(): GSAP's transform would fight the card's translateX(-50%)
+  if (!quiet) card.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 450 });
+}
+// Place the stops on the curve and move the spark/glow to a point t (0–1) along it.
+const trailPath = $("#trailbase");
+function journeyLine() {
+  if (!trailPath.getTotalLength) return;
+  const L = trailPath.getTotalLength();
+  $$("[data-stop]").forEach((b, i) => {
+    const pt = trailPath.getPointAtLength(L * STOP_AT[i]);
+    b.style.left = (pt.x / 1600) * 100 + "%";
+    b.style.top = (pt.y / 360) * 100 + "%";
+    b.classList.toggle("low", pt.y > 180);
+  });
+}
+function setTrail(t) {
+  if (!trailPath.getTotalLength) return;
+  const L = trailPath.getTotalLength(),
+    a = trailPath.getPointAtLength(L * t),
+    b = trailPath.getPointAtLength(Math.min(L, L * t + 2)),
+    box = $(".trail").getBoundingClientRect(),
+    angle = (Math.atan2(((b.y - a.y) / 360) * box.height, ((b.x - a.x) / 1600) * box.width) * 180) / Math.PI;
+  $("#trailglow").style.strokeDashoffset = String(1 - t);
+  const spark = $(".trailspark");
+  spark.style.left = (a.x / 1600) * 100 + "%";
+  spark.style.top = (a.y / 360) * 100 + "%";
+  spark.style.setProperty("--r", angle + 45 + "deg"); // the spark's tail points back along the line
+}
+$("#trailglow").setAttribute("pathLength", "1");
+$$("[data-stop]").forEach(
+  (b, i) =>
+    (b.onclick = () => {
+      journeyTouched = true;
+      showStop(i);
+      setTrail(STOP_AT[i]);
+    })
+);
+if (document.querySelector("#journey")) {
+  journeyLine();
+  showStop(0);
+  setTrail(STOP_AT[0]);
+}
+
+// #benefits (home): scroll story. Whichever text block crosses the middle of the screen drives the pinned preview.
+function showBenefit(k) {
+  $$("[data-perk]").forEach((b, i) => b.classList.toggle("on", i === k));
+  $$(".perkview").forEach((v, i) => v.classList.toggle("on", i === k));
+  $(".perkstage").style.setProperty("--k", k);
+}
+if ("IntersectionObserver" in window) {
+  const io = new IntersectionObserver(
+    (list) => list.forEach((e) => e.isIntersecting && showBenefit(+e.target.dataset.perk)),
+    { rootMargin: "-45% 0px -45% 0px" }
+  );
+  $$("[data-perk]").forEach((b) => io.observe(b));
+}
+$$("[data-perk]").forEach((b, i) => (b.onclick = () => showBenefit(i)));
+
 let gapState = 0;
 function showGap(k, animate = true) {
   gapState = k;
@@ -9813,6 +11472,32 @@ function extras() {
     },
     scrollTrigger: { trigger: "#remote", toggleActions: "play pause resume pause" },
   });
+  // #journey: the section pins (stays on screen) while scrolling flies the spark along the line and lights
+  // each stop in turn, so the heading, line and card are always fully visible together. Clicking a stop still works.
+  if (document.querySelector("#journey")) {
+    journeyLine();
+    const s = { t: 0.04 };
+    setTrail(s.t);
+    gsap.to(s, {
+      t: 0.97,
+      ease: "none",
+      // #journey is tall and its .jstick child is position: sticky (CSS), so the browser keeps it on screen.
+      // No GSAP pin: a pin measured its position wrongly in some browsers and pushed the section sideways.
+      scrollTrigger: {
+        trigger: "#journey",
+        start: "top top",
+        end: "bottom bottom",
+        scrub: 0.6,
+        invalidateOnRefresh: true,
+        onRefresh: journeyLine,
+      },
+      onUpdate() {
+        setTrail(s.t);
+        journeyTouched = false;
+        showStop(STOP_AT.reduce((k, at, i) => (s.t >= at - 0.06 ? i : k), 0));
+      },
+    });
+  }
   // "One connected system": chips start at the dashboard's centre (hidden behind it, z-index) and swing
   // out to their places as the section scrolls in. Desktop only; phones show them as a static row.
   const chips = $$(".platform .chip");
@@ -9876,7 +11561,170 @@ function extras() {
 // ====================================================================================================
 // #film: intro film, muted autoplay, unmute, click-to-zoom theater mode
 // ====================================================================================================
-const pilot = $("#pilot"),
+// YouTube films (set per page in scripts/build.cjs): ytFilm() swaps the <video> for a muted, chrome-less YouTube
+// player wrapped in an object with the same small API the film code below uses (src, play, pause, muted,
+// currentTime, readyState, events). The iframe ignores the mouse, so YouTube's title bar, logo and end-screen
+// suggestions never appear on hover; our own buttons control it. The faint hero background shows the video's
+// thumbnail instead of a second stream, which keeps slow connections fast.
+let ytApi;
+function loadYouTubeApi() {
+  if (!ytApi)
+    ytApi = new Promise((done) => {
+      if (window.YT?.Player) return done(window.YT);
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        prev?.();
+        done(window.YT);
+      };
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.append(tag);
+    });
+  return ytApi;
+}
+function ytFilm(video) {
+  const id = video.dataset?.yt;
+  if (!id || !video.parentNode) return video;
+  const box = document.createElement("div");
+  box.className = (video.className + " ytfilm").trim();
+  if (video.id) box.id = video.id;
+  box.setAttribute("aria-label", video.getAttribute("aria-label") || "Film");
+  video.replaceWith(box);
+  const on = {},
+    emit = (type) => (on[type] || []).forEach((fn) => fn());
+  let player,
+    ready = false,
+    muted = true,
+    tick = 0,
+    wantPlay = false;
+  const film = {
+    el: box,
+    dataset: { src: "yt" },
+    classList: box.classList,
+    preload: "none",
+    videoWidth: 16,
+    videoHeight: 9,
+    get readyState() {
+      return ready ? 4 : 0;
+    },
+    get src() {
+      return player ? "yt" : "";
+    },
+    set src(v) {
+      if (v && !player) create();
+    },
+    get muted() {
+      return muted;
+    },
+    set muted(m) {
+      muted = !!m;
+      if (ready) m ? player.mute() : (player.unMute(), player.setVolume(100));
+    },
+    get currentTime() {
+      return ready ? player.getCurrentTime() : 0;
+    },
+    set currentTime(t) {
+      if (ready) player.seekTo(t, true);
+    },
+    play() {
+      wantPlay = true;
+      if (!player) create();
+      else if (ready) player.playVideo();
+      return Promise.resolve();
+    },
+    pause() {
+      wantPlay = false;
+      if (ready) player.pauseVideo();
+    },
+    addEventListener(type, fn) {
+      (on[type] ||= []).push(fn);
+    },
+  };
+  function create() {
+    const slot = document.createElement("div");
+    box.append(slot);
+    player = {};
+    loadYouTubeApi().then((YT) => {
+      player = new YT.Player(slot, {
+        host: "https://www.youtube-nocookie.com",
+        videoId: id,
+        playerVars: {
+          autoplay: 0,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          iv_load_policy: 3,
+          loop: 1,
+          playlist: id,
+          modestbranding: 1,
+          playsinline: 1,
+          rel: 0,
+          mute: 1,
+          cc_load_policy: 0,
+        },
+        events: {
+          onReady() {
+            ready = true;
+            player.unloadModule?.("captions"); // no auto-subtitles over the film
+            film.muted = muted;
+            emit("loadedmetadata");
+            if (wantPlay) player.playVideo();
+          },
+          onStateChange(e) {
+            clearInterval(tick);
+            if (e.data === 1) {
+              // captions can load after onReady: switch them off every time playback starts
+              player.unloadModule?.("captions");
+              player.setOption?.("captions", "track", {});
+              emit("play");
+              emit("playing");
+              tick = setInterval(() => emit("timeupdate"), 500);
+            } else if (e.data === 0) {
+              player.seekTo(0, true);
+              player.playVideo();
+            }
+          },
+        },
+      });
+    });
+  }
+  return film;
+}
+// Faint hero background for a YouTube film: the video's thumbnail, faded in like the video was.
+function ytBackground(video) {
+  const id = video.dataset?.yt;
+  if (!id || !video.parentNode) return video;
+  const img = document.createElement("img");
+  img.className = video.className + " ytbg";
+  img.alt = "";
+  img.setAttribute("aria-hidden", "true");
+  img.decoding = "async";
+  video.replaceWith(img);
+  let shown = false;
+  return {
+    dataset: { src: "yt" },
+    classList: img.classList,
+    readyState: 0,
+    currentTime: 0,
+    get src() {
+      return shown ? "yt" : "";
+    },
+    set src(v) {
+      if (v && !shown) {
+        shown = true;
+        img.src = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+        img.onload = () => img.classList.add("on");
+      }
+    },
+    play() {
+      this.src = "yt";
+      return Promise.resolve();
+    },
+    pause() {},
+    addEventListener() {},
+  };
+}
+const pilot = ytFilm($("#pilot")),
   cinema = $(".cinema"),
   filmArt = $(".art");
 pilot.muted = true;
@@ -9906,7 +11754,7 @@ new IntersectionObserver(
 ).observe(cinema);
 // Hero background: the same film, muted and very faint behind the hero (opacity set in CSS).
 // Plays only while the hero is on screen and motion is on; configure() re-syncs it when motion changes.
-const heroBg = $(".herobg");
+const heroBg = ytBackground($(".herobg"));
 let heroVisible = true;
 heroBg.muted = true;
 heroBg.addEventListener("playing", () => heroBg.classList.add("on"));

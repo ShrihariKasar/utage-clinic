@@ -77,7 +77,7 @@ Animation lifecycle:
 ## 4. Styles
 
 - `src/styles.css` grew in phases, so **later rules override earlier ones**. Before editing a selector, search for its last occurrence.
-- Dark mode is the default: `<html class="dark">` in `src/index.html`. The `#theme` button in `app.js` toggles it off and on.
+- Light mode is the default: `<html>` in `src/index.html` has no `dark` class. The `#theme` button in `app.js` toggles `dark` on and off.
 - Desktop "one section per screen" sizing lives in `@media (min-width: 951px) and (min-height: 560px)`, with tighter tiers at `max-height: 860px` and `720px`.
 - Breakpoint for phone/tablet layouts: 950px.
 

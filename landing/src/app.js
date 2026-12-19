@@ -2200,6 +2200,108 @@ const gaps = [
     "Clinician-reviewed AI summaries keep one shared record for the team and family.",
   ],
 ];
+// ====================================================================================================
+// #journey (home): wave line with four stops, a spark that travels along it, and a detail card
+// ====================================================================================================
+const journey = [
+  [
+    "Early intervention through AI",
+    "An AI-based early screening system with 300+ clinically approved parameters, built with global experts, helps notice early signs sooner. Clinical experts review every result.",
+    ["300+ parameters", "Expert reviewed", "Early signs"],
+  ],
+  [
+    "Remote therapy",
+    "Global experts connect with children in need through live remote sessions, even in far-off villages and small towns.",
+    ["Live video sessions", "Flexible timings", "From home"],
+  ],
+  [
+    "Global expertise",
+    "Far too few experts for far too many, and rising, cases. Kindlecare connects global expertise to every child in need.",
+    ["Experts worldwide", "Every child", "Across borders"],
+  ],
+  [
+    "Expert care",
+    "Experts and therapists save the hours lost to travel and use them to reach more children, helping them live better lives.",
+    ["Less travel", "More children", "Better lives"],
+  ],
+];
+const STOP_AT = [0.17, 0.39, 0.61, 0.83]; // where each stop sits along the line (0–1)
+let stopIndex = -1,
+  journeyTouched = false;
+function showStop(k) {
+  if (k === stopIndex) return;
+  stopIndex = k;
+  $$("[data-stop]").forEach((b, i) => {
+    b.setAttribute("aria-selected", i === k);
+    b.classList.toggle("lit", i <= k);
+  });
+  const [title, text, tags] = journey[k],
+    card = $(".stopcard");
+  card.querySelector(".stopnum").textContent = "0" + (k + 1);
+  card.querySelector("h3").textContent = title;
+  card.querySelector("p").textContent = text;
+  card.querySelector(".stoptags").innerHTML = tags.map((t) => "<span>" + t + "</span>").join("");
+  // Desktop: the card glides along the line to the active stop, in the free half opposite the stop.
+  const stop = $$("[data-stop]")[k];
+  if (stop) card.style.setProperty("--x", stop.style.left || "50%");
+  // a CSS fade, not reveal(): GSAP's transform would fight the card's translateX(-50%)
+  if (!quiet) card.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 450 });
+}
+// Place the stops on the curve and move the spark/glow to a point t (0–1) along it.
+const trailPath = $("#trailbase");
+function journeyLine() {
+  if (!trailPath.getTotalLength) return;
+  const L = trailPath.getTotalLength();
+  $$("[data-stop]").forEach((b, i) => {
+    const pt = trailPath.getPointAtLength(L * STOP_AT[i]);
+    b.style.left = (pt.x / 1600) * 100 + "%";
+    b.style.top = (pt.y / 360) * 100 + "%";
+    b.classList.toggle("low", pt.y > 180);
+  });
+}
+function setTrail(t) {
+  if (!trailPath.getTotalLength) return;
+  const L = trailPath.getTotalLength(),
+    a = trailPath.getPointAtLength(L * t),
+    b = trailPath.getPointAtLength(Math.min(L, L * t + 2)),
+    box = $(".trail").getBoundingClientRect(),
+    angle = (Math.atan2(((b.y - a.y) / 360) * box.height, ((b.x - a.x) / 1600) * box.width) * 180) / Math.PI;
+  $("#trailglow").style.strokeDashoffset = String(1 - t);
+  const spark = $(".trailspark");
+  spark.style.left = (a.x / 1600) * 100 + "%";
+  spark.style.top = (a.y / 360) * 100 + "%";
+  spark.style.setProperty("--r", angle + 45 + "deg"); // the spark's tail points back along the line
+}
+$("#trailglow").setAttribute("pathLength", "1");
+$$("[data-stop]").forEach(
+  (b, i) =>
+    (b.onclick = () => {
+      journeyTouched = true;
+      showStop(i);
+      setTrail(STOP_AT[i]);
+    })
+);
+if (document.querySelector("#journey")) {
+  journeyLine();
+  showStop(0);
+  setTrail(STOP_AT[0]);
+}
+
+// #benefits (home): scroll story. Whichever text block crosses the middle of the screen drives the pinned preview.
+function showBenefit(k) {
+  $$("[data-perk]").forEach((b, i) => b.classList.toggle("on", i === k));
+  $$(".perkview").forEach((v, i) => v.classList.toggle("on", i === k));
+  $(".perkstage").style.setProperty("--k", k);
+}
+if ("IntersectionObserver" in window) {
+  const io = new IntersectionObserver(
+    (list) => list.forEach((e) => e.isIntersecting && showBenefit(+e.target.dataset.perk)),
+    { rootMargin: "-45% 0px -45% 0px" }
+  );
+  $$("[data-perk]").forEach((b) => io.observe(b));
+}
+$$("[data-perk]").forEach((b, i) => (b.onclick = () => showBenefit(i)));
+
 let gapState = 0;
 function showGap(k, animate = true) {
   gapState = k;
@@ -2603,6 +2705,32 @@ function extras() {
     },
     scrollTrigger: { trigger: "#remote", toggleActions: "play pause resume pause" },
   });
+  // #journey: the section pins (stays on screen) while scrolling flies the spark along the line and lights
+  // each stop in turn, so the heading, line and card are always fully visible together. Clicking a stop still works.
+  if (document.querySelector("#journey")) {
+    journeyLine();
+    const s = { t: 0.04 };
+    setTrail(s.t);
+    gsap.to(s, {
+      t: 0.97,
+      ease: "none",
+      // #journey is tall and its .jstick child is position: sticky (CSS), so the browser keeps it on screen.
+      // No GSAP pin: a pin measured its position wrongly in some browsers and pushed the section sideways.
+      scrollTrigger: {
+        trigger: "#journey",
+        start: "top top",
+        end: "bottom bottom",
+        scrub: 0.6,
+        invalidateOnRefresh: true,
+        onRefresh: journeyLine,
+      },
+      onUpdate() {
+        setTrail(s.t);
+        journeyTouched = false;
+        showStop(STOP_AT.reduce((k, at, i) => (s.t >= at - 0.06 ? i : k), 0));
+      },
+    });
+  }
   // "One connected system": chips start at the dashboard's centre (hidden behind it, z-index) and swing
   // out to their places as the section scrolls in. Desktop only; phones show them as a static row.
   const chips = $$(".platform .chip");
@@ -2666,7 +2794,170 @@ function extras() {
 // ====================================================================================================
 // #film: intro film, muted autoplay, unmute, click-to-zoom theater mode
 // ====================================================================================================
-const pilot = $("#pilot"),
+// YouTube films (set per page in scripts/build.cjs): ytFilm() swaps the <video> for a muted, chrome-less YouTube
+// player wrapped in an object with the same small API the film code below uses (src, play, pause, muted,
+// currentTime, readyState, events). The iframe ignores the mouse, so YouTube's title bar, logo and end-screen
+// suggestions never appear on hover; our own buttons control it. The faint hero background shows the video's
+// thumbnail instead of a second stream, which keeps slow connections fast.
+let ytApi;
+function loadYouTubeApi() {
+  if (!ytApi)
+    ytApi = new Promise((done) => {
+      if (window.YT?.Player) return done(window.YT);
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        prev?.();
+        done(window.YT);
+      };
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.append(tag);
+    });
+  return ytApi;
+}
+function ytFilm(video) {
+  const id = video.dataset?.yt;
+  if (!id || !video.parentNode) return video;
+  const box = document.createElement("div");
+  box.className = (video.className + " ytfilm").trim();
+  if (video.id) box.id = video.id;
+  box.setAttribute("aria-label", video.getAttribute("aria-label") || "Film");
+  video.replaceWith(box);
+  const on = {},
+    emit = (type) => (on[type] || []).forEach((fn) => fn());
+  let player,
+    ready = false,
+    muted = true,
+    tick = 0,
+    wantPlay = false;
+  const film = {
+    el: box,
+    dataset: { src: "yt" },
+    classList: box.classList,
+    preload: "none",
+    videoWidth: 16,
+    videoHeight: 9,
+    get readyState() {
+      return ready ? 4 : 0;
+    },
+    get src() {
+      return player ? "yt" : "";
+    },
+    set src(v) {
+      if (v && !player) create();
+    },
+    get muted() {
+      return muted;
+    },
+    set muted(m) {
+      muted = !!m;
+      if (ready) m ? player.mute() : (player.unMute(), player.setVolume(100));
+    },
+    get currentTime() {
+      return ready ? player.getCurrentTime() : 0;
+    },
+    set currentTime(t) {
+      if (ready) player.seekTo(t, true);
+    },
+    play() {
+      wantPlay = true;
+      if (!player) create();
+      else if (ready) player.playVideo();
+      return Promise.resolve();
+    },
+    pause() {
+      wantPlay = false;
+      if (ready) player.pauseVideo();
+    },
+    addEventListener(type, fn) {
+      (on[type] ||= []).push(fn);
+    },
+  };
+  function create() {
+    const slot = document.createElement("div");
+    box.append(slot);
+    player = {};
+    loadYouTubeApi().then((YT) => {
+      player = new YT.Player(slot, {
+        host: "https://www.youtube-nocookie.com",
+        videoId: id,
+        playerVars: {
+          autoplay: 0,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          iv_load_policy: 3,
+          loop: 1,
+          playlist: id,
+          modestbranding: 1,
+          playsinline: 1,
+          rel: 0,
+          mute: 1,
+          cc_load_policy: 0,
+        },
+        events: {
+          onReady() {
+            ready = true;
+            player.unloadModule?.("captions"); // no auto-subtitles over the film
+            film.muted = muted;
+            emit("loadedmetadata");
+            if (wantPlay) player.playVideo();
+          },
+          onStateChange(e) {
+            clearInterval(tick);
+            if (e.data === 1) {
+              // captions can load after onReady: switch them off every time playback starts
+              player.unloadModule?.("captions");
+              player.setOption?.("captions", "track", {});
+              emit("play");
+              emit("playing");
+              tick = setInterval(() => emit("timeupdate"), 500);
+            } else if (e.data === 0) {
+              player.seekTo(0, true);
+              player.playVideo();
+            }
+          },
+        },
+      });
+    });
+  }
+  return film;
+}
+// Faint hero background for a YouTube film: the video's thumbnail, faded in like the video was.
+function ytBackground(video) {
+  const id = video.dataset?.yt;
+  if (!id || !video.parentNode) return video;
+  const img = document.createElement("img");
+  img.className = video.className + " ytbg";
+  img.alt = "";
+  img.setAttribute("aria-hidden", "true");
+  img.decoding = "async";
+  video.replaceWith(img);
+  let shown = false;
+  return {
+    dataset: { src: "yt" },
+    classList: img.classList,
+    readyState: 0,
+    currentTime: 0,
+    get src() {
+      return shown ? "yt" : "";
+    },
+    set src(v) {
+      if (v && !shown) {
+        shown = true;
+        img.src = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+        img.onload = () => img.classList.add("on");
+      }
+    },
+    play() {
+      this.src = "yt";
+      return Promise.resolve();
+    },
+    pause() {},
+    addEventListener() {},
+  };
+}
+const pilot = ytFilm($("#pilot")),
   cinema = $(".cinema"),
   filmArt = $(".art");
 pilot.muted = true;
@@ -2696,7 +2987,7 @@ new IntersectionObserver(
 ).observe(cinema);
 // Hero background: the same film, muted and very faint behind the hero (opacity set in CSS).
 // Plays only while the hero is on screen and motion is on; configure() re-syncs it when motion changes.
-const heroBg = $(".herobg");
+const heroBg = ytBackground($(".herobg"));
 let heroVisible = true;
 heroBg.muted = true;
 heroBg.addEventListener("playing", () => heroBg.classList.add("on"));

@@ -3,7 +3,7 @@
   Kindlecare landing page template. Do not open this file directly: run `npm run build` and open dist/index.html.
   %%...%% placeholders and @[...] icon tokens are filled in by scripts/build.cjs. Section order and ids: docs/HANDOVER.md.
 -->
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -21,14 +21,30 @@
       content="%%brand%% for child development and rehabilitation centres: appointments, therapy sessions, AI session notes, family updates, billing and role-based access in one connected system."
     />
     <!-- @end -->
-    <meta property="og:title" content="%%brand%% — %%tagline%%" />
-    <meta property="og:description" content="%%meaning%%" />
+    <!-- SEO: canonical, social cards and structured data. The url, page title, description and JSON-LD placeholders
+         are filled per page by scripts/build.cjs; set the real domain in src/brand.json (siteUrl). -->
+    <link rel="canonical" href="%%url%%" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="%%brand%%" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="%%brand%%" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="%%brand%% — %%tagline%%" />
-    <meta name="twitter:description" content="%%meaning%%" />
-    <meta name="theme-color" content="#0a1526" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:url" content="%%url%%" />
+    <meta property="og:title" content="%%pagetitle%%" />
+    <meta property="og:description" content="%%pagedesc%%" />
+    <meta property="og:image" content="%%site%%/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="%%brand%% logo and tagline: %%tagline%%" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="%%pagetitle%%" />
+    <meta name="twitter:description" content="%%pagedesc%%" />
+    <meta name="twitter:image" content="%%site%%/og-image.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script type="application/ld+json">
+      %%jsonld%%
+    </script>
+    <meta name="theme-color" content="#f3f8fb" />
     <link
       rel="icon"
       type="image/svg+xml"
@@ -73,8 +89,8 @@
           ><a href="/centres" target="_top">@[building-2]<span>For centres</span></a>
         </div>
         <nav id="links">
-          <a href="#journey">How it helps</a><a href="#remote">Remote therapy</a><a href="#early">Early signs</a
-          ><a href="#platform">Platform</a><a href="#faq">FAQ</a>
+          <a href="#journey">How it helps</a><a href="#remote">Remote therapy</a><a href="#platform">Platform</a
+          ><a href="#early">Early signs</a><a href="#faq">FAQ</a>
         </nav>
         <!-- @end -->
         <!-- @teams -->
@@ -88,7 +104,7 @@
         </nav>
         <!-- @end -->
         <div class="actions">
-          <button class="circle" id="theme" aria-label="Switch to light mode">@[sun]</button
+          <button class="circle" id="theme" aria-label="Switch to dark mode">@[moon]</button
           ><button class="signin" id="sign">Sign in</button
           ><button class="btn deep" id="book">Request a demo @[arrow-up-right]</button
           ><button class="circle" id="menu" aria-label="Menu" aria-controls="links" aria-expanded="false">
@@ -108,6 +124,7 @@
           aria-hidden="true"
           tabindex="-1"
           data-src="%%film%%"
+          data-yt="%%yt%%"
         ></video>
         <div class="glow"></div>
         <!-- @home -->
@@ -229,6 +246,7 @@
                 playsinline
                 preload="none"
                 data-src="%%film%%"
+                data-yt="%%yt%%"
                 aria-label="%%brand%% introduction film"
               ></video>
               <div class="filmbar">
@@ -244,47 +262,67 @@
       </section>
       <!-- @home -->
       <section id="journey" class="wrap">
-        <div class="intro reveal">
-          <h2>How %%brand%% <span class="gradient">helps every child.</span></h2>
-          <p>Four steps that take a child from the first signs to expert care, wherever the family lives.</p>
+        <div class="jstick">
+          <div class="intro reveal">
+            <h2>How %%brand%% <span class="gradient">helps every child.</span></h2>
+            <p>Four steps that take a child from the first signs to expert care, wherever the family lives.</p>
+          </div>
+          <!-- Journey: a full-width wave line drawn on scroll; a spark travels along it and lights four stops.
+               Stops are positioned on the curve by journeyLine() in app.js; the detail card shows the active stop. -->
+          <div class="trail">
+            <div class="stopcard" aria-live="polite">
+              <div class="stopnum">01</div>
+              <div class="stopbody">
+                <h3></h3>
+                <p></p>
+                <div class="stoptags"></div>
+              </div>
+            </div>
+            <svg class="trailsvg" viewBox="0 0 1600 360" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="trailgrad" x1="0" x2="1">
+                  <stop offset="0" stop-color="#04a884" />
+                  <stop offset=".55" stop-color="#2f8fd1" />
+                  <stop offset="1" stop-color="#f68e0a" />
+                </linearGradient>
+              </defs>
+              <path
+                id="trailbase"
+                d="M-60 250C140 250 220 90 420 110S700 300 860 270 1100 70 1260 100 1500 280 1680 230"
+              />
+              <path
+                id="trailglow"
+                d="M-60 250C140 250 220 90 420 110S700 300 860 270 1100 70 1260 100 1500 280 1680 230"
+              />
+            </svg>
+            <div class="trailspark" aria-hidden="true">
+              <svg viewBox="300 96 290 260">
+                <path fill="#f68e0a" d="M362 276Q400 220 340 128Q452 200 580 106Q505 225 565 342Q495 296 440 318Z" />
+              </svg>
+            </div>
+            <div class="stops" role="tablist" aria-label="How Kindlecare helps">
+              <button class="stop" data-stop="0" role="tab" aria-selected="true">
+                <span class="node">@[scan-search]</span
+                ><span class="stoplabel"><small>01</small>Early intervention</span>
+              </button>
+              <button class="stop" data-stop="1" role="tab" aria-selected="false">
+                <span class="node">@[video]</span><span class="stoplabel"><small>02</small>Remote therapy</span>
+              </button>
+              <button class="stop" data-stop="2" role="tab" aria-selected="false">
+                <span class="node">@[globe]</span><span class="stoplabel"><small>03</small>Global expertise</span>
+              </button>
+              <button class="stop" data-stop="3" role="tab" aria-selected="false">
+                <span class="node">@[heart-handshake]</span><span class="stoplabel"><small>04</small>Expert care</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <ol class="roadmap">
-          <li>
-            <span class="node">01</span><i>@[scan-search]</i>
-            <h3>Early intervention through AI</h3>
-            <p>
-              An AI-based early screening system with 300+ clinically approved parameters, built with global experts, to
-              notice early signs sooner.
-            </p>
-          </li>
-          <li>
-            <span class="node">02</span><i>@[video]</i>
-            <h3>Remote therapy</h3>
-            <p>Global experts connect with children in need through remote therapy sessions, even in far-off areas.</p>
-          </li>
-          <li>
-            <span class="node">03</span><i>@[globe]</i>
-            <h3>Global expertise</h3>
-            <p>
-              Far too few experts for far too many, and rising, cases. %%brand%% connects global expertise to every
-              child in need.
-            </p>
-          </li>
-          <li>
-            <span class="node">04</span><i>@[heart-handshake]</i>
-            <h3>Expert care</h3>
-            <p>
-              Experts and therapists save the time lost to travel and use it to reach more children, helping them live
-              better lives.
-            </p>
-          </li>
-        </ol>
       </section>
       <!-- @end -->
       <!-- @home -->
       <section class="wrap split" id="remote">
+        <h2 class="remotehead reveal">Help exists. <span class="gradient">It is often too far away.</span></h2>
         <div class="reveal">
-          <h2>Help exists. <span class="gradient">It is often too far away.</span></h2>
           <p>
             Specialists are few, children who need them are many, and the distance between them costs time a child
             cannot get back. Remote sessions bring the expert to the child.
@@ -381,24 +419,6 @@
           <div class="linkline">
             @[calendar-check] Schedule <i></i> @[video] Connect <i></i> @[notebook-pen] Follow up
           </div>
-        </div>
-      </section>
-      <section id="early" class="wrap split">
-        <div class="reveal">
-          <h2>Notice early signs. <span class="gradient">Act sooner.</span></h2>
-          <p>
-            The earlier a child gets support, the more time the family has to act on it. AI-assisted screening looks for
-            early signs of autism spectrum and other developmental conditions across
-            <strong>300+ clinically approved parameters</strong>, so clinical experts can review them sooner.
-          </p>
-          <p class="fine">
-            @[shield-check] Every result is reviewed by clinical experts. It supports expert review and does not provide
-            a diagnosis.
-          </p>
-        </div>
-        <div class="pipeline reveal">
-          <div class="pipesteps" role="group" aria-label="Screening workflow"></div>
-          <div class="pipeview" aria-live="polite"></div>
         </div>
       </section>
       <!-- @end -->
@@ -614,25 +634,203 @@
       <!-- @home -->
       <section id="benefits" class="wrap">
         <div class="intro reveal">
-          <h2>What %%brand%% <span class="gradient">gives your family.</span></h2>
-          <p>Care that fits around your child and keeps going between sessions.</p>
+          <h2>Why <span class="gradient">%%brand%%?</span></h2>
+          <p>Early help, expert care and support at home, wherever your family lives.</p>
         </div>
-        <div class="benefits reveal">
-          <article>
-            <i>@[calendar-clock]</i>
-            <h3>Flexible remote sessions</h3>
-            <p>Therapy at timings that suit your family, with global experts, without the long journey.</p>
-          </article>
-          <article>
-            <i>@[house]</i>
-            <h3>AI modules at home</h3>
-            <p>AI-based modules help your child continue the journey at home after each session.</p>
-          </article>
-          <article>
-            <i>@[sprout]</i>
-            <h3>Guided exercises</h3>
-            <p>Step-by-step exercise modules, set by your child's therapist, to support everyday growth.</p>
-          </article>
+        <!-- Benefits: scroll story. Big text blocks scroll past on the left while the preview stays pinned on
+             the right and changes (with a slight 3D turn) as each block reaches the middle. See showBenefit(). -->
+        <div class="perks reveal">
+          <div class="perkflow">
+            <article class="perkstep on" data-perk="0">
+              <span class="perknum">01</span>
+              <span class="perktag">@[scan-search] Act early</span>
+              <h3>Early intervention</h3>
+              <p>
+                AI-based early screening with 300+ clinically approved parameters helps notice early signs sooner.
+                Clinical experts review every result.
+              </p>
+            </article>
+            <article class="perkstep" data-perk="1">
+              <span class="perknum">02</span>
+              <span class="perktag">@[video] No travel</span>
+              <h3>Remote therapy</h3>
+              <p>
+                Live therapy sessions with experts at timings that suit your family, from home, without the long
+                journey.
+              </p>
+            </article>
+            <article class="perkstep" data-perk="2">
+              <span class="perknum">03</span>
+              <span class="perktag">@[house] Every day</span>
+              <h3>AI modules at home</h3>
+              <p>AI-based modules help your child continue the journey at home after each session.</p>
+            </article>
+            <article class="perkstep" data-perk="3">
+              <span class="perknum">04</span>
+              <span class="perktag">@[globe] Across borders</span>
+              <h3>Global expertise</h3>
+              <p>Experts from around the world reach your child, wherever you live.</p>
+            </article>
+          </div>
+          <div class="perkstage" aria-hidden="true">
+            <span class="perkglow"></span>
+            <div class="perkviews">
+              <div class="perkview on">
+                <div class="pv-head">@[scan-search] Early screening <small>Sample</small></div>
+                <div class="pv-step done">@[circle-check]<b>Speech and language</b><small>Observed</small></div>
+                <div class="pv-step done">@[circle-check]<b>Movement and play</b><small>Observed</small></div>
+                <div class="pv-step">@[circle-check]<b>Social interaction</b><small>In review</small></div>
+                <div class="pv-note">300+ parameters · reviewed by clinical experts · not a diagnosis</div>
+              </div>
+              <div class="perkview">
+                <div class="pv-head">@[video] Remote therapy <small>Sample</small></div>
+                <div class="pv-days">
+                  <span>Mon</span><span class="sel">Tue</span><span>Wed</span><span>Thu</span
+                  ><span class="sel">Sat</span>
+                </div>
+                <div class="pv-slot">
+                  <b>Speech therapy</b><small>Tue · 6:30 PM · Video session</small><em>Join</em>
+                </div>
+                <div class="pv-slot dim">
+                  <b>Occupational therapy</b><small>Sat · 10:00 AM · Video session</small><em>Booked</em>
+                </div>
+              </div>
+              <div class="perkview">
+                <div class="pv-head">@[house] Today at home <small>Sample</small></div>
+                <div class="pv-mod">
+                  <span class="pv-tile a"></span>
+                  <div>
+                    <b>Colour matching</b><small>Level 2 · 8 min</small><i><u style="width: 70%"></u></i>
+                  </div>
+                </div>
+                <div class="pv-mod">
+                  <span class="pv-tile b"></span>
+                  <div>
+                    <b>Sound and picture</b><small>Level 1 · 6 min</small><i><u style="width: 35%"></u></i>
+                  </div>
+                </div>
+                <div class="pv-mod">
+                  <span class="pv-tile c"></span>
+                  <div>
+                    <b>Follow the path</b><small>New · 5 min</small><i><u style="width: 0%"></u></i>
+                  </div>
+                </div>
+              </div>
+              <div class="perkview">
+                <div class="pv-head">@[globe] Experts near and far <small>Sample</small></div>
+                <div class="pv-slot"><b>Speech therapist</b><small>London, UK · Video session</small><em>Live</em></div>
+                <div class="pv-slot">
+                  <b>Developmental specialist</b><small>Bengaluru · Video session</small><em>Live</em>
+                </div>
+                <div class="pv-note">Clinically approved experts, connected across countries</div>
+              </div>
+            </div>
+            <!-- Family scene: a child doing a module on a phone while the parents watch from behind. -->
+            <div class="famscene">
+              <div class="fambubble">Well done! <b>Level 2</b> complete</div>
+              <svg viewBox="0 0 300 210" class="famsvg">
+                <ellipse cx="150" cy="200" rx="128" ry="9" class="famshadow" />
+                <g class="mum">
+                  <path d="M70 205C70 150 82 110 110 104 138 110 150 150 150 205Z" fill="#f68e0a" />
+                  <path d="M88 118C100 130 122 130 134 116L128 108C118 116 102 116 94 108Z" fill="#c96f05" />
+                  <circle cx="110" cy="80" r="21" fill="#b9805a" />
+                  <path
+                    d="M88 82C86 58 104 52 114 56 128 54 136 66 132 82 128 70 118 64 104 66 96 68 90 74 88 82Z"
+                    fill="#2b1b14"
+                  />
+                  <circle cx="132" cy="62" r="7" fill="#2b1b14" />
+                  <circle cx="104" cy="83" r="2" fill="#2b1b14" />
+                  <circle cx="117" cy="83" r="2" fill="#2b1b14" />
+                  <path
+                    d="M104 92Q110 97 117 92"
+                    stroke="#2b1b14"
+                    stroke-width="2"
+                    fill="none"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M128 140Q142 150 150 156"
+                    stroke="#b9805a"
+                    stroke-width="9"
+                    stroke-linecap="round"
+                    fill="none"
+                  />
+                </g>
+                <g class="dad">
+                  <path d="M156 205C156 146 168 104 198 98 228 104 242 146 242 205Z" fill="#2467be" />
+                  <path d="M186 102L198 124 210 102Z" fill="#eaf3ff" />
+                  <circle cx="198" cy="72" r="22" fill="#9c6a48" />
+                  <path
+                    d="M176 70C176 50 192 44 202 46 216 46 222 56 220 70 214 60 204 58 196 60 186 60 180 64 176 70Z"
+                    fill="#1d130e"
+                  />
+                  <circle cx="191" cy="75" r="2" fill="#1d130e" />
+                  <circle cx="205" cy="75" r="2" fill="#1d130e" />
+                  <path
+                    d="M191 85Q198 90 205 85"
+                    stroke="#1d130e"
+                    stroke-width="2"
+                    fill="none"
+                    stroke-linecap="round"
+                  />
+                </g>
+                <g class="kid">
+                  <path d="M118 205C118 168 130 146 152 142 174 146 186 168 186 205Z" fill="#0fb39a" />
+                  <circle cx="152" cy="122" r="18" fill="#c48d63" />
+                  <path
+                    d="M134 120C132 102 146 98 154 100 166 98 172 108 170 120 166 110 158 106 150 108 142 108 136 114 134 120Z"
+                    fill="#2b1b14"
+                  />
+                  <circle cx="146" cy="126" r="1.8" fill="#2b1b14" />
+                  <circle cx="158" cy="126" r="1.8" fill="#2b1b14" />
+                  <path
+                    d="M146 133Q152 138 158 133"
+                    stroke="#2b1b14"
+                    stroke-width="1.8"
+                    fill="none"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M130 176Q140 166 146 166M174 176Q164 166 160 166"
+                    stroke="#c48d63"
+                    stroke-width="8"
+                    stroke-linecap="round"
+                    fill="none"
+                  />
+                  <g class="phone">
+                    <rect x="140" y="148" width="24" height="38" rx="5" fill="#0b1f3a" />
+                    <rect x="143" y="152" width="18" height="29" rx="2" class="famscreen" />
+                    <circle cx="149" cy="160" r="3" fill="#f68e0a" />
+                    <circle cx="156" cy="168" r="3" fill="#fff" />
+                    <circle cx="149" cy="175" r="3" fill="#2f8fd1" />
+                  </g>
+                </g>
+                <g class="floaters">
+                  <path class="fl f1" d="M150 140l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6-4.5-4 6-1Z" fill="#ffd27a" />
+                  <path class="fl f2" d="M166 140c0-4 6-4 6 0 0-4 6-4 6 0 0 4-6 8-6 8s-6-4-6-8Z" fill="#ff7a9a" />
+                  <circle class="fl f3" cx="138" cy="142" r="3.5" fill="#2dd4bf" />
+                </g>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="early" class="wrap split">
+        <div class="reveal">
+          <h2>Find out early if your child <span class="gradient">needs help.</span></h2>
+          <p>
+            The earlier a child gets support, the more time the family has to act on it. AI-assisted screening looks for
+            early signs of autism spectrum and other developmental conditions across
+            <strong>300+ clinically approved parameters</strong>, so clinical experts can review them sooner.
+          </p>
+          <p class="fine">
+            @[shield-check] Every result is reviewed by clinical experts. It supports expert review and does not provide
+            a diagnosis.
+          </p>
+        </div>
+        <div class="pipeline reveal">
+          <div class="pipesteps" role="group" aria-label="Screening workflow"></div>
+          <div class="pipeview" aria-live="polite"></div>
         </div>
       </section>
       <section class="wrap faq" id="faq">
@@ -743,17 +941,25 @@
       <!-- @end -->
       <section class="finish wrap reveal">
         <div class="glints" aria-hidden="true"></div>
+        <!-- @home -->
+        <h2>
+          Your child&#39;s next step<br />
+          can start from home.
+        </h2>
+        <p>
+          Talk to us about early screening, remote therapy and support at home. We will help you find the right first
+          step.
+        </p>
+        <button class="btn pale" id="sales">Talk to our team @[arrow-right]</button>
+        <!-- @end -->
+        <!-- @teams -->
         <h2>
           Bring care closer<br />
           to more families.
         </h2>
-        <!-- @home -->
-        <p>Talk to us about early screening and remote therapy for your child.</p>
-        <!-- @end -->
-        <!-- @teams -->
         <p>Plan a walkthrough for your child development or rehabilitation center.</p>
-        <!-- @end -->
         <button class="btn pale" id="sales">Request a demo @[arrow-right]</button>
+        <!-- @end -->
       </section>
       <section id="contact" class="wrap contact">
         <div class="contactcopy reveal">
