@@ -95,10 +95,6 @@ export default function LoginPage({ onLoginSuccess }) {
           top: '22px',
           left: '26px',
           zIndex: 2,
-          background: 'rgba(255, 255, 255, 0.96)',
-          padding: '8px 16px',
-          borderRadius: '14px',
-          boxShadow: '0 10px 28px rgba(10, 18, 40, 0.28)',
           display: 'inline-flex',
           alignItems: 'center',
         }}
@@ -106,7 +102,7 @@ export default function LoginPage({ onLoginSuccess }) {
         <img
           src={logoImg}
           alt="Kindlecare - Ignite the potential within."
-          style={{ height: '38px', width: 'auto', display: 'block', objectFit: 'contain' }}
+          style={{ height: '42px', width: 'auto', display: 'block', objectFit: 'contain' }}
         />
       </motion.div>
 

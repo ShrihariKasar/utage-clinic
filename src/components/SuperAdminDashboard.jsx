@@ -829,9 +829,6 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
               <div style={{ display: 'grid', gap: '4px', minWidth: 0 }}>
                 <div
                   style={{
-                    background: '#ffffff',
-                    padding: '4px 10px',
-                    borderRadius: '10px',
                     display: 'inline-flex',
                     alignItems: 'center',
                   }}
@@ -839,7 +836,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   <img
                     src={logoImg}
                     alt="Kindlecare"
-                    style={{ height: '26px', width: 'auto', display: 'block', objectFit: 'contain' }}
+                    style={{ height: '30px', width: 'auto', display: 'block', objectFit: 'contain' }}
                   />
                 </div>
                 <div

@@ -379,15 +379,12 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
                   display: 'flex',
                   alignItems: 'center',
                   cursor: 'pointer',
-                  background: '#ffffff',
-                  padding: '4px 10px',
-                  borderRadius: '10px',
                 }}
               >
                 <img
                   src={logoImg}
                   alt="Kindlecare"
-                  style={{ height: '26px', width: 'auto', display: 'block', objectFit: 'contain' }}
+                  style={{ height: '30px', width: 'auto', display: 'block', objectFit: 'contain' }}
                 />
               </div>
             )}
@@ -623,16 +620,13 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
               display: 'flex',
               alignItems: 'center',
               cursor: 'pointer',
-              background: '#ffffff',
-              padding: '4px 10px',
-              borderRadius: '10px',
               marginRight: '8px',
             }}
           >
             <img
               src={logoImg}
               alt="Kindlecare"
-              style={{ height: '28px', width: 'auto', display: 'block', objectFit: 'contain' }}
+              style={{ height: '32px', width: 'auto', display: 'block', objectFit: 'contain' }}
             />
           </motion.div>
         </div>
