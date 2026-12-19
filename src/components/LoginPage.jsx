@@ -5,9 +5,9 @@ import {
   Eye,
   EyeOff,
   Lock,
-  Stethoscope,
   User,
 } from 'lucide-react';
+import logoImg from '../logo.png';
 import { loginDoctor } from '../api/client';
 import LegalComplianceModal from './LegalComplianceModal';
 
@@ -85,7 +85,32 @@ export default function LoginPage({ onLoginSuccess }) {
         }}
       />
 
-      {/* Centered Brand + Login Card */}
+      {/* Top-Left Brand Logo */}
+      <motion.div
+        initial={{ opacity: 0, x: -16 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.45 }}
+        style={{
+          position: 'absolute',
+          top: '22px',
+          left: '26px',
+          zIndex: 2,
+          background: 'rgba(255, 255, 255, 0.96)',
+          padding: '8px 16px',
+          borderRadius: '14px',
+          boxShadow: '0 10px 28px rgba(10, 18, 40, 0.28)',
+          display: 'inline-flex',
+          alignItems: 'center',
+        }}
+      >
+        <img
+          src={logoImg}
+          alt="Kindlecare - Ignite the potential within."
+          style={{ height: '38px', width: 'auto', display: 'block', objectFit: 'contain' }}
+        />
+      </motion.div>
+
+      {/* Centered Login Card */}
       <div
         style={{
           width: '100%',
@@ -93,42 +118,11 @@ export default function LoginPage({ onLoginSuccess }) {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: '22px',
           position: 'relative',
           zIndex: 1,
+          marginTop: '42px',
         }}
       >
-        <motion.div
-          initial={{ opacity: 0, y: -16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          style={{ display: 'flex', alignItems: 'center', gap: '12px', color: '#ffffff' }}
-        >
-          <div
-            style={{
-              width: '44px',
-              height: '44px',
-              borderRadius: '14px',
-              background: 'linear-gradient(135deg, #00c896 0%, #0ea5e9 100%)',
-              display: 'grid',
-              placeItems: 'center',
-              boxShadow: '0 10px 24px rgba(0, 200, 150, 0.35)',
-            }}
-          >
-            <Stethoscope size={24} color="#fff" />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-0.02em' }}>
-                KindleCare
-              </span>
-            </div>
-            <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.68)' }}>
-              Child Development &amp; Multidisciplinary Network
-            </div>
-          </div>
-        </motion.div>
-
         {/* Login card panel */}
         <div
           style={{
