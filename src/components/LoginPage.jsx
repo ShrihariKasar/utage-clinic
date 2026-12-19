@@ -387,16 +387,17 @@ export default function LoginPage({ onLoginSuccess }) {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '14px',
-              flexWrap: 'wrap',
-              fontSize: '12px',
+              gap: '10px',
+              flexWrap: 'nowrap',
+              whiteSpace: 'nowrap',
+              fontSize: '11.5px',
               color: '#64748b',
             }}
           >
             <button
               type="button"
               onClick={() => setLegalTab('privacy')}
-              style={{ background: 'none', border: 'none', color: '#1e40af', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+              style={{ background: 'none', border: 'none', color: '#1e40af', fontWeight: 600, cursor: 'pointer', padding: 0, whiteSpace: 'nowrap' }}
             >
               Privacy Policy
             </button>
@@ -404,7 +405,7 @@ export default function LoginPage({ onLoginSuccess }) {
             <button
               type="button"
               onClick={() => setLegalTab('dpdp')}
-              style={{ background: 'none', border: 'none', color: '#1e40af', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+              style={{ background: 'none', border: 'none', color: '#1e40af', fontWeight: 600, cursor: 'pointer', padding: 0, whiteSpace: 'nowrap' }}
             >
               DPDP Act 2023 &amp; Age Policy
             </button>
@@ -412,7 +413,7 @@ export default function LoginPage({ onLoginSuccess }) {
             <button
               type="button"
               onClick={() => setLegalTab('terms')}
-              style={{ background: 'none', border: 'none', color: '#1e40af', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+              style={{ background: 'none', border: 'none', color: '#1e40af', fontWeight: 600, cursor: 'pointer', padding: 0, whiteSpace: 'nowrap' }}
             >
               Terms of Use
             </button>
