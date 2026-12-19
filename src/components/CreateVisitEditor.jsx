@@ -198,13 +198,13 @@ export default function CreateVisitEditor({
 
       if (aiSummary.next_visit?.count) {
         const unit = aiSummary.next_visit.unit || 'Days';
-        setNextVisitNum(String(aiSummary.next_visit.count));
-        setNextVisitUnit(unit);
-        setNextVisitDate(addTimeToDate(aiSummary.next_visit.count, unit));
+        setNextOffsetCount(String(aiSummary.next_visit.count));
+        setNextOffsetUnit(unit);
+        setNextVisitDate(addOffsetToToday(aiSummary.next_visit.count, unit));
       }
 
       if (aiSummary.referred_to?.doctor_name) {
-        setRefDoctor(aiSummary.referred_to.doctor_name);
+        setRefDoctorName(aiSummary.referred_to.doctor_name);
         if (aiSummary.referred_to.speciality) {
           setRefSpeciality(aiSummary.referred_to.speciality);
         }
