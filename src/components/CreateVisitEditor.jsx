@@ -194,7 +194,7 @@ export default function CreateVisitEditor({
           : ['No'];
       setTestChips(testsList);
 
-      setAdvice(aiSummary.follow_up_plan || aiNotes || 'No');
+      setAdvice(aiSummary.advice || aiSummary.follow_up_plan || 'No');
 
       if (aiSummary.next_visit?.count) {
         const unit = aiSummary.next_visit.unit || 'Days';
