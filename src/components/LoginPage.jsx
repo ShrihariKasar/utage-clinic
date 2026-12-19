@@ -4,13 +4,18 @@ import {
   ArrowLeft,
   ArrowRight,
   AudioLines,
+  BarChart3,
   Bell,
   Calendar,
+  CalendarCheck,
+  ClipboardList,
   Eye,
   EyeOff,
+  LayoutDashboard,
   Lock,
   Stethoscope,
   User,
+  Users,
   Video,
   Wallet,
   X,
@@ -270,7 +275,7 @@ export default function LoginPage({ onLoginSuccess }) {
 
       {/* Two-Column Login Layout */}
       <div className="login-grid" style={{ marginTop: '46px' }}>
-        {/* Left Panel: One connected system. Clinic Overview Preview */}
+        {/* Left Panel: Exact Landing Page "One connected system." Product Preview */}
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
@@ -278,85 +283,77 @@ export default function LoginPage({ onLoginSuccess }) {
           style={{
             display: 'flex',
             flexDirection: 'column',
-            gap: '16px',
+            gap: '22px',
             color: '#f8fafc',
+            padding: '0 14px',
           }}
         >
           <div style={{ textAlign: 'center' }}>
             <h2
               style={{
                 margin: 0,
-                fontSize: 'clamp(26px, 3vw, 36px)',
+                fontSize: 'clamp(28px, 3.2vw, 38px)',
                 fontWeight: 800,
                 letterSpacing: '-0.03em',
-                lineHeight: 1.12,
-                color: '#ffffff',
+                lineHeight: 1.1,
+                background: 'linear-gradient(90deg, #7dd3fc 0%, #5eead4 55%, #38bdf8 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
               }}
             >
-              One connected{' '}
-              <span
-                style={{
-                  background: 'linear-gradient(90deg, #2dd4bf 0%, #38bdf8 100%)',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
-                }}
-              >
-                system.
-              </span>
+              One connected system.
             </h2>
             <p
               style={{
                 margin: '8px auto 0',
-                maxWidth: '470px',
-                fontSize: '12.5px',
-                lineHeight: 1.5,
-                color: 'rgba(226, 232, 240, 0.8)',
+                maxWidth: '490px',
+                fontSize: '12px',
+                lineHeight: 1.45,
+                color: 'rgba(226, 232, 240, 0.85)',
               }}
             >
               Appointments, sessions, AI notes and reminders stay in one place, so everyone caring for your child works from the same plan.
             </p>
           </div>
 
-          {/* Floating chips + Product Preview Window */}
-          <div style={{ position: 'relative', padding: '12px 6px 18px' }}>
-            {/* Top floating pills */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-around',
-                gap: '8px',
-                marginBottom: '-10px',
-                position: 'relative',
-                zIndex: 2,
-              }}
-            >
+          {/* Product Preview Stage (matches .platform .product) */}
+          <div style={{ position: 'relative', margin: '14px 18px 22px', perspective: '1450px' }}>
+            {/* Feature chips behind .glass (zIndex: 1) with chipswing animation */}
+            <div style={{ position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none' }}>
               {[
-                { icon: Calendar, label: 'Appointments', delay: 0.08, rot: -16 },
-                { icon: Video, label: 'Tele Consults', delay: 0.16, rot: 14 },
-                { icon: Stethoscope, label: 'Visit Pad', delay: 0.24, rot: -12 },
-              ].map(({ icon: Icon, label, delay, rot }, idx) => (
+                { icon: Calendar, label: 'Appointments', style: { top: '-8%', left: '8%' }, delay: 0.08, swingDelay: '0s' },
+                { icon: Stethoscope, label: 'Visit Pad', style: { top: '14%', left: '-11%' }, delay: 0.14, swingDelay: '-1.1s' },
+                { icon: Wallet, label: 'Billing', style: { top: '46%', left: '-9%' }, delay: 0.2, swingDelay: '-2.3s' },
+                { icon: Video, label: 'Tele Consults', style: { top: '-8%', left: '42%' }, delay: 0.26, swingDelay: '-0.6s' },
+                { icon: ClipboardList, label: 'Assessment forms', style: { top: '-7%', right: '1%' }, delay: 0.32, swingDelay: '-1.8s' },
+                { icon: BarChart3, label: 'Center analytics', style: { top: '58%', right: '-10%' }, delay: 0.38, swingDelay: '-2.9s' },
+                { icon: Bell, label: 'Reminders', style: { bottom: '-9%', right: '14%' }, delay: 0.44, swingDelay: '-1.4s' },
+              ].map(({ icon: Icon, label, style, delay, swingDelay }, idx) => (
                 <motion.div
                   key={label}
-                  initial={{ opacity: 0, y: 34, scale: 0.65, rotate: rot }}
-                  animate={{ opacity: 1, y: [0, idx % 2 === 0 ? -5 : 4, 0], scale: 1, rotate: 0 }}
+                  initial={{ opacity: 0, scale: 0.6, rotate: idx % 2 ? -24 : 24 }}
+                  animate={{ opacity: 1, scale: 1, rotate: [-5, 5, -5], y: [0, -4, 0] }}
                   transition={{
                     opacity: { duration: 0.45, delay },
                     scale: { duration: 0.55, delay, ease: [0.34, 1.56, 0.64, 1] },
-                    rotate: { duration: 0.55, delay, ease: [0.34, 1.56, 0.64, 1] },
-                    y: { duration: 3.2 + idx * 0.4, repeat: Infinity, ease: 'easeInOut', delay: delay + 0.5 },
+                    rotate: { duration: 3.8, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut', delay: parseFloat(swingDelay) || 0 },
+                    y: { duration: 3.8, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut', delay: parseFloat(swingDelay) || 0 },
                   }}
                   style={{
+                    position: 'absolute',
+                    ...style,
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
-                    padding: '6px 11px',
-                    borderRadius: '10px',
-                    background: 'rgba(15, 29, 54, 0.9)',
+                    padding: '6px 12px',
+                    borderRadius: '999px',
+                    background: 'rgba(13, 28, 52, 0.94)',
                     border: '1px solid rgba(148, 163, 184, 0.22)',
-                    boxShadow: '0 10px 24px rgba(2, 6, 23, 0.4)',
+                    boxShadow: '0 10px 24px rgba(2, 6, 23, 0.45)',
                     fontSize: '11px',
-                    fontWeight: 600,
+                    fontWeight: 700,
                     color: '#e2e8f0',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   <Icon size={12} color="#2dd4bf" />
@@ -365,316 +362,317 @@ export default function LoginPage({ onLoginSuccess }) {
               ))}
             </div>
 
-            {/* Main Mockup Card */}
+            {/* Outer Glass Bezel (zIndex: 2) */}
             <motion.div
-              initial={{ opacity: 0, y: 22, scale: 0.96 }}
+              initial={{ opacity: 0, y: 20, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.55, ease: 'easeOut' }}
               style={{
-                background: 'linear-gradient(160deg, rgba(16, 33, 62, 0.96) 0%, rgba(11, 24, 46, 0.98) 100%)',
-                borderRadius: '18px',
-                border: '1px solid rgba(148, 163, 184, 0.22)',
-                boxShadow: '0 26px 56px rgba(2, 6, 23, 0.55)',
-                overflow: 'hidden',
+                position: 'relative',
+                zIndex: 2,
+                padding: '7px',
+                borderRadius: '22px',
+                border: '1px solid rgba(255, 255, 255, 0.2)',
+                background: 'rgba(255, 255, 255, 0.09)',
+                boxShadow: '0 24px 64px -20px rgba(8, 25, 56, 0.75)',
               }}
             >
-              {/* Window Top Bar */}
+              {/* Inner App Window */}
               <div
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '10px 14px',
-                  borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
-                  fontSize: '11px',
-                  color: '#94a3b8',
+                  background: '#0c1a33',
+                  borderRadius: '16px',
+                  border: '1px solid rgba(148, 163, 184, 0.16)',
+                  overflow: 'hidden',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#f87171' }} />
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#fbbf24' }} />
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#34d399' }} />
-                </div>
-                <span>Kindlecare / Product preview</span>
-                <motion.span
-                  animate={{ opacity: [1, 0.45, 1] }}
-                  transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: '999px',
-                    background: 'rgba(16, 185, 129, 0.15)',
-                    color: '#34d399',
-                    fontSize: '10px',
-                    fontWeight: 700,
-                  }}
-                >
-                  • Sample data
-                </motion.span>
-              </div>
-
-              {/* Mockup Body */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: '126px minmax(0, 1fr)',
-                  minHeight: '268px',
-                }}
-              >
-                {/* Mini Sidebar */}
+                {/* Window Header */}
                 <div
                   style={{
-                    padding: '14px 10px',
-                    borderRight: '1px solid rgba(148, 163, 184, 0.14)',
                     display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '9px 14px',
+                    borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
+                    fontSize: '10.5px',
+                    color: '#94a3b8',
                   }}
                 >
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#ffffff', marginBottom: '6px', paddingLeft: '6px' }}>
-                    Kindlecare
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#f87171' }} />
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#fbbf24' }} />
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#34d399' }} />
                   </div>
-                  <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.08em', color: '#64748b', paddingLeft: '6px' }}>
-                    WORKSPACE
-                  </div>
-                  {[
-                    { label: 'Overview', active: true },
-                    { label: 'Appointments', active: false },
-                    { label: 'Consults', active: false },
-                    { label: 'Tele Consults', active: false },
-                  ].map((item) => (
-                    <div
-                      key={item.label}
-                      style={{
-                        padding: '6px 8px',
-                        borderRadius: '8px',
-                        fontSize: '11px',
-                        fontWeight: item.active ? 700 : 500,
-                        color: item.active ? '#ffffff' : '#94a3b8',
-                        background: item.active ? 'rgba(13, 148, 136, 0.25)' : 'transparent',
-                        border: item.active ? '1px solid rgba(45, 212, 191, 0.35)' : '1px solid transparent',
-                      }}
-                    >
-                      {item.label}
-                    </div>
-                  ))}
+                  <span>Kindlecare &nbsp;/&nbsp; Product preview</span>
+                  <motion.span
+                    animate={{ opacity: [1, 0.45, 1] }}
+                    transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+                    style={{
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      color: '#34d399',
+                      fontSize: '9.5px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    • Sample data
+                  </motion.span>
                 </div>
 
-                {/* Mini Main Content */}
-                <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                    <div>
-                      <div style={{ fontSize: '15px', fontWeight: 800, color: '#ffffff' }}>Clinic overview</div>
-                      <div style={{ fontSize: '10.5px', color: '#94a3b8' }}>Center A · Today</div>
+                {/* Screen Split */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '122px minmax(0, 1fr)',
+                    minHeight: '258px',
+                  }}
+                >
+                  {/* Sidebar */}
+                  <div
+                    style={{
+                      padding: '13px 9px',
+                      borderRight: '1px solid rgba(148, 163, 184, 0.14)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '5px',
+                    }}
+                  >
+                    <div style={{ fontSize: '13px', fontWeight: 800, color: '#ffffff', marginBottom: '6px', paddingLeft: '6px' }}>
+                      Kindlecare
                     </div>
-                    <div
-                      style={{
-                        padding: '5px 10px',
-                        borderRadius: '8px',
-                        background: '#059669',
-                        color: '#ffffff',
-                        fontSize: '10.5px',
-                        fontWeight: 700,
-                      }}
-                    >
-                      Explore a visit ↗
+                    <div style={{ fontSize: '8.5px', fontWeight: 700, letterSpacing: '0.08em', color: '#64748b', paddingLeft: '6px', marginBottom: '2px' }}>
+                      WORKSPACE
                     </div>
-                  </div>
-
-                  {/* 3 KPI Cards */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
                     {[
-                      { label: 'Appointments', val: '24', color: '#34d399', icon: Calendar },
-                      { label: 'Checked in', val: '12', color: '#60a5fa', icon: User },
-                      { label: 'Reminders', val: '08', color: '#c084fc', icon: Bell },
-                    ].map(({ label, val, color, icon: Icon }) => (
+                      { icon: LayoutDashboard, label: 'Overview', active: true },
+                      { icon: Calendar, label: 'Appointments', active: false },
+                      { icon: Stethoscope, label: 'Consults', active: false },
+                      { icon: Video, label: 'Tele Consults', active: false },
+                    ].map(({ icon: Icon, label, active }) => (
                       <div
                         key={label}
                         style={{
-                          padding: '9px 10px',
-                          borderRadius: '10px',
-                          background: 'rgba(15, 23, 42, 0.55)',
-                          border: '1px solid rgba(148, 163, 184, 0.14)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '7px',
+                          padding: '6px 8px',
+                          borderRadius: '8px',
+                          fontSize: '10.5px',
+                          fontWeight: active ? 700 : 500,
+                          color: active ? '#ffffff' : '#94a3b8',
+                          background: active ? 'rgba(13, 148, 136, 0.25)' : 'transparent',
+                          border: active ? '1px solid rgba(45, 212, 191, 0.35)' : '1px solid transparent',
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px', color: '#94a3b8' }}>
-                          <Icon size={11} color={color} />
-                          {label}
-                        </div>
-                        <div style={{ fontSize: '18px', fontWeight: 800, color: '#ffffff', marginTop: '4px' }}>
-                          {val}
-                        </div>
+                        <Icon size={12} color={active ? '#2dd4bf' : '#64748b'} />
+                        <span>{label}</span>
                       </div>
                     ))}
                   </div>
 
-                  {/* Today's Appointments Table */}
-                  <div
-                    style={{
-                      borderRadius: '10px',
-                      background: 'rgba(15, 23, 42, 0.55)',
-                      border: '1px solid rgba(148, 163, 184, 0.14)',
-                      padding: '9px 10px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}>
-                      <span>Today's appointments</span>
-                      <span style={{ color: '#2dd4bf', fontSize: '10px' }}>Queue →</span>
-                    </div>
-                    {[
-                      { token: '#07', time: '10:00 AM', purpose: 'Assessment', status: 'Reviewed', bg: 'rgba(16,185,129,0.2)', fg: '#34d399' },
-                      { token: '#08', time: '10:30 AM', purpose: 'Follow-up', status: 'Arrived', bg: 'rgba(56,189,248,0.2)', fg: '#7dd3fc', active: true },
-                      { token: '#09', time: '11:00 AM', purpose: 'Consultation', status: 'Booked', bg: 'rgba(251,191,36,0.2)', fg: '#fcd34d' },
-                    ].map((row, rIdx) => (
-                      <motion.div
-                        key={row.token}
-                        initial={{ opacity: 0, x: -10 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.35, delay: 0.25 + rIdx * 0.1 }}
+                  {/* Main Dashboard Area */}
+                  <div style={{ padding: '13px 15px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                      <div>
+                        <div style={{ fontSize: '15px', fontWeight: 800, color: '#ffffff' }}>Clinic overview</div>
+                        <div style={{ fontSize: '10px', color: '#94a3b8' }}>Center A &nbsp;·&nbsp; Today</div>
+                      </div>
+                      <div
                         style={{
-                          display: 'grid',
-                          gridTemplateColumns: '38px 64px 1fr auto',
-                          alignItems: 'center',
-                          gap: '6px',
-                          padding: '5px 6px',
-                          borderRadius: '6px',
-                          background: row.active ? 'rgba(13, 148, 136, 0.18)' : 'transparent',
-                          fontSize: '10.5px',
-                          color: '#cbd5e1',
+                          padding: '5px 10px',
+                          borderRadius: '8px',
+                          background: '#059669',
+                          color: '#ffffff',
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
                         }}
                       >
-                        <strong style={{ color: '#ffffff' }}>{row.token}</strong>
-                        <span>{row.time}</span>
-                        <span>{row.purpose}</span>
-                        <span
+                        Explore a visit ↗
+                      </div>
+                    </div>
+
+                    {/* 3 KPI Cards with Sparklines */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+                      {[
+                        { label: 'Appointments', val: '24', color: '#10b981', icon: Calendar, path: 'M2 16 L10 12 L18 14 L26 8 L34 10 L44 3' },
+                        { label: 'Checked in', val: '12', color: '#3b82f6', icon: Users, path: 'M2 15 L12 13 L20 9 L28 12 L36 6 L44 4' },
+                        { label: 'Reminders', val: '08', color: '#a855f7', icon: Bell, path: 'M2 14 L12 15 L22 10 L32 12 L44 5' },
+                      ].map(({ label, val, color, icon: Icon, path }) => (
+                        <div
+                          key={label}
                           style={{
-                            padding: '2px 7px',
-                            borderRadius: '999px',
-                            background: row.bg,
-                            color: row.fg,
-                            fontSize: '9.5px',
-                            fontWeight: 700,
+                            padding: '8px 9px',
+                            borderRadius: '10px',
+                            background: 'rgba(15, 23, 42, 0.55)',
+                            border: '1px solid rgba(148, 163, 184, 0.14)',
                           }}
                         >
-                          {row.status}
-                        </span>
-                      </motion.div>
-                    ))}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '9.5px', color: '#94a3b8' }}>
+                            <Icon size={10} color={color} />
+                            {label}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: '4px' }}>
+                            <span style={{ fontSize: '17px', fontWeight: 800, color: '#ffffff', lineHeight: 1 }}>{val}</span>
+                            <svg width="42" height="18" viewBox="0 0 46 18" fill="none">
+                              <path d={path} stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Today's Appointments Table */}
+                    <div
+                      style={{
+                        borderRadius: '10px',
+                        background: 'rgba(15, 23, 42, 0.55)',
+                        border: '1px solid rgba(148, 163, 184, 0.14)',
+                        padding: '8px 10px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '5px' }}>
+                        <span>Today's appointments</span>
+                        <span style={{ color: '#2dd4bf', fontSize: '9.5px' }}>Queue →</span>
+                      </div>
+                      {[
+                        { token: '#07', time: '10:00 AM', purpose: 'Assessment', status: 'Reviewed', bg: 'rgba(16,185,129,0.2)', fg: '#34d399' },
+                        { token: '#08', time: '10:30 AM', purpose: 'Follow-up', status: 'Arrived', bg: 'rgba(224,242,254,0.92)', fg: '#0c4a6e', active: true },
+                        { token: '#09', time: '11:00 AM', purpose: 'Consultation', status: 'Booked', bg: 'rgba(253,230,138,0.92)', fg: '#78350f' },
+                      ].map((row, rIdx) => (
+                        <motion.div
+                          key={row.token}
+                          initial={{ opacity: 0, x: -8 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ duration: 0.35, delay: 0.25 + rIdx * 0.1 }}
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '34px 60px 1fr auto',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '4px 6px',
+                            borderRadius: '6px',
+                            background: row.active ? 'rgba(13, 148, 136, 0.24)' : 'transparent',
+                            fontSize: '10px',
+                            color: '#cbd5e1',
+                          }}
+                        >
+                          <strong style={{ color: '#ffffff' }}>{row.token}</strong>
+                          <span>{row.time}</span>
+                          <span>{row.purpose}</span>
+                          <span
+                            style={{
+                              padding: '2px 7px',
+                              borderRadius: '999px',
+                              background: row.bg,
+                              color: row.fg,
+                              fontSize: '9px',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {row.status}
+                          </span>
+                        </motion.div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
             </motion.div>
 
-            {/* Bottom floating badges */}
-            <div
+            {/* Floating Left: Patient checked in (zIndex: 3) */}
+            <motion.div
+              initial={{ opacity: 0, y: -16, scale: 0.8 }}
+              animate={{ opacity: 1, y: [0, -5, 0], scale: 1 }}
+              transition={{
+                opacity: { duration: 0.45, delay: 0.3 },
+                scale: { duration: 0.5, delay: 0.3, ease: [0.34, 1.56, 0.64, 1] },
+                y: { duration: 3.6, repeat: Infinity, ease: 'easeInOut', delay: 0.8 },
+              }}
               style={{
-                display: 'flex',
-                justifyContent: 'space-between',
+                position: 'absolute',
+                left: '-22px',
+                bottom: '-18px',
+                zIndex: 3,
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: '10px',
-                marginTop: '-12px',
-                padding: '0 8px',
-                position: 'relative',
-                zIndex: 2,
+                gap: '9px',
+                padding: '9px 13px',
+                borderRadius: '14px',
+                background: 'rgba(13, 28, 52, 0.96)',
+                border: '1px solid rgba(148, 163, 184, 0.25)',
+                boxShadow: '0 16px 34px rgba(2, 6, 23, 0.55)',
               }}
             >
-              <motion.div
-                initial={{ opacity: 0, y: -24, scale: 0.7 }}
-                animate={{ opacity: 1, y: [0, -5, 0], scale: 1 }}
-                transition={{
-                  opacity: { duration: 0.45, delay: 0.3 },
-                  scale: { duration: 0.5, delay: 0.3, ease: [0.34, 1.56, 0.64, 1] },
-                  y: { duration: 3.6, repeat: Infinity, ease: 'easeInOut', delay: 0.8 },
-                }}
+              <span
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '8px 12px',
-                  borderRadius: '12px',
-                  background: 'rgba(15, 29, 54, 0.94)',
-                  border: '1px solid rgba(45, 212, 191, 0.35)',
-                  boxShadow: '0 12px 28px rgba(2, 6, 23, 0.45)',
+                  width: 28,
+                  height: 28,
+                  borderRadius: '8px',
+                  background: 'rgba(16, 185, 129, 0.18)',
+                  display: 'grid',
+                  placeItems: 'center',
                 }}
               >
-                <Calendar size={14} color="#2dd4bf" />
-                <div>
-                  <div style={{ fontSize: '9.5px', color: '#94a3b8' }}>10:30 AM</div>
-                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#ffffff' }}>Patient checked in</div>
-                </div>
-              </motion.div>
+                <CalendarCheck size={14} color="#34d399" />
+              </span>
+              <div>
+                <div style={{ fontSize: '9px', color: '#94a3b8' }}>10:30 AM</div>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#ffffff' }}>Patient checked in ↗</div>
+              </div>
+            </motion.div>
 
-              <motion.div
-                initial={{ opacity: 0, y: -24, scale: 0.7 }}
-                animate={{ opacity: 1, y: [0, 5, 0], scale: 1 }}
-                transition={{
-                  opacity: { duration: 0.45, delay: 0.38 },
-                  scale: { duration: 0.5, delay: 0.38, ease: [0.34, 1.56, 0.64, 1] },
-                  y: { duration: 4.1, repeat: Infinity, ease: 'easeInOut', delay: 0.9 },
-                }}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px',
-                  padding: '8px 12px',
-                  borderRadius: '12px',
-                  background: 'rgba(15, 29, 54, 0.94)',
-                  border: '1px solid rgba(56, 189, 248, 0.35)',
-                  boxShadow: '0 12px 28px rgba(2, 6, 23, 0.45)',
-                }}
-              >
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
-                  <AudioLines size={14} color="#38bdf8" />
-                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#ffffff' }}>AI Voice Scribe</div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '2px', height: '14px' }}>
-                  {[22, 48, 82, 40, 96, 60, 32, 88, 52, 26, 74, 92, 45, 30, 68, 38].map((h, i) => (
-                    <motion.span
-                      key={i}
-                      animate={{ scaleY: [0.35, 1, 0.45, 0.9, 0.35] }}
-                      transition={{
-                        duration: 1.4,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                        delay: i * 0.07,
-                      }}
-                      style={{
-                        width: '2px',
-                        height: `${h}%`,
-                        borderRadius: '2px',
-                        background: 'linear-gradient(180deg, #2dd4bf, #38bdf8)',
-                        transformOrigin: 'center',
-                      }}
-                    />
-                  ))}
-                </div>
-              </motion.div>
-
-              <motion.div
-                initial={{ opacity: 0, y: -24, scale: 0.7 }}
-                animate={{ opacity: 1, y: [0, -4, 0], scale: 1 }}
-                transition={{
-                  opacity: { duration: 0.45, delay: 0.45 },
-                  scale: { duration: 0.5, delay: 0.45, ease: [0.34, 1.56, 0.64, 1] },
-                  y: { duration: 3.4, repeat: Infinity, ease: 'easeInOut', delay: 1.0 },
-                }}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '7px 11px',
-                  borderRadius: '10px',
-                  background: 'rgba(15, 29, 54, 0.92)',
-                  border: '1px solid rgba(148, 163, 184, 0.22)',
-                  boxShadow: '0 10px 24px rgba(2, 6, 23, 0.4)',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  color: '#e2e8f0',
-                }}
-              >
-                <Wallet size={12} color="#2dd4bf" />
-                Billing
-              </motion.div>
-            </div>
+            {/* Floating Right: AI Voice Scribe (zIndex: 3) */}
+            <motion.div
+              initial={{ opacity: 0, y: -16, scale: 0.8 }}
+              animate={{ opacity: 1, y: [0, 5, 0], scale: 1 }}
+              transition={{
+                opacity: { duration: 0.45, delay: 0.38 },
+                scale: { duration: 0.5, delay: 0.38, ease: [0.34, 1.56, 0.64, 1] },
+                y: { duration: 4.1, repeat: Infinity, ease: 'easeInOut', delay: 0.9 },
+              }}
+              style={{
+                position: 'absolute',
+                right: '-24px',
+                top: '31%',
+                zIndex: 3,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '7px',
+                padding: '10px 14px',
+                borderRadius: '14px',
+                background: 'rgba(13, 28, 52, 0.96)',
+                border: '1px solid rgba(148, 163, 184, 0.25)',
+                boxShadow: '0 16px 34px rgba(2, 6, 23, 0.55)',
+              }}
+            >
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                <AudioLines size={14} color="#38bdf8" />
+                <span style={{ fontSize: '11px', fontWeight: 700, color: '#ffffff' }}>AI Voice Scribe ↗</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '2px', height: '16px' }}>
+                {[18, 35, 62, 30, 82, 95, 58, 34, 88, 100, 68, 46, 24, 54, 78, 38, 60, 86, 42, 22].map((h, i) => (
+                  <motion.span
+                    key={i}
+                    animate={{ scaleY: [0.35, 1, 0.45, 0.9, 0.35] }}
+                    transition={{
+                      duration: 1.4,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                      delay: i * 0.06,
+                    }}
+                    style={{
+                      width: '2px',
+                      height: `${h}%`,
+                      borderRadius: '2px',
+                      background: 'linear-gradient(180deg, #2dd4bf, #38bdf8)',
+                      transformOrigin: 'center',
+                    }}
+                  />
+                ))}
+              </div>
+            </motion.div>
           </div>
         </motion.div>
 
