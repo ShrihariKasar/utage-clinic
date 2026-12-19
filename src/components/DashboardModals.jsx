@@ -1919,6 +1919,20 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                       </div>
                     )}
 
+                    {aiSummary.referred_to?.doctor_name && (
+                      <div style={{ fontSize: '12px', color: '#0f766e', background: '#f0fdfa', border: '1px solid #99f6e4', borderRadius: '6px', padding: '5px 8px' }}>
+                        <strong>Referred to:</strong> Dr. {aiSummary.referred_to.doctor_name}
+                        {aiSummary.referred_to.speciality ? ` (${aiSummary.referred_to.speciality})` : ''}
+                        {aiSummary.referred_to.phone ? ` • ${aiSummary.referred_to.phone}` : ''}
+                      </div>
+                    )}
+
+                    {aiSummary.next_visit?.count && (
+                      <div style={{ fontSize: '12px', color: '#334155' }}>
+                        <strong>Next Visit:</strong> {aiSummary.next_visit.count} {aiSummary.next_visit.unit || 'Days'}
+                      </div>
+                    )}
+
                     {aiSummary.suggested_clinical_note && (
                       <button
                         type="button"
