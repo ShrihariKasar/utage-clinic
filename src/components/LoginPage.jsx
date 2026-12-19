@@ -175,12 +175,20 @@ export default function LoginPage({ onLoginSuccess }) {
               }}
             >
               {[
-                { icon: Calendar, label: 'Appointments' },
-                { icon: Video, label: 'Tele Consults' },
-                { icon: Stethoscope, label: 'Visit Pad' },
-              ].map(({ icon: Icon, label }) => (
-                <div
+                { icon: Calendar, label: 'Appointments', delay: 0.08, rot: -16 },
+                { icon: Video, label: 'Tele Consults', delay: 0.16, rot: 14 },
+                { icon: Stethoscope, label: 'Visit Pad', delay: 0.24, rot: -12 },
+              ].map(({ icon: Icon, label, delay, rot }, idx) => (
+                <motion.div
                   key={label}
+                  initial={{ opacity: 0, y: 34, scale: 0.65, rotate: rot }}
+                  animate={{ opacity: 1, y: [0, idx % 2 === 0 ? -5 : 4, 0], scale: 1, rotate: 0 }}
+                  transition={{
+                    opacity: { duration: 0.45, delay },
+                    scale: { duration: 0.55, delay, ease: [0.34, 1.56, 0.64, 1] },
+                    rotate: { duration: 0.55, delay, ease: [0.34, 1.56, 0.64, 1] },
+                    y: { duration: 3.2 + idx * 0.4, repeat: Infinity, ease: 'easeInOut', delay: delay + 0.5 },
+                  }}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -197,12 +205,15 @@ export default function LoginPage({ onLoginSuccess }) {
                 >
                   <Icon size={12} color="#2dd4bf" />
                   {label}
-                </div>
+                </motion.div>
               ))}
             </div>
 
             {/* Main Mockup Card */}
-            <div
+            <motion.div
+              initial={{ opacity: 0, y: 22, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.55, ease: 'easeOut' }}
               style={{
                 background: 'linear-gradient(160deg, rgba(16, 33, 62, 0.96) 0%, rgba(11, 24, 46, 0.98) 100%)',
                 borderRadius: '18px',
@@ -229,7 +240,9 @@ export default function LoginPage({ onLoginSuccess }) {
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#34d399' }} />
                 </div>
                 <span>Kindlecare / Product preview</span>
-                <span
+                <motion.span
+                  animate={{ opacity: [1, 0.45, 1] }}
+                  transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
                   style={{
                     padding: '2px 8px',
                     borderRadius: '999px',
@@ -240,7 +253,7 @@ export default function LoginPage({ onLoginSuccess }) {
                   }}
                 >
                   • Sample data
-                </span>
+                </motion.span>
               </div>
 
               {/* Mockup Body */}
@@ -355,9 +368,12 @@ export default function LoginPage({ onLoginSuccess }) {
                       { token: '#07', time: '10:00 AM', purpose: 'Assessment', status: 'Reviewed', bg: 'rgba(16,185,129,0.2)', fg: '#34d399' },
                       { token: '#08', time: '10:30 AM', purpose: 'Follow-up', status: 'Arrived', bg: 'rgba(56,189,248,0.2)', fg: '#7dd3fc', active: true },
                       { token: '#09', time: '11:00 AM', purpose: 'Consultation', status: 'Booked', bg: 'rgba(251,191,36,0.2)', fg: '#fcd34d' },
-                    ].map((row) => (
-                      <div
+                    ].map((row, rIdx) => (
+                      <motion.div
                         key={row.token}
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: 0.35, delay: 0.25 + rIdx * 0.1 }}
                         style={{
                           display: 'grid',
                           gridTemplateColumns: '38px 64px 1fr auto',
@@ -385,12 +401,12 @@ export default function LoginPage({ onLoginSuccess }) {
                         >
                           {row.status}
                         </span>
-                      </div>
+                      </motion.div>
                     ))}
                   </div>
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             {/* Bottom floating badges */}
             <div
@@ -405,7 +421,14 @@ export default function LoginPage({ onLoginSuccess }) {
                 zIndex: 2,
               }}
             >
-              <div
+              <motion.div
+                initial={{ opacity: 0, y: -24, scale: 0.7 }}
+                animate={{ opacity: 1, y: [0, -5, 0], scale: 1 }}
+                transition={{
+                  opacity: { duration: 0.45, delay: 0.3 },
+                  scale: { duration: 0.5, delay: 0.3, ease: [0.34, 1.56, 0.64, 1] },
+                  y: { duration: 3.6, repeat: Infinity, ease: 'easeInOut', delay: 0.8 },
+                }}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -422,13 +445,20 @@ export default function LoginPage({ onLoginSuccess }) {
                   <div style={{ fontSize: '9.5px', color: '#94a3b8' }}>10:30 AM</div>
                   <div style={{ fontSize: '11px', fontWeight: 700, color: '#ffffff' }}>Patient checked in</div>
                 </div>
-              </div>
+              </motion.div>
 
-              <div
+              <motion.div
+                initial={{ opacity: 0, y: -24, scale: 0.7 }}
+                animate={{ opacity: 1, y: [0, 5, 0], scale: 1 }}
+                transition={{
+                  opacity: { duration: 0.45, delay: 0.38 },
+                  scale: { duration: 0.5, delay: 0.38, ease: [0.34, 1.56, 0.64, 1] },
+                  y: { duration: 4.1, repeat: Infinity, ease: 'easeInOut', delay: 0.9 },
+                }}
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
                   padding: '8px 12px',
                   borderRadius: '12px',
                   background: 'rgba(15, 29, 54, 0.94)',
@@ -436,11 +466,41 @@ export default function LoginPage({ onLoginSuccess }) {
                   boxShadow: '0 12px 28px rgba(2, 6, 23, 0.45)',
                 }}
               >
-                <AudioLines size={14} color="#38bdf8" />
-                <div style={{ fontSize: '11px', fontWeight: 700, color: '#ffffff' }}>AI Voice Scribe</div>
-              </div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                  <AudioLines size={14} color="#38bdf8" />
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#ffffff' }}>AI Voice Scribe</div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '2px', height: '14px' }}>
+                  {[22, 48, 82, 40, 96, 60, 32, 88, 52, 26, 74, 92, 45, 30, 68, 38].map((h, i) => (
+                    <motion.span
+                      key={i}
+                      animate={{ scaleY: [0.35, 1, 0.45, 0.9, 0.35] }}
+                      transition={{
+                        duration: 1.4,
+                        repeat: Infinity,
+                        ease: 'easeInOut',
+                        delay: i * 0.07,
+                      }}
+                      style={{
+                        width: '2px',
+                        height: `${h}%`,
+                        borderRadius: '2px',
+                        background: 'linear-gradient(180deg, #2dd4bf, #38bdf8)',
+                        transformOrigin: 'center',
+                      }}
+                    />
+                  ))}
+                </div>
+              </motion.div>
 
-              <div
+              <motion.div
+                initial={{ opacity: 0, y: -24, scale: 0.7 }}
+                animate={{ opacity: 1, y: [0, -4, 0], scale: 1 }}
+                transition={{
+                  opacity: { duration: 0.45, delay: 0.45 },
+                  scale: { duration: 0.5, delay: 0.45, ease: [0.34, 1.56, 0.64, 1] },
+                  y: { duration: 3.4, repeat: Infinity, ease: 'easeInOut', delay: 1.0 },
+                }}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -457,7 +517,7 @@ export default function LoginPage({ onLoginSuccess }) {
               >
                 <Wallet size={12} color="#2dd4bf" />
                 Billing
-              </div>
+              </motion.div>
             </div>
           </div>
         </motion.div>
