@@ -87,7 +87,9 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
   const [guardianName, setGuardianName] = useState('');
   const [bloodGroup, setBloodGroup] = useState('');
   const [email, setEmail] = useState('');
-  const [category, setCategory] = useState(defaultCategory || 'appointment');
+  const VALID_CATEGORIES = ['appointment', 'consult', 'tele_consult'];
+  const normalizeCategory = (val) => (VALID_CATEGORIES.includes(val) ? val : 'appointment');
+  const [category, setCategory] = useState(normalizeCategory(defaultCategory));
   const [scheduledDate, setScheduledDate] = useState(defaultDate);
   const [scheduledTime, setScheduledTime] = useState('15:30');
   const [purpose, setPurpose] = useState('');
@@ -102,7 +104,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
 
   useEffect(() => {
     if (isOpen) {
-      setCategory(defaultCategory || 'appointment');
+      setCategory(normalizeCategory(defaultCategory));
       setScheduledDate(defaultDate);
       setError('');
       setSubmittingAction(null);
@@ -192,7 +194,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
     setSubmittingAction(actionType);
     try {
       const targetCategory =
-        actionType === 'appointment' ? 'appointment' : category || 'appointment';
+        actionType === 'appointment' ? 'appointment' : normalizeCategory(category);
       const created = await createAppointment({
         clinic_id: clinic.id,
         salutation,
