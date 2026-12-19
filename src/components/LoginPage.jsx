@@ -92,7 +92,9 @@ export default function LoginPage({ onLoginSuccess }) {
       />
 
       {/* Top-Left Brand Logo */}
-      <motion.div
+      <motion.a
+        href="/"
+        title="Back to Kindlecare home"
         initial={{ opacity: 0, x: -16 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.45 }}
@@ -103,6 +105,8 @@ export default function LoginPage({ onLoginSuccess }) {
           zIndex: 2,
           display: 'inline-flex',
           alignItems: 'center',
+          cursor: 'pointer',
+          textDecoration: 'none',
         }}
       >
         <img
@@ -110,7 +114,7 @@ export default function LoginPage({ onLoginSuccess }) {
           alt="Kindlecare - Ignite the potential within."
           style={{ height: '42px', width: 'auto', display: 'block', objectFit: 'contain' }}
         />
-      </motion.div>
+      </motion.a>
 
       {/* Two-Column Login Layout */}
       <div className="login-grid" style={{ marginTop: '46px' }}>
