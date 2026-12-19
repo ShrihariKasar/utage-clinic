@@ -529,13 +529,13 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
               </div>
             </div>
 
-            {/* Row 3: City | Address */}
+            {/* Row 3: City | Pin */}
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                gap: '18px',
-                alignItems: 'start',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: '16px',
+                alignItems: 'end',
               }}
             >
               <div>
@@ -549,31 +549,6 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
               </div>
 
               <div>
-                <label style={modalFieldLabelStyle}>Address</label>
-                <textarea
-                  rows={2}
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Enter Address"
-                  style={{
-                    ...inputStyle,
-                    minHeight: '52px',
-                    borderColor: '#cbd5e1',
-                    resize: 'vertical',
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Row 4: Pin */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                gap: '18px',
-              }}
-            >
-              <div>
                 <label style={modalFieldLabelStyle}>Pin</label>
                 <input
                   value={pinCode}
@@ -582,7 +557,17 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                   style={{ ...inputStyle, height: '40px', borderColor: '#cbd5e1' }}
                 />
               </div>
-              <div />
+            </div>
+
+            {/* Row 4: Full-width Address */}
+            <div>
+              <label style={modalFieldLabelStyle}>Address</label>
+              <input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Enter Address"
+                style={{ ...inputStyle, height: '40px', borderColor: '#cbd5e1' }}
+              />
             </div>
 
             {/* Click Here for More Details */}
