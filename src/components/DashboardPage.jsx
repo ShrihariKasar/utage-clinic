@@ -230,6 +230,8 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
     try {
       await updateAppointmentStatus(appt.id, { status: nextStatus });
       await loadDashboard();
+    } catch (err) {
+      setToastMessage(err?.response?.data?.detail || 'Failed to update appointment status.');
     } finally {
       setUpdatingId(null);
     }
@@ -240,6 +242,8 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
     try {
       await updateAppointmentStatus(apptId, { status: newStatus });
       await loadDashboard();
+    } catch (err) {
+      setToastMessage(err?.response?.data?.detail || 'Failed to update appointment status.');
     } finally {
       setUpdatingId(null);
     }
@@ -250,7 +254,9 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
     try {
       await updateAppointmentStatus(apptId, { doctor_id: doctorId });
       await loadDashboard();
-      showToast('Appointment assigned to doctor!');
+      setToastMessage('Appointment assigned to doctor!');
+    } catch (err) {
+      setToastMessage(err?.response?.data?.detail || 'Failed to assign doctor.');
     } finally {
       setUpdatingId(null);
     }
@@ -1862,7 +1868,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
         onCreated={() => {
           setDoctorsRefreshKey((k) => k + 1);
           loadDashboard();
-          showToast('Doctor added to center successfully!');
+          setToastMessage('Doctor added to center successfully!');
         }}
       />
 
