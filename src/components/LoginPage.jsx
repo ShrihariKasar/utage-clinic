@@ -128,35 +128,35 @@ export default function LoginPage({ onLoginSuccess }) {
       <AnimatePresence>
         {showLogoHint && (
           <motion.div
-            initial={{ opacity: 0, y: -8, scale: 0.94 }}
+            initial={{ opacity: 0, y: -6, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.94 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
+            exit={{ opacity: 0, y: -4, scale: 0.94 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
             style={{
               position: 'absolute',
-              top: '74px',
+              top: '68px',
               left: '26px',
               zIndex: 5,
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '8px',
-              padding: '8px 12px',
-              borderRadius: '10px',
+              gap: '6px',
+              padding: '4px 9px',
+              borderRadius: '8px',
               background: 'rgba(15, 29, 54, 0.95)',
               border: '1px solid rgba(45, 212, 191, 0.45)',
-              boxShadow: '0 14px 32px rgba(2, 6, 23, 0.5)',
+              boxShadow: '0 8px 20px rgba(2, 6, 23, 0.45)',
               color: '#f8fafc',
-              fontSize: '12px',
+              fontSize: '10.5px',
               fontWeight: 600,
             }}
           >
             <span
               style={{
                 position: 'absolute',
-                top: '-6px',
-                left: '18px',
-                width: '10px',
-                height: '10px',
+                top: '-4px',
+                left: '14px',
+                width: '7px',
+                height: '7px',
                 background: 'rgba(15, 29, 54, 0.95)',
                 borderTop: '1px solid rgba(45, 212, 191, 0.45)',
                 borderLeft: '1px solid rgba(45, 212, 191, 0.45)',
@@ -168,12 +168,12 @@ export default function LoginPage({ onLoginSuccess }) {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
+                gap: '4px',
                 color: '#2dd4bf',
                 textDecoration: 'none',
               }}
             >
-              <ArrowLeft size={13} />
+              <ArrowLeft size={11} />
               Back to landing page
             </a>
             <button
@@ -185,12 +185,84 @@ export default function LoginPage({ onLoginSuccess }) {
                 border: 'none',
                 color: '#94a3b8',
                 cursor: 'pointer',
-                padding: '2px',
+                padding: '1px',
                 display: 'inline-flex',
                 alignItems: 'center',
               }}
             >
-              <X size={13} />
+              <X size={11} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 5-Second Pop Hint to Return to Landing Page */}
+      <AnimatePresence>
+        {showLogoHint && (
+          <motion.div
+            initial={{ opacity: 0, y: -6, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.94 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+            style={{
+              position: 'absolute',
+              top: '68px',
+              left: '26px',
+              zIndex: 5,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '4px 9px',
+              borderRadius: '8px',
+              background: 'rgba(15, 29, 54, 0.95)',
+              border: '1px solid rgba(45, 212, 191, 0.45)',
+              boxShadow: '0 8px 20px rgba(2, 6, 23, 0.45)',
+              color: '#f8fafc',
+              fontSize: '10.5px',
+              fontWeight: 600,
+            }}
+          >
+            <span
+              style={{
+                position: 'absolute',
+                top: '-4px',
+                left: '14px',
+                width: '7px',
+                height: '7px',
+                background: 'rgba(15, 29, 54, 0.95)',
+                borderTop: '1px solid rgba(45, 212, 191, 0.45)',
+                borderLeft: '1px solid rgba(45, 212, 191, 0.45)',
+                transform: 'rotate(45deg)',
+              }}
+            />
+            <a
+              href="/"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                color: '#2dd4bf',
+                textDecoration: 'none',
+              }}
+            >
+              <ArrowLeft size={11} />
+              Back to landing page
+            </a>
+            <button
+              type="button"
+              onClick={() => setShowLogoHint(false)}
+              aria-label="Close"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#94a3b8',
+                cursor: 'pointer',
+                padding: '1px',
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
+            >
+              <X size={11} />
             </button>
           </motion.div>
         )}
