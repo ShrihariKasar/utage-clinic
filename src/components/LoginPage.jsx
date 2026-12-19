@@ -274,9 +274,10 @@ export default function LoginPage({ onLoginSuccess }) {
       </AnimatePresence>
 
       {/* Two-Column Login Layout */}
-      <div className="login-grid" style={{ marginTop: '46px' }}>
+      <div className="login-grid">
         {/* Left Panel: Exact Landing Page "One connected system." Product Preview */}
         <motion.div
+          className="login-preview-col"
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.5, ease: 'easeOut' }}
@@ -317,9 +318,9 @@ export default function LoginPage({ onLoginSuccess }) {
           </div>
 
           {/* Product Preview Stage (matches .platform .product) */}
-          <div style={{ position: 'relative', margin: '14px 18px 22px', perspective: '1450px' }}>
+          <div className="login-preview-stage">
             {/* Feature chips behind .glass (zIndex: 1) with chipswing animation */}
-            <div style={{ position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none' }}>
+            <div className="login-preview-chips" style={{ position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none' }}>
               {[
                 { icon: Calendar, label: 'Appointments', style: { top: '-8%', left: '8%' }, delay: 0.08, swingDelay: '0s' },
                 { icon: Stethoscope, label: 'Visit Pad', style: { top: '14%', left: '-11%' }, delay: 0.14, swingDelay: '-1.1s' },
@@ -421,23 +422,9 @@ export default function LoginPage({ onLoginSuccess }) {
                 </div>
 
                 {/* Screen Split */}
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '122px minmax(0, 1fr)',
-                    minHeight: '258px',
-                  }}
-                >
+                <div className="login-preview-screen">
                   {/* Sidebar */}
-                  <div
-                    style={{
-                      padding: '13px 9px',
-                      borderRight: '1px solid rgba(148, 163, 184, 0.14)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '5px',
-                    }}
-                  >
+                  <div className="login-preview-sidebar">
                     <div style={{ fontSize: '13px', fontWeight: 800, color: '#ffffff', marginBottom: '6px', paddingLeft: '6px' }}>
                       Kindlecare
                     </div>
@@ -494,7 +481,7 @@ export default function LoginPage({ onLoginSuccess }) {
                     </div>
 
                     {/* 3 KPI Cards with Sparklines */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+                    <div className="login-preview-kpis">
                       {[
                         { label: 'Appointments', val: '24', color: '#10b981', icon: Calendar, path: 'M2 16 L10 12 L18 14 L26 8 L34 10 L44 3' },
                         { label: 'Checked in', val: '12', color: '#3b82f6', icon: Users, path: 'M2 15 L12 13 L20 9 L28 12 L36 6 L44 4' },
@@ -583,6 +570,7 @@ export default function LoginPage({ onLoginSuccess }) {
 
             {/* Floating Left: Patient checked in (zIndex: 3) */}
             <motion.div
+              className="login-floating-left"
               initial={{ opacity: 0, y: -16, scale: 0.8 }}
               animate={{ opacity: 1, y: [0, -5, 0], scale: 1 }}
               transition={{
@@ -625,6 +613,7 @@ export default function LoginPage({ onLoginSuccess }) {
 
             {/* Floating Right: AI Voice Scribe (zIndex: 3) */}
             <motion.div
+              className="login-floating-right"
               initial={{ opacity: 0, y: -16, scale: 0.8 }}
               animate={{ opacity: 1, y: [0, 5, 0], scale: 1 }}
               transition={{
@@ -677,15 +666,9 @@ export default function LoginPage({ onLoginSuccess }) {
         </motion.div>
 
         {/* Right Panel: Sign-in Card */}
-        <div
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
+        <div className="login-card-col">
         <motion.div
+          className="login-card"
           key={shakeKey}
           initial={{ opacity: 0, y: 26, scale: 0.97 }}
           animate={
@@ -699,15 +682,6 @@ export default function LoginPage({ onLoginSuccess }) {
               : { opacity: 1, y: 0, scale: 1 }
           }
           transition={{ duration: shakeKey > 0 ? 0.42 : 0.5, ease: 'easeOut' }}
-          style={{
-            width: '100%',
-            maxWidth: '560px',
-            background: 'rgba(255, 255, 255, 0.98)',
-            borderRadius: '22px',
-            padding: '32px 34px',
-            boxShadow: '0 28px 64px rgba(10, 18, 40, 0.42)',
-            border: '1px solid rgba(255,255,255,0.8)',
-          }}
         >
           <div style={{ marginBottom: '16px' }}>
             <div
