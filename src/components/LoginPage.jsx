@@ -30,7 +30,7 @@ export default function LoginPage({ onLoginSuccess }) {
   const [showLogoHint, setShowLogoHint] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setShowLogoHint(true), 5000);
+    const timer = setTimeout(() => setShowLogoHint(true), 3000);
     return () => clearTimeout(timer);
   }, []);
 
