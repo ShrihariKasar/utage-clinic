@@ -3320,15 +3320,8 @@ function popup(html) {
 }
 $("#dismiss").onclick = () => access.close();
 $("#sign").onclick = () => {
-  popup(
-    '<h3>Open your workspace</h3><p>Continue to the clinical portal using the account provided by your center administrator.</p><a href="' +
-      CONFIG.portalUrl +
-      '" class="btn primary" target="_top" rel="noopener noreferrer">Continue to sign in @[arrow-up-right]</a><button class="textlink" id="need">New to %%brand%%? Explore a demo</button>'
-  );
-  $("#need").onclick = () => {
-    access.close();
-    requestAnimationFrame(() => openTour(0));
-  };
+  menu(false);
+  (window.top || window).location.href = CONFIG.portalUrl;
 };
 // "Request a demo" (header and closing section) scrolls to the footer form on either page.
 function goToForm() {
