@@ -95,8 +95,34 @@ export default function App() {
     localStorage.removeItem('uh_dash_visit_appt');
     setUser(null);
     setSelectedClinic(null);
-    window.history.replaceState({}, '', '/');
+    window.history.replaceState({}, '', '/sign-in');
   };
+
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const isLandingRoute =
+    pathname === '/' || pathname === '/centres' || pathname === '/centres.html';
+
+  if (isLandingRoute) {
+    const landingSrc =
+      pathname === '/centres' || pathname === '/centres.html'
+        ? '/landing/centres.html'
+        : '/landing/index.html';
+    return (
+      <iframe
+        src={landingSrc}
+        title="Kindlecare"
+        style={{
+          position: 'fixed',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          border: 'none',
+          display: 'block',
+          background: '#071f3f',
+        }}
+      />
+    );
+  }
 
   if (bootstrapping) {
     return (
