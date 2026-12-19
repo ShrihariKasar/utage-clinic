@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import logoImg from '../logo.png';
 import {
   Bell,
   Building2,
@@ -825,37 +826,33 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             }}
           >
             {!leftCollapsed && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+              <div style={{ display: 'grid', gap: '4px', minWidth: 0 }}>
                 <div
                   style={{
-                    width: '36px',
-                    height: '36px',
+                    background: '#ffffff',
+                    padding: '4px 10px',
                     borderRadius: '10px',
-                    background: 'linear-gradient(135deg, #00c896, #0ea5e9)',
-                    display: 'grid',
-                    placeItems: 'center',
-                    flexShrink: 0,
+                    display: 'inline-flex',
+                    alignItems: 'center',
                   }}
                 >
-                  <ShieldCheck size={19} color="#fff" />
+                  <img
+                    src={logoImg}
+                    alt="Kindlecare"
+                    style={{ height: '26px', width: 'auto', display: 'block', objectFit: 'contain' }}
+                  />
                 </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '14.5px', fontWeight: 700, letterSpacing: '-0.01em' }}>
-                    KindleCare
-                  </div>
-                  <div
-                    style={{
-                      display: 'inline-block',
-                      marginTop: '2px',
-                      fontSize: '10px',
-                      fontWeight: 700,
-                      letterSpacing: '0.06em',
-                      textTransform: 'uppercase',
-                      color: '#34d399',
-                    }}
-                  >
-                    Super Admin
-                  </div>
+                <div
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    color: '#34d399',
+                    paddingLeft: '4px',
+                  }}
+                >
+                  Super Admin
                 </div>
               </div>
             )}

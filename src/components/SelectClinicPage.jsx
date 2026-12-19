@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, Building2, LogOut, MapPin, Stethoscope } from 'lucide-react';
+import logoImg from '../logo.png';
 import { fetchClinics, selectClinic } from '../api/client';
 
 export default function SelectClinicPage({ user, onClinicSelected, onLogout }) {
@@ -77,28 +78,15 @@ export default function SelectClinicPage({ user, onClinicSelected, onLogout }) {
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '10px',
-              background: 'linear-gradient(135deg, #1f2f57 0%, #00b894 100%)',
-              display: 'grid',
-              placeItems: 'center',
-              color: '#fff',
-            }}
-          >
-            <Stethoscope size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>
-              KindleCare
-            </div>
-            <div style={{ fontSize: '12px', color: '#64748b' }}>
-              {user?.full_name || 'Dr. Rajesh Utage'} • Code:{' '}
-              <strong>{user?.doctor_code || 'HPL6338'}</strong>
-            </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <img
+            src={logoImg}
+            alt="Kindlecare"
+            style={{ height: '32px', width: 'auto', display: 'block', objectFit: 'contain' }}
+          />
+          <div style={{ fontSize: '12px', color: '#64748b', borderLeft: '1px solid #cbd5e1', paddingLeft: '12px' }}>
+            {user?.full_name || 'Dr. Rajesh Utage'} • Code:{' '}
+            <strong>{user?.doctor_code || 'HPL6338'}</strong>
           </div>
         </div>
 

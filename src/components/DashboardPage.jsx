@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import logoImg from '../logo.png';
 import {
   BarChart3,
   Bell,
@@ -374,25 +375,20 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
                   setAccountPatientId(null);
                   setActiveCategory('overview');
                 }}
-                style={{ display: 'flex', alignItems: 'center', gap: '9px', cursor: 'pointer' }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  cursor: 'pointer',
+                  background: '#ffffff',
+                  padding: '4px 10px',
+                  borderRadius: '10px',
+                }}
               >
-                <div
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '10px',
-                    background: 'linear-gradient(135deg, #2dd4bf 0%, #059669 100%)',
-                    border: '1.5px solid rgba(255,255,255,0.4)',
-                    display: 'grid',
-                    placeItems: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <Plus size={16} strokeWidth={3} color="#ffffff" />
-                </div>
-                <div style={{ lineHeight: 1.15 }}>
-                  <div style={{ fontSize: '13.5px', fontWeight: 700 }}>KindleCare</div>
-                </div>
+                <img
+                  src={logoImg}
+                  alt="Kindlecare"
+                  style={{ height: '26px', width: 'auto', display: 'block', objectFit: 'contain' }}
+                />
               </div>
             )}
             <button
@@ -626,31 +622,18 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '10px',
               cursor: 'pointer',
-              paddingRight: '8px',
+              background: '#ffffff',
+              padding: '4px 10px',
+              borderRadius: '10px',
+              marginRight: '8px',
             }}
           >
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '10px',
-                background: 'linear-gradient(135deg, #2dd4bf 0%, #059669 100%)',
-                border: '1.5px solid rgba(255,255,255,0.4)',
-                display: 'grid',
-                placeItems: 'center',
-                boxShadow: '0 2px 10px rgba(45, 212, 191, 0.4)',
-                flexShrink: 0,
-              }}
-            >
-              <Plus size={17} strokeWidth={3} color="#ffffff" />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
-              <span style={{ fontSize: '15px', fontWeight: 700, letterSpacing: '-0.01em' }}>
-                KindleCare
-              </span>
-            </div>
+            <img
+              src={logoImg}
+              alt="Kindlecare"
+              style={{ height: '28px', width: 'auto', display: 'block', objectFit: 'contain' }}
+            />
           </motion.div>
         </div>
 
