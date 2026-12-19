@@ -1,17 +1,12 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Activity,
   ArrowRight,
-  CheckCircle2,
   Eye,
   EyeOff,
   Lock,
-  ShieldCheck,
-  Sparkles,
   Stethoscope,
   User,
-  Video,
 } from 'lucide-react';
 import { loginDoctor } from '../api/client';
 import LegalComplianceModal from './LegalComplianceModal';
@@ -90,16 +85,15 @@ export default function LoginPage({ onLoginSuccess }) {
         }}
       />
 
-      {/* Centered 2-column grid */}
-      <div className="login-grid">
-      {/* Left clinical brand showcase */}
+      {/* Centered Brand + Login Card */}
       <div
         style={{
-          padding: '12px 8px',
+          width: '100%',
+          maxWidth: '480px',
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'center',
-          color: '#ffffff',
+          alignItems: 'center',
+          gap: '22px',
           position: 'relative',
           zIndex: 1,
         }}
@@ -108,7 +102,7 @@ export default function LoginPage({ onLoginSuccess }) {
           initial={{ opacity: 0, y: -16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          style={{ display: 'flex', alignItems: 'center', gap: '12px' }}
+          style={{ display: 'flex', alignItems: 'center', gap: '12px', color: '#ffffff' }}
         >
           <div
             style={{
@@ -125,7 +119,7 @@ export default function LoginPage({ onLoginSuccess }) {
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '21px', fontWeight: 700, letterSpacing: '-0.02em' }}>
+              <span style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-0.02em' }}>
                 KindleCare
               </span>
             </div>
@@ -135,166 +129,15 @@ export default function LoginPage({ onLoginSuccess }) {
           </div>
         </motion.div>
 
-        <div style={{ margin: '44px 0' }}>
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.1 }}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '6px 14px',
-              borderRadius: '999px',
-              background: 'rgba(255,255,255,0.09)',
-              border: '1px solid rgba(255,255,255,0.16)',
-              fontSize: '12.5px',
-              fontWeight: 500,
-              color: '#a7f3d0',
-              marginBottom: '20px',
-            }}
-          >
-            <Sparkles size={14} />
-            Multi-Clinic Practice Workspace
-          </motion.div>
-
-          <motion.h1
-            initial={{ opacity: 0, y: 22 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.16 }}
-            style={{
-              fontSize: 'clamp(30px, 3.6vw, 44px)',
-              lineHeight: 1.15,
-              fontWeight: 800,
-              margin: '0 0 16px',
-              letterSpacing: '-0.03em',
-            }}
-          >
-            Unified care across every{' '}
-            <span
-              style={{
-                background: 'linear-gradient(90deg, #34d399, #f6c945)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-              }}
-            >
-              Utage &amp; Umang
-            </span>{' '}
-            centre.
-          </motion.h1>
-
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.22 }}
-            style={{
-              fontSize: '15.5px',
-              lineHeight: 1.65,
-              color: 'rgba(226, 232, 240, 0.82)',
-              maxWidth: '490px',
-              margin: '0 0 28px',
-            }}
-          >
-            Sign in once to switch seamlessly between your Latur, Narayanaguda, Nanded, and
-            Umang Research branches with real-time appointments, tele-consults, and patient
-            analytics.
-          </motion.p>
-
-          {/* Animated ECG pulse waveform */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.35 }}
-            style={{
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: '16px',
-              padding: '16px 20px',
-              maxWidth: '470px',
-              marginBottom: '26px',
-              backdropFilter: 'blur(10px)',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: '8px',
-                fontSize: '12px',
-                color: '#cbd5e1',
-              }}
-            >
-              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Activity size={15} color="#34d399" />
-                Live Clinical Sync
-              </span>
-              <span style={{ color: '#34d399', fontWeight: 600 }}>DRF API Connected</span>
-            </div>
-            <svg viewBox="0 0 360 54" style={{ width: '100%', height: '42px' }}>
-              <motion.path
-                d="M0 30 L55 30 L72 30 L82 14 L94 45 L108 6 L122 48 L134 30 L185 30 L205 30 L215 16 L227 42 L239 8 L252 46 L263 30 L360 30"
-                fill="none"
-                stroke="#34d399"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                initial={{ pathLength: 0, opacity: 0.4 }}
-                animate={{ pathLength: 1, opacity: 1 }}
-                transition={{ duration: 2.2, repeat: Infinity, repeatDelay: 0.6, ease: 'easeInOut' }}
-              />
-            </svg>
-          </motion.div>
-
-          {/* Feature pills */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', maxWidth: '470px' }}
-          >
-            {[
-              { icon: Video, label: 'HD Tele-Consult Rooms' },
-              { icon: ShieldCheck, label: 'JWT Secured Records' },
-              { icon: CheckCircle2, label: 'Instant Queue Tracking' },
-            ].map((item) => (
-              <div
-                key={item.label}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  padding: '10px 14px',
-                  borderRadius: '12px',
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  fontSize: '13px',
-                  color: '#e2e8f0',
-                }}
-              >
-                <item.icon size={16} color="#f6c945" />
-                <span>{item.label}</span>
-              </div>
-            ))}
-          </motion.div>
-        </div>
-
-        <div style={{ fontSize: '12.5px', color: 'rgba(255,255,255,0.5)' }}>
-          © {new Date().getFullYear()} KindleCare Clinical Suite
-        </div>
-      </div>
-
-      {/* Right login card panel */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '8px 0',
-          position: 'relative',
-          zIndex: 1,
-        }}
-      >
+        {/* Login card panel */}
+        <div
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
         <motion.div
           key={shakeKey}
           initial={{ opacity: 0, y: 26, scale: 0.97 }}
