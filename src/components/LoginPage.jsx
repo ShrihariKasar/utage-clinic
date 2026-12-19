@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
+  ArrowLeft,
   ArrowRight,
   AudioLines,
   Bell,
@@ -12,6 +13,7 @@ import {
   User,
   Video,
   Wallet,
+  X,
 } from 'lucide-react';
 import logoImg from '../logo.png';
 import { loginDoctor } from '../api/client';
@@ -25,6 +27,12 @@ export default function LoginPage({ onLoginSuccess }) {
   const [error, setError] = useState('');
   const [shakeKey, setShakeKey] = useState(0);
   const [legalTab, setLegalTab] = useState(null);
+  const [showLogoHint, setShowLogoHint] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowLogoHint(true), 5000);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -115,6 +123,78 @@ export default function LoginPage({ onLoginSuccess }) {
           style={{ height: '42px', width: 'auto', display: 'block', objectFit: 'contain' }}
         />
       </motion.a>
+
+      {/* 5-Second Pop Hint to Return to Landing Page */}
+      <AnimatePresence>
+        {showLogoHint && (
+          <motion.div
+            initial={{ opacity: 0, y: -8, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.94 }}
+            transition={{ duration: 0.28, ease: 'easeOut' }}
+            style={{
+              position: 'absolute',
+              top: '74px',
+              left: '26px',
+              zIndex: 5,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 12px',
+              borderRadius: '10px',
+              background: 'rgba(15, 29, 54, 0.95)',
+              border: '1px solid rgba(45, 212, 191, 0.45)',
+              boxShadow: '0 14px 32px rgba(2, 6, 23, 0.5)',
+              color: '#f8fafc',
+              fontSize: '12px',
+              fontWeight: 600,
+            }}
+          >
+            <span
+              style={{
+                position: 'absolute',
+                top: '-6px',
+                left: '18px',
+                width: '10px',
+                height: '10px',
+                background: 'rgba(15, 29, 54, 0.95)',
+                borderTop: '1px solid rgba(45, 212, 191, 0.45)',
+                borderLeft: '1px solid rgba(45, 212, 191, 0.45)',
+                transform: 'rotate(45deg)',
+              }}
+            />
+            <a
+              href="/"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                color: '#2dd4bf',
+                textDecoration: 'none',
+              }}
+            >
+              <ArrowLeft size={13} />
+              Back to landing page
+            </a>
+            <button
+              type="button"
+              onClick={() => setShowLogoHint(false)}
+              aria-label="Close"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#94a3b8',
+                cursor: 'pointer',
+                padding: '2px',
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
+            >
+              <X size={13} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Two-Column Login Layout */}
       <div className="login-grid" style={{ marginTop: '46px' }}>
