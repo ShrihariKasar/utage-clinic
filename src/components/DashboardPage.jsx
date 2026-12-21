@@ -2268,138 +2268,106 @@ function SavedPrescriptionsLibraryView({ clinic }) {
           No saved prescriptions found. Open any patient&apos;s <strong>Visit Pad -&gt; Create New Visit</strong> and click <strong>Save Prescription</strong> or <strong>Save &amp; End Consultation</strong>.
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: '12px' }}>
-          {filtered.map((item) => (
-            <div
-              key={item.id}
-              style={{
-                background: '#ffffff',
-                border: '1px solid #d5dde7',
-                borderRadius: '12px',
-                padding: '15px 18px',
-                display: 'grid',
-                gap: '10px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                <div style={{ display: 'grid', gap: '3px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '14.5px', fontWeight: 700, color: '#0f2544' }}>
-                      {item.patient_name || 'Patient'}
-                    </span>
-                    {item.patient_uhid && (
-                      <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#1d4ed8', background: '#eff6ff', padding: '2px 8px', borderRadius: '999px' }}>
-                        {item.patient_uhid}
-                      </span>
-                    )}
-                    {(item.patient_age || item.patient_gender) && (
-                      <span style={{ fontSize: '12px', color: '#475569' }}>
-                        ({item.patient_age ? `${item.patient_age} Y` : ''}{item.patient_age && item.patient_gender ? ', ' : ''}{item.patient_gender || ''})
-                      </span>
-                    )}
-                    {item.patient_phone && (
-                      <span style={{ fontSize: '12px', color: '#475569' }}>
-                        • {item.patient_phone}
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>
-                    Saved: {item.saved_at}{item.doctor_name ? ` • Doctor: ${item.doctor_name}` : ''}
-                    {item.diagnosis?.length > 0 ? ` • Diagnosis: ${item.diagnosis.join(', ')}` : ''}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setViewingRx(item)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '6px 12px',
-                      borderRadius: '7px',
-                      border: '1px solid #bfdbfe',
-                      background: '#eff6ff',
-                      color: '#1d4ed8',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Eye size={13} />
-                    View Prescription
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    style={{
-                      padding: '6px 10px',
-                      borderRadius: '7px',
-                      border: '1px solid #cbd5e1',
-                      background: '#ffffff',
-                      color: '#334155',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Print
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPendingDeleteId(item.id)}
-                    style={{
-                      padding: '6px 10px',
-                      borderRadius: '7px',
-                      border: '1px solid #fecaca',
-                      background: '#fef2f2',
-                      color: '#dc2626',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-
-              <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                  <thead>
-                    <tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
-                      <th style={{ padding: '7px 10px' }}>#</th>
-                      <th style={{ padding: '7px 10px' }}>Type</th>
-                      <th style={{ padding: '7px 10px' }}>Medicine</th>
-                      <th style={{ padding: '7px 10px' }}>Dosage</th>
-                      <th style={{ padding: '7px 10px' }}>When</th>
-                      <th style={{ padding: '7px 10px' }}>Frequency</th>
-                      <th style={{ padding: '7px 10px' }}>Duration</th>
+        <div
+          style={{
+            background: '#ffffff',
+            borderRadius: '10px',
+            border: '1px solid #d5dde7',
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+              <thead>
+                <tr
+                  style={{
+                    background: '#f8fafc',
+                    color: '#2563eb',
+                    textAlign: 'left',
+                    borderBottom: '1px solid #e2e8f0',
+                    fontSize: '12.5px',
+                  }}
+                >
+                  <th style={{ padding: '12px 16px', fontWeight: 700 }}>ID</th>
+                  <th style={{ padding: '12px 16px', fontWeight: 700 }}>Patient name</th>
+                  <th style={{ padding: '12px 16px', fontWeight: 700 }}>Phone</th>
+                  <th style={{ padding: '12px 16px', fontWeight: 700 }}>Saved date</th>
+                  <th style={{ padding: '12px 16px', fontWeight: 700 }}>View</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((item) => {
+                  const ageGender =
+                    item.patient_age || item.patient_gender
+                      ? `(${item.patient_age ? `${item.patient_age}Y` : ''}${
+                          item.patient_age && item.patient_gender ? ', ' : ''
+                        }${item.patient_gender ? String(item.patient_gender)[0].toUpperCase() : ''})`
+                      : '';
+                  return (
+                    <tr
+                      key={item.id}
+                      style={{
+                        borderBottom: '1px solid #f1f5f9',
+                        color: '#1e293b',
+                      }}
+                    >
+                      <td style={{ padding: '13px 16px', color: '#475569', fontWeight: 500 }}>
+                        {item.patient_uhid || '--'}
+                      </td>
+                      <td style={{ padding: '13px 16px', fontWeight: 700, color: '#0f172a' }}>
+                        {item.patient_name || 'Patient'}{' '}
+                        {ageGender && (
+                          <span style={{ fontWeight: 600, color: '#334155' }}>{ageGender}</span>
+                        )}
+                      </td>
+                      <td style={{ padding: '13px 16px', color: '#334155' }}>
+                        {item.patient_phone || '--'}
+                      </td>
+                      <td style={{ padding: '13px 16px', color: '#334155' }}>
+                        {item.saved_at || '--'}
+                      </td>
+                      <td style={{ padding: '13px 16px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <button
+                            type="button"
+                            onClick={() => setViewingRx(item)}
+                            style={{
+                              padding: '6px 14px',
+                              borderRadius: '6px',
+                              border: '1px solid #cbd5e1',
+                              background: '#ffffff',
+                              color: '#1e293b',
+                              fontSize: '12.5px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Show Prescription
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPendingDeleteId(item.id)}
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: '6px',
+                              border: '1px solid #fecaca',
+                              background: '#fef2f2',
+                              color: '#dc2626',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {(item.prescriptions || []).map((med, idx) => (
-                      <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9', color: '#1e293b' }}>
-                        <td style={{ padding: '7px 10px' }}>{idx + 1}</td>
-                        <td style={{ padding: '7px 10px' }}>{med.type || 'TAB.'}</td>
-                        <td style={{ padding: '7px 10px', fontWeight: 600 }}>{med.medicine}</td>
-                        <td style={{ padding: '7px 10px' }}>{med.dosage || '--'} {med.unit || ''}</td>
-                        <td style={{ padding: '7px 10px' }}>{med.when || '--'}</td>
-                        <td style={{ padding: '7px 10px' }}>{med.frequency || '--'}</td>
-                        <td style={{ padding: '7px 10px' }}>{med.duration || '--'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {item.advice && (
-                <div style={{ fontSize: '12px', color: '#334155', background: '#f8fafc', padding: '8px 10px', borderRadius: '6px' }}>
-                  <strong>Advice:</strong> {item.advice}
-                </div>
-              )}
-            </div>
-          ))}
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
