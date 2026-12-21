@@ -276,8 +276,8 @@ export default function AppointmentsTableView({
         </div>
       </div>
 
-      {/* Appointments Table */}
-      <div style={{ width: '100%', overflowX: 'auto' }}>
+      {/* Appointments Table (Desktop) */}
+      <div className="rx-table-desktop" style={{ width: '100%', overflowX: 'auto' }}>
         <table
           style={{
             width: '100%',
@@ -541,6 +541,161 @@ export default function AppointmentsTableView({
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* Appointments Cards (Mobile) */}
+      <div className="rx-cards-mobile" style={{ display: 'none', padding: '10px' }}>
+        {loading ? (
+          <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+            Loading appointments...
+          </div>
+        ) : appointments.length === 0 ? (
+          <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+            No appointments found for this filter.
+          </div>
+        ) : (
+          appointments.map((appt) => {
+            const normalizedStatus = normalizeStatus(appt.status);
+            const statusStyle = STATUS_STYLES[normalizedStatus] || STATUS_STYLES.booked;
+            const ageText = formatAgeUnit(appt.patient_age, appt.patient_age_unit);
+            const genderText = shortGender(appt.patient_gender);
+            const tokenBoxColor =
+              normalizedStatus === 'arrived'
+                ? '#0284c7'
+                : normalizedStatus === 'on_going'
+                ? '#16a34a'
+                : '#2563eb';
+            return (
+              <div
+                key={appt.id}
+                style={{
+                  background: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '10px',
+                  padding: '12px',
+                  display: 'grid',
+                  gap: '8px',
+                  boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    <span
+                      style={{
+                        minWidth: '28px',
+                        height: '28px',
+                        borderRadius: '6px',
+                        border: `1.5px solid ${tokenBoxColor}`,
+                        color: tokenBoxColor,
+                        display: 'inline-grid',
+                        placeItems: 'center',
+                        fontSize: '12.5px',
+                        fontWeight: 700,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {appt.token_number}
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <button
+                        type="button"
+                        onClick={() => onOpenPatientAccount && onOpenPatientAccount(appt.patient)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: 0,
+                          fontSize: '13.5px',
+                          fontWeight: 700,
+                          color: '#0f172a',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          wordBreak: 'break-word',
+                        }}
+                      >
+                        {appt.patient_name} ({ageText}, {genderText})
+                      </button>
+                      <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                        {appt.patient_code} • {formatTimeShort(appt.scheduled_time)}
+                      </div>
+                    </div>
+                  </div>
+                  <select
+                    value={normalizedStatus}
+                    onChange={(e) => onStatusChange(appt.id, e.target.value)}
+                    aria-label={`Status for ${appt.patient_name}`}
+                    style={{
+                      height: '28px',
+                      padding: '0 6px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      background: statusStyle.bg,
+                      color: statusStyle.color,
+                      fontSize: '11.5px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <option value="booked">Booked</option>
+                    <option value="arrived">Arrived</option>
+                    <option value="on_going">On-Going</option>
+                    <option value="reviewed">Reviewed</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+
+                {(appt.purpose_display || appt.chief_complaint) && (
+                  <div style={{ fontSize: '12px', color: '#475569' }}>
+                    {appt.purpose_display || appt.chief_complaint}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', paddingTop: '4px', borderTop: '1px solid #f1f5f9' }}>
+                  <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                    Visits: {appt.visits_count ?? 0}{appt.recent_visit ? ` • ${appt.recent_visit}` : ''}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {onOpenSession && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenSession(appt)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: '6px',
+                          border: '1px solid #c7d2fe',
+                          background: '#eef2ff',
+                          color: '#3730a3',
+                          fontSize: '11.5px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Session
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onOpenVisitPad(appt)}
+                      style={{
+                        padding: '5px 12px',
+                        borderRadius: '6px',
+                        border: '1px solid #cbd5e1',
+                        background: '#ffffff',
+                        color: '#1e293b',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Visit Pad
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
       </div>
     </motion.div>
   );

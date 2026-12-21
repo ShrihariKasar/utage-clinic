@@ -2279,7 +2279,7 @@ function SavedPrescriptionsLibraryView({ clinic }) {
             overflow: 'hidden',
           }}
         >
-          <div style={{ overflowX: 'auto' }}>
+          <div className="rx-table-desktop" style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
                 <tr
@@ -2370,6 +2370,74 @@ function SavedPrescriptionsLibraryView({ clinic }) {
                 })}
               </tbody>
             </table>
+          </div>
+
+          <div className="rx-cards-mobile" style={{ display: 'none', padding: '10px' }}>
+            {filtered.map((item) => {
+              const ageGender =
+                item.patient_age || item.patient_gender
+                  ? `(${item.patient_age ? `${item.patient_age}Y` : ''}${
+                      item.patient_age && item.patient_gender ? ', ' : ''
+                    }${item.patient_gender ? String(item.patient_gender)[0].toUpperCase() : ''})`
+                  : '';
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '10px',
+                    padding: '12px',
+                    display: 'grid',
+                    gap: '8px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a' }}>
+                      {item.patient_name || 'Patient'}{' '}
+                      {ageGender && <span style={{ fontWeight: 600, color: '#334155' }}>{ageGender}</span>}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                      {item.patient_uhid || '--'} • {item.patient_phone || '--'} • {item.saved_at || '--'}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => setViewingRx(item)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '6px',
+                        border: '1px solid #cbd5e1',
+                        background: '#ffffff',
+                        color: '#1e293b',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Show Prescription
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingDeleteId(item.id)}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '6px',
+                        border: '1px solid #fecaca',
+                        background: '#fef2f2',
+                        color: '#dc2626',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

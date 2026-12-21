@@ -236,8 +236,8 @@ export default function ConsultationsTableView({ clinicId, searchQuery, onOpenVi
           </div>
         </div>
 
-        {/* Table */}
-        <div style={{ width: '100%', overflowX: 'auto' }}>
+        {/* Table (Desktop) */}
+        <div className="rx-table-desktop" style={{ width: '100%', overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '720px', textAlign: 'left' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid #e2e8f0', background: '#ffffff' }}>
@@ -346,6 +346,75 @@ export default function ConsultationsTableView({ clinicId, searchQuery, onOpenVi
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Cards (Mobile) */}
+        <div className="rx-cards-mobile" style={{ display: 'none', padding: '10px' }}>
+          {loading ? (
+            <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+              Loading consultations...
+            </div>
+          ) : payload.results.length === 0 ? (
+            <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+              No consultations found for this date range.
+            </div>
+          ) : (
+            payload.results.map((row) => (
+              <div
+                key={row.id}
+                style={{
+                  background: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '10px',
+                  padding: '12px',
+                  display: 'grid',
+                  gap: '6px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                  <div>
+                    <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a' }}>
+                      {row.full_name} ({formatAgeUnit(row.age, row.age_unit)}, {shortGender(row.gender)})
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                      {row.patient_code} • {row.phone}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenVisitPad({
+                        id: row.appointment_id,
+                        patient: row.id,
+                        patient_name: row.full_name,
+                        patient_code: row.patient_code,
+                        patient_age: row.age,
+                        patient_gender: row.gender,
+                        patient_phone: row.phone,
+                      })
+                    }
+                    disabled={!row.appointment_id}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: '6px',
+                      border: '1px solid #cbd5e1',
+                      background: '#ffffff',
+                      color: '#1e293b',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: row.appointment_id ? 'pointer' : 'not-allowed',
+                      flexShrink: 0,
+                    }}
+                  >
+                    Visit Pad
+                  </button>
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                  Last visit: {formatDashDate(row.last_visit)}
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </motion.div>
