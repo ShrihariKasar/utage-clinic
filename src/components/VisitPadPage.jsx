@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   BookOpen,
   ClipboardList,
+  Eye,
   FileCheck,
   FileText,
   FlaskConical,
@@ -513,8 +514,11 @@ export default function VisitPadPage({
               initialTemplate={templateToApply}
               patientContext={{
                 patient_id: patient?.id || '',
-                patient_name: patient?.name || '',
-                patient_uhid: patient?.uhid || '',
+                patient_name: patient?.full_name || patient?.name || 'Patient',
+                patient_uhid: patient?.patient_code || patient?.uhid || '',
+                patient_age: patient?.age ?? '',
+                patient_gender: patient?.gender || '',
+                patient_phone: patient?.phone || '',
                 clinic_id: data?.appointment?.clinic_id || '',
                 doctor_name: data?.appointment?.doctor_name || '',
                 appointment_id: data?.appointment?.id || null,
@@ -1984,18 +1988,19 @@ function SavedPrescriptionsPanel({
   onBack,
 }) {
   const [savedList, setSavedList] = useState([]);
+  const [viewingRx, setViewingRx] = useState(null);
 
   useEffect(() => {
     const all = getSavedPrescriptions();
     const pid = patient?.id ? String(patient.id) : '';
-    const uhid = patient?.uhid ? String(patient.uhid).toLowerCase() : '';
+    const uhid = (patient?.patient_code || patient?.uhid || '').toLowerCase();
     const filtered = all.filter((item) => {
       const matchId = pid && String(item.patient_id) === pid;
       const matchUhid = uhid && String(item.patient_uhid || '').toLowerCase() === uhid;
       return matchId || matchUhid;
     });
     setSavedList(filtered);
-  }, [patient?.id, patient?.uhid, deleteTrigger]);
+  }, [patient?.id, patient?.patient_code, patient?.uhid, deleteTrigger]);
 
   const visitRxList = pastVisits
     .filter((v) => Array.isArray(v.prescriptions) && v.prescriptions.length > 0)
@@ -2033,7 +2038,7 @@ function SavedPrescriptionsPanel({
       >
         <div>
           <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0f172a' }}>
-            Saved Prescriptions — {patient?.name || 'Patient'} ({combined.length})
+            Saved Prescriptions — {patient?.full_name || patient?.name || 'Patient'} ({combined.length})
           </div>
           <div style={{ fontSize: '12px', color: '#64748b' }}>
             Prescriptions saved for this patient. Apply directly to a new visit or print.
@@ -2110,6 +2115,26 @@ function SavedPrescriptionsPanel({
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setViewingRx(item)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '6px 11px',
+                      borderRadius: '7px',
+                      border: '1px solid #bfdbfe',
+                      background: '#eff6ff',
+                      color: '#1d4ed8',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Eye size={13} />
+                    View Prescription
+                  </button>
                   <button
                     type="button"
                     onClick={() => onApplyPrescription(item)}
@@ -2199,6 +2224,132 @@ function SavedPrescriptionsPanel({
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {viewingRx && (
+        <div
+          onClick={() => setViewingRx(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.58)',
+            backdropFilter: 'blur(3px)',
+            display: 'grid',
+            placeItems: 'center',
+            zIndex: 9999,
+            padding: '16px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '720px',
+              maxHeight: '88vh',
+              overflowY: 'auto',
+              background: '#ffffff',
+              borderRadius: '14px',
+              boxShadow: '0 24px 64px rgba(15, 23, 42, 0.35)',
+              padding: '22px 24px',
+              display: 'grid',
+              gap: '14px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px' }}>
+              <div>
+                <div style={{ fontSize: '16px', fontWeight: 800, color: '#0f2544' }}>
+                  Clinical Prescription
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                  {patient?.full_name || patient?.name || 'Patient'}
+                  {patient?.patient_code ? ` • ${patient.patient_code}` : ''}
+                  {patient?.age ? ` • ${patient.age} Y` : ''}
+                  {patient?.gender ? `, ${patient.gender}` : ''}
+                  {patient?.phone ? ` • ${patient.phone}` : ''}
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                  Date: {viewingRx.saved_at}{viewingRx.doctor_name ? ` • Doctor: ${viewingRx.doctor_name}` : ''}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingRx(null)}
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: '8px', width: '30px', height: '30px', display: 'grid', placeItems: 'center', cursor: 'pointer', color: '#334155' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {viewingRx.complaints?.length > 0 && (
+              <div style={{ fontSize: '12.5px', color: '#334155' }}>
+                <strong>Complaints:</strong> {viewingRx.complaints.join(', ')}
+              </div>
+            )}
+            {viewingRx.diagnosis?.length > 0 && (
+              <div style={{ fontSize: '12.5px', color: '#334155' }}>
+                <strong>Diagnosis:</strong> {viewingRx.diagnosis.join(', ')}
+              </div>
+            )}
+
+            <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
+                    <th style={{ padding: '8px 10px' }}>#</th>
+                    <th style={{ padding: '8px 10px' }}>Type</th>
+                    <th style={{ padding: '8px 10px' }}>Medicine</th>
+                    <th style={{ padding: '8px 10px' }}>Dosage</th>
+                    <th style={{ padding: '8px 10px' }}>When</th>
+                    <th style={{ padding: '8px 10px' }}>Frequency</th>
+                    <th style={{ padding: '8px 10px' }}>Duration</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(viewingRx.prescriptions || []).map((med, idx) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9', color: '#1e293b' }}>
+                      <td style={{ padding: '8px 10px' }}>{idx + 1}</td>
+                      <td style={{ padding: '8px 10px' }}>{med.type || 'TAB.'}</td>
+                      <td style={{ padding: '8px 10px', fontWeight: 600 }}>{med.medicine}</td>
+                      <td style={{ padding: '8px 10px' }}>{med.dosage || '--'} {med.unit || ''}</td>
+                      <td style={{ padding: '8px 10px' }}>{med.when || '--'}</td>
+                      <td style={{ padding: '8px 10px' }}>{med.frequency || '--'}</td>
+                      <td style={{ padding: '8px 10px' }}>{med.duration || '--'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {viewingRx.advice && (
+              <div style={{ fontSize: '12.5px', color: '#334155', background: '#f8fafc', padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                <strong>Advice:</strong> {viewingRx.advice}
+              </div>
+            )}
+
+            {viewingRx.tests?.length > 0 && (
+              <div style={{ fontSize: '12.5px', color: '#334155' }}>
+                <strong>Tests Requested:</strong> {viewingRx.tests.join(', ')}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', paddingTop: '6px' }}>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#1e293b', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
+              >
+                Print
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewingRx(null)}
+                style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: '#1e3a8a', color: '#ffffff', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
