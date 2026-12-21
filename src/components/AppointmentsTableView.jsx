@@ -562,7 +562,7 @@ export default function AppointmentsTableView({
                 : appt.status === 'in_progress' || appt.status === 'on_going' || appt.status === 'pending'
                 ? 'booked'
                 : appt.status;
-            const ageText = formatAgeUnit(appt.patient_age, appt.patient_age_unit);
+            const ageText = `${appt.patient_age ?? ''}Y`;
             const genderText = shortGender(appt.patient_gender);
             const tokenBoxColor =
               normalizedStatus === 'arrived'
@@ -602,23 +602,16 @@ export default function AppointmentsTableView({
                       {appt.token_number}
                     </span>
                     <div style={{ minWidth: 0 }}>
-                      <button
-                        type="button"
-                        onClick={() => onOpenPatientAccount && onOpenPatientAccount(appt.patient)}
+                      <div
                         style={{
-                          background: 'none',
-                          border: 'none',
-                          padding: 0,
                           fontSize: '13.5px',
                           fontWeight: 700,
                           color: '#0f172a',
-                          cursor: 'pointer',
-                          textAlign: 'left',
                           wordBreak: 'break-word',
                         }}
                       >
                         {appt.patient_name} ({ageText}, {genderText})
-                      </button>
+                      </div>
                       <div style={{ fontSize: '11.5px', color: '#64748b' }}>
                         {appt.patient_code} • {formatTimeShort(appt.scheduled_time)}
                       </div>
@@ -660,24 +653,6 @@ export default function AppointmentsTableView({
                     Visits: {appt.visits_count ?? 0}{appt.recent_visit ? ` • ${appt.recent_visit}` : ''}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {onOpenSession && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenSession(appt)}
-                        style={{
-                          padding: '5px 10px',
-                          borderRadius: '6px',
-                          border: '1px solid #c7d2fe',
-                          background: '#eef2ff',
-                          color: '#3730a3',
-                          fontSize: '11.5px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Session
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={() => onOpenVisitPad(appt)}
