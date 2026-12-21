@@ -356,6 +356,39 @@ textarea {
     line-height: 1.25 !important;
   }
 
+  .visitpad-body {
+    flex-direction: column !important;
+  }
+
+  .visitpad-rail {
+    width: 100% !important;
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    border-right: none !important;
+    border-bottom: 1px solid #d5dde7 !important;
+    padding: 8px 10px !important;
+    gap: 6px !important;
+  }
+
+  .visitpad-rail button {
+    flex-direction: row !important;
+    white-space: nowrap !important;
+    padding: 7px 10px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .visitpad-main {
+    padding: 12px 10px 24px !important;
+  }
+
+  .visitpad-form-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .visitpad-form-grid > div {
+    grid-column: 1 / -1 !important;
+  }
+
   .clinic-grid {
     grid-template-columns: 1fr;
   }

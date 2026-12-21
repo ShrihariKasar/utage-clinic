@@ -454,9 +454,10 @@ export default function VisitPadPage({
       </div>
 
       {/* BODY: Left Slim Rail + Right Visit Pad Canvas */}
-      <div style={{ flex: 1, display: 'flex', alignItems: 'stretch' }}>
+      <div className="visitpad-body" style={{ flex: 1, display: 'flex', alignItems: 'stretch', minWidth: 0 }}>
         {/* Left Slim Icon Sidebar */}
         <aside
+          className="visitpad-rail"
           style={{
             width: '70px',
             background: '#ffffff',
@@ -558,7 +559,7 @@ export default function VisitPadPage({
             )}
           </div>
         ) : (
-        <div style={{ flex: 1, padding: '14px 18px 28px', display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
+        <div className="visitpad-main" style={{ flex: 1, padding: '14px 18px 28px', display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
           {/* Top Centered Create New Visit Card (Case History only) */}
           {activeRail === 'Case History' && (
             <motion.div
@@ -1346,7 +1347,7 @@ function AssignedDoctorFormsPanel({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '10px' }}>
+              <div className="visitpad-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '10px' }}>
                 {enabledFields.map((field) => {
                   const label = (field.label || '').trim();
                   if (!/[A-Za-z0-9]/.test(label)) return null;
@@ -1606,7 +1607,7 @@ function VisitDocumentsPanel({ patient, docs, pastVisits, onUploadDoc, onDeleteD
           <button
             type="button"
             onClick={onBack}
-            style={{ height: '34px', padding: '0 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+            style={{ minHeight: '34px', padding: '6px 12px', whiteSpace: 'nowrap', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
           >
             Back to Case History
           </button>
@@ -1718,7 +1719,7 @@ function VisitTestsPanel({ patient, pastVisits, newTestText, setNewTestText, sav
         <button
           type="button"
           onClick={onBack}
-          style={{ height: '34px', padding: '0 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+          style={{ minHeight: '34px', padding: '6px 12px', whiteSpace: 'nowrap', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
         >
           Back to Case History
         </button>
@@ -1804,7 +1805,7 @@ function VisitLogsPanel({ patient, appointment, pastVisits, visitSummary, onSele
         <button
           type="button"
           onClick={onBack}
-          style={{ height: '34px', padding: '0 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+          style={{ minHeight: '34px', padding: '6px 12px', whiteSpace: 'nowrap', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
         >
           Back to Case History
         </button>
@@ -1914,7 +1915,7 @@ function SavedTemplatesPanel({ onApplyTemplate, onRequestDelete, deleteTrigger, 
         <button
           type="button"
           onClick={onBack}
-          style={{ height: '34px', padding: '0 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+          style={{ minHeight: '34px', padding: '6px 12px', whiteSpace: 'nowrap', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
         >
           Back to Case History
         </button>
@@ -2114,7 +2115,7 @@ function SavedPrescriptionsPanel({
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={() => setViewingRx(item)}
