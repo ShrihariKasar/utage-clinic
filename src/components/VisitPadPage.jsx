@@ -11,6 +11,7 @@ import {
   Mail,
   Mic,
   Phone,
+  Pill,
   Printer,
   User,
   X,
@@ -25,6 +26,7 @@ import {
 } from '../api/client';
 import CreateVisitEditor from './CreateVisitEditor';
 import { CenterNotificationModal, DeleteConfirmModal } from './CenterActionModal';
+import { deleteSavedPrescription, getSavedPrescriptions } from '../utils/savedPrescriptions';
 
 function formatVisitDate(isoDate) {
   if (!isoDate) return '--';
@@ -80,6 +82,7 @@ export default function VisitPadPage({
   const [savingTest, setSavingTest] = useState(false);
   const [patientDocs, setPatientDocs] = useState([]);
   const [pendingDeleteDocId, setPendingDeleteDocId] = useState(null);
+  const [pendingDeleteRxId, setPendingDeleteRxId] = useState(null);
   const [loadError, setLoadError] = useState('');
 
   const loadVisitPad = useCallback(async () => {
@@ -248,6 +251,7 @@ export default function VisitPadPage({
     { label: 'Forms', icon: FileCheck },
     { label: 'Patient Logs', icon: History },
     { label: 'Saved Template', icon: BookOpen },
+    { label: 'Saved Prescriptions', icon: Pill },
   ];
 
   return (
@@ -507,6 +511,14 @@ export default function VisitPadPage({
               aiSummary={data?.appointment?.ai_summary || null}
               aiNotes={data?.appointment?.notes || ''}
               initialTemplate={templateToApply}
+              patientContext={{
+                patient_id: patient?.id || '',
+                patient_name: patient?.name || '',
+                patient_uhid: patient?.uhid || '',
+                clinic_id: data?.appointment?.clinic_id || '',
+                doctor_name: data?.appointment?.doctor_name || '',
+                appointment_id: data?.appointment?.id || null,
+              }}
               saving={savingVisit}
               onSaveForms={assignedForms.length > 0 ? handleSaveAssignedForms : null}
               savingForms={savingForms}
@@ -701,6 +713,26 @@ export default function VisitPadPage({
               }}
               onRequestDelete={(idx) => setPendingDeleteTplIdx(idx)}
               deleteTrigger={pendingDeleteTplIdx}
+              onBack={() => setActiveRail('Case History')}
+            />
+          ) : activeRail === 'Saved Prescriptions' ? (
+            <SavedPrescriptionsPanel
+              patient={patient}
+              pastVisits={pastVisits}
+              deleteTrigger={pendingDeleteRxId}
+              onApplyPrescription={(rxItem) => {
+                setTemplateToApply({
+                  complaints: rxItem.complaints || [],
+                  diagnosis: rxItem.diagnosis || [],
+                  prescriptions: rxItem.prescriptions || [],
+                  advice: rxItem.advice || '',
+                  tests: rxItem.tests || [],
+                });
+                setActiveRail('Case History');
+                setCreatingVisit(true);
+                showToast('Prescription loaded into Create New Visit.');
+              }}
+              onRequestDelete={(rxId) => setPendingDeleteRxId(rxId)}
               onBack={() => setActiveRail('Case History')}
             />
           ) : (
@@ -994,6 +1026,18 @@ export default function VisitPadPage({
             localStorage.removeItem('uh_visit_templates');
             showToast('Saved template deleted.');
           }
+        }}
+      />
+      <DeleteConfirmModal
+        isOpen={pendingDeleteRxId !== null}
+        title="Delete Saved Prescription"
+        message="Do you really want to delete this saved prescription?"
+        onCancel={() => setPendingDeleteRxId(null)}
+        onConfirm={() => {
+          const rxId = pendingDeleteRxId;
+          setPendingDeleteRxId(null);
+          deleteSavedPrescription(rxId);
+          showToast('Saved prescription deleted.');
         }}
       />
     </div>
@@ -1923,6 +1967,236 @@ function SavedTemplatesPanel({ onApplyTemplate, onRequestDelete, deleteTrigger, 
                 <div><strong>Advice:</strong> {tpl.advice || '--'}</div>
                 <div><strong>Tests:</strong> {(tpl.tests || []).join(', ') || '--'}</div>
               </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SavedPrescriptionsPanel({
+  patient,
+  pastVisits = [],
+  deleteTrigger,
+  onApplyPrescription,
+  onRequestDelete,
+  onBack,
+}) {
+  const [savedList, setSavedList] = useState([]);
+
+  useEffect(() => {
+    const all = getSavedPrescriptions();
+    const pid = patient?.id ? String(patient.id) : '';
+    const uhid = patient?.uhid ? String(patient.uhid).toLowerCase() : '';
+    const filtered = all.filter((item) => {
+      const matchId = pid && String(item.patient_id) === pid;
+      const matchUhid = uhid && String(item.patient_uhid || '').toLowerCase() === uhid;
+      return matchId || matchUhid;
+    });
+    setSavedList(filtered);
+  }, [patient?.id, patient?.uhid, deleteTrigger]);
+
+  const visitRxList = pastVisits
+    .filter((v) => Array.isArray(v.prescriptions) && v.prescriptions.length > 0)
+    .map((v) => ({
+      id: `visit-${v.id}`,
+      isVisitRecord: true,
+      saved_at: v.visit_date || '--',
+      doctor_name: v.doctor_name || '',
+      diagnosis: (v.diagnosis || '').split('\n').map((s) => s.trim()).filter(Boolean),
+      complaints: (v.chief_complaints || '').split('\n').map((s) => s.trim()).filter(Boolean),
+      prescriptions: v.prescriptions,
+      advice: v.advice || '',
+      tests: (v.tests_requested || '').split(',').map((s) => s.trim()).filter(Boolean),
+    }));
+
+  const combined = [
+    ...savedList.map((s) => ({ ...s, isVisitRecord: false })),
+    ...visitRxList,
+  ];
+
+  return (
+    <div style={{ display: 'grid', gap: '14px' }}>
+      <div
+        style={{
+          background: '#ffffff',
+          border: '1px solid #d5dde7',
+          borderRadius: '10px',
+          padding: '14px 18px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '10px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0f172a' }}>
+            Saved Prescriptions — {patient?.name || 'Patient'} ({combined.length})
+          </div>
+          <div style={{ fontSize: '12px', color: '#64748b' }}>
+            Prescriptions saved for this patient. Apply directly to a new visit or print.
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onBack}
+          style={{
+            height: '34px',
+            padding: '0 12px',
+            borderRadius: '8px',
+            border: '1px solid #cbd5e1',
+            background: '#ffffff',
+            color: '#334155',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          Back to Case History
+        </button>
+      </div>
+
+      {combined.length === 0 ? (
+        <div
+          style={{
+            background: '#ffffff',
+            border: '1px solid #d5dde7',
+            borderRadius: '10px',
+            padding: '28px',
+            textAlign: 'center',
+            color: '#64748b',
+            fontSize: '13px',
+          }}
+        >
+          No saved prescriptions for this patient yet. Open <strong>Create New Visit</strong> and click <strong>Save Prescription</strong> or <strong>Save &amp; End Consultation</strong>.
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: '12px' }}>
+          {combined.map((item) => (
+            <div
+              key={item.id}
+              style={{
+                background: '#ffffff',
+                border: '1px solid #d5dde7',
+                borderRadius: '10px',
+                padding: '14px 16px',
+                display: 'grid',
+                gap: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f2544' }}>
+                    {item.diagnosis?.length ? item.diagnosis.join(', ') : 'Prescription'}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '10.5px',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      background: item.isVisitRecord ? '#eff6ff' : '#ecfdf5',
+                      color: item.isVisitRecord ? '#1d4ed8' : '#047857',
+                      border: `1px solid ${item.isVisitRecord ? '#bfdbfe' : '#a7f3d0'}`,
+                    }}
+                  >
+                    {item.isVisitRecord ? 'Visit Rx' : 'Saved Rx'}
+                  </span>
+                  <span style={{ fontSize: '11.5px', color: '#64748b' }}>
+                    {item.saved_at}{item.doctor_name ? ` • By ${item.doctor_name}` : ''}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => onApplyPrescription(item)}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: '7px',
+                      border: 'none',
+                      background: '#059669',
+                      color: '#ffffff',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Apply to New Visit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: '7px',
+                      border: '1px solid #cbd5e1',
+                      background: '#ffffff',
+                      color: '#334155',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Print
+                  </button>
+                  {!item.isVisitRecord && (
+                    <button
+                      type="button"
+                      onClick={() => onRequestDelete(item.id)}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '7px',
+                        border: '1px solid #fecaca',
+                        background: '#fef2f2',
+                        color: '#dc2626',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                  <thead>
+                    <tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
+                      <th style={{ padding: '7px 10px' }}>#</th>
+                      <th style={{ padding: '7px 10px' }}>Type</th>
+                      <th style={{ padding: '7px 10px' }}>Medicine</th>
+                      <th style={{ padding: '7px 10px' }}>Dosage</th>
+                      <th style={{ padding: '7px 10px' }}>When</th>
+                      <th style={{ padding: '7px 10px' }}>Frequency</th>
+                      <th style={{ padding: '7px 10px' }}>Duration</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(item.prescriptions || []).map((med, mIdx) => (
+                      <tr key={mIdx} style={{ borderBottom: '1px solid #f1f5f9', color: '#1e293b' }}>
+                        <td style={{ padding: '7px 10px' }}>{mIdx + 1}</td>
+                        <td style={{ padding: '7px 10px' }}>{med.type || 'TAB.'}</td>
+                        <td style={{ padding: '7px 10px', fontWeight: 600 }}>{med.medicine}</td>
+                        <td style={{ padding: '7px 10px' }}>{med.dosage || '--'} {med.unit || ''}</td>
+                        <td style={{ padding: '7px 10px' }}>{med.when || '--'}</td>
+                        <td style={{ padding: '7px 10px' }}>{med.frequency || '--'}</td>
+                        <td style={{ padding: '7px 10px' }}>{med.duration || '--'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {item.advice && (
+                <div style={{ fontSize: '12px', color: '#334155', background: '#f8fafc', padding: '8px 10px', borderRadius: '6px' }}>
+                  <strong>Advice:</strong> {item.advice}
+                </div>
+              )}
             </div>
           ))}
         </div>

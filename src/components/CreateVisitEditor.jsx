@@ -8,6 +8,7 @@ import {
   Mail,
   MessageCircle,
   Pencil,
+  Pill,
   Plus,
   Printer,
   RotateCcw,
@@ -15,6 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { savePrescriptionEntry } from '../utils/savedPrescriptions';
 
 const EMPTY_ROW = {
   type: 'TAB.',
@@ -87,6 +89,7 @@ export default function CreateVisitEditor({
   aiSummary = null,
   aiNotes = '',
   initialTemplate = null,
+  patientContext = null,
   saving,
   onSaveForms = null,
   savingForms = false,
@@ -299,6 +302,28 @@ export default function CreateVisitEditor({
     onNotify?.('Saved current visit setup as template.');
   };
 
+  const handleSavePrescription = () => {
+    const validMeds = rxRows.filter((r) => r.medicine.trim());
+    if (validMeds.length === 0) {
+      onNotify?.('Please enter at least one medicine before saving prescription.');
+      return;
+    }
+    savePrescriptionEntry({
+      patient_id: patientContext?.patient_id || '',
+      patient_name: patientContext?.patient_name || 'Patient',
+      patient_uhid: patientContext?.patient_uhid || '',
+      clinic_id: patientContext?.clinic_id || '',
+      doctor_name: patientContext?.doctor_name || '',
+      appointment_id: patientContext?.appointment_id || null,
+      complaints: complaintChips,
+      diagnosis: diagnosisChips,
+      prescriptions: validMeds,
+      advice: advice.trim(),
+      tests: testChips,
+    });
+    onNotify?.('Prescription saved under Saved Prescriptions.');
+  };
+
   const handleClearAll = () => {
     setComplaintChips([]);
     setComplaintInput('');
@@ -350,11 +375,28 @@ export default function CreateVisitEditor({
       ...extraReferrals,
     ];
 
+    const validMeds = rxRows.filter((r) => r.medicine.trim());
+    if (endConsultation && validMeds.length > 0) {
+      savePrescriptionEntry({
+        patient_id: patientContext?.patient_id || '',
+        patient_name: patientContext?.patient_name || 'Patient',
+        patient_uhid: patientContext?.patient_uhid || '',
+        clinic_id: patientContext?.clinic_id || '',
+        doctor_name: patientContext?.doctor_name || '',
+        appointment_id: patientContext?.appointment_id || null,
+        complaints: allComplaints,
+        diagnosis: allDiagnosis,
+        prescriptions: validMeds,
+        advice: advice.trim(),
+        tests: allTests,
+      });
+    }
+
     onSaveVisit(
       {
         chief_complaints: allComplaints.join('\n'),
         diagnosis: allDiagnosis.join('\n'),
-        prescriptions: rxRows.filter((r) => r.medicine.trim()),
+        prescriptions: validMeds,
         advice: advice.trim(),
         referred_to: referredParts.join(', ') || 'PRASHANT UTAGE',
         tests_requested: allTests.join(', '),
@@ -773,6 +815,10 @@ export default function CreateVisitEditor({
             <button type="button" onClick={handleSaveAsTemplate} style={topToolLinkStyle}>
               <BookOpen size={13} />
               Save as template
+            </button>
+            <button type="button" onClick={handleSavePrescription} style={{ ...topToolLinkStyle, color: '#047857' }}>
+              <Pill size={13} />
+              Save Prescription
             </button>
             <button
               type="button"
