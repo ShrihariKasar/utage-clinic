@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, Search } from 'lucide-react';
+import { Calendar, RefreshCw, Search } from 'lucide-react';
 
 function formatDashDate(isoDate) {
   if (!isoDate) return '';
@@ -198,81 +198,88 @@ export default function AppointmentsTableView({
             </span>
           </button>
 
-          {/* Details Button */}
-          <motion.button
-            type="button"
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={onOpenDetails}
-            style={outlineBlueBtnStyle}
-          >
-            Details
-          </motion.button>
         </div>
 
-        {/* Right: Date Picker, Set, Today, Refresh */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <div
-            onClick={(e) => {
-              const inp = e.currentTarget.querySelector('input[type="date"]');
-              inp?.focus();
-              inp?.showPicker?.();
-            }}
-            style={{
-              position: 'relative',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              height: '36px',
-              padding: '0 12px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              background: '#ffffff',
-              fontSize: '13px',
-              fontWeight: 500,
-              color: '#334155',
-              cursor: 'pointer',
-            }}
-          >
-            <Calendar size={14} color="#64748b" />
-            <span>{formatDashDate(selectedDate)}</span>
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => {
-                if (e.target.value) {
-                  onDateApply(e.target.value);
-                }
+        {/* Right: Details + Date Picker + Today + Refresh */}
+        <div className="appt-toolbar-right" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div className="mob-one-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <motion.button
+              type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={onOpenDetails}
+              style={outlineBlueBtnStyle}
+            >
+              Details
+            </motion.button>
+
+            <div
+              className="mob-date-trigger"
+              onClick={(e) => {
+                const inp = e.currentTarget.querySelector('input[type="date"]');
+                inp?.focus();
+                inp?.showPicker?.();
               }}
-              aria-label="Appointment Date"
+              title={formatDashDate(selectedDate)}
               style={{
-                position: 'absolute',
-                inset: 0,
-                opacity: 0,
+                position: 'relative',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                height: '36px',
+                padding: '0 12px',
+                borderRadius: '6px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                fontSize: '13px',
+                fontWeight: 500,
+                color: '#334155',
                 cursor: 'pointer',
               }}
-            />
+            >
+              <Calendar size={14} color="#64748b" />
+              <span className="mob-hide-text">{formatDashDate(selectedDate)}</span>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    onDateApply(e.target.value);
+                  }
+                }}
+                aria-label="Appointment Date"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  opacity: 0,
+                  cursor: 'pointer',
+                }}
+              />
+            </div>
+
+            <motion.button
+              type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => onDateApply(todayIso)}
+              style={outlineBlueBtnStyle}
+            >
+              Today
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={onRefresh}
+              title="Refresh"
+              className="mob-icon-btn"
+              style={{ ...outlineBlueBtnStyle, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+            >
+              <RefreshCw size={14} />
+              <span className="mob-hide-text">Refresh</span>
+            </motion.button>
           </div>
-
-          <motion.button
-            type="button"
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => onDateApply(todayIso)}
-            style={outlineBlueBtnStyle}
-          >
-            Today
-          </motion.button>
-
-          <motion.button
-            type="button"
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={onRefresh}
-            style={outlineBlueBtnStyle}
-          >
-            Refresh
-          </motion.button>
         </div>
       </div>
 
@@ -583,53 +590,59 @@ export default function AppointmentsTableView({
                   boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                    <span
-                      style={{
-                        minWidth: '28px',
-                        height: '28px',
-                        borderRadius: '6px',
-                        border: `1.5px solid ${tokenBoxColor}`,
-                        color: tokenBoxColor,
-                        display: 'inline-grid',
-                        placeItems: 'center',
-                        fontSize: '12.5px',
-                        fontWeight: 700,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {appt.token_number}
-                    </span>
-                    <div style={{ minWidth: 0 }}>
-                      <div
-                        style={{
-                          fontSize: '13.5px',
-                          fontWeight: 700,
-                          color: '#0f172a',
-                          wordBreak: 'break-word',
-                        }}
-                      >
-                        {appt.patient_name} ({ageText}, {genderText})
-                      </div>
-                      <div style={{ fontSize: '11.5px', color: '#64748b' }}>
-                        {appt.patient_code} • {formatTimeShort(appt.scheduled_time)}
-                      </div>
-                    </div>
+                {/* Top Heading: Token Number + Patient Name */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                  <span
+                    style={{
+                      minWidth: '28px',
+                      height: '28px',
+                      borderRadius: '6px',
+                      border: `1.5px solid ${tokenBoxColor}`,
+                      color: tokenBoxColor,
+                      display: 'inline-grid',
+                      placeItems: 'center',
+                      fontSize: '12.5px',
+                      fontWeight: 700,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {appt.token_number}
+                  </span>
+                  <div
+                    style={{
+                      fontSize: '14px',
+                      fontWeight: 700,
+                      color: '#0f172a',
+                      wordBreak: 'break-word',
+                      lineHeight: 1.3,
+                      minWidth: 0,
+                      flex: 1,
+                    }}
+                  >
+                    {appt.patient_name} ({ageText}, {genderText})
                   </div>
+                </div>
+
+                {/* Below: UHID, Time */}
+                <div style={{ fontSize: '12px', color: '#64748b' }}>
+                  {appt.patient_code} • {formatTimeShort(appt.scheduled_time)}
+                </div>
+
+                {/* Status + Purpose in one row */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
                   <select
                     value={normalizedStatus}
                     onChange={(e) => onStatusChange(appt.id, e.target.value)}
                     aria-label={`Status for ${appt.patient_name}`}
                     style={{
                       height: '28px',
-                      padding: '0 6px',
+                      padding: '0 8px',
                       borderRadius: '6px',
                       border: 'none',
                       background: statusStyle.bg,
                       color: statusStyle.color,
                       fontSize: '11.5px',
-                      fontWeight: 600,
+                      fontWeight: 700,
                       cursor: 'pointer',
                       flexShrink: 0,
                     }}
@@ -640,13 +653,12 @@ export default function AppointmentsTableView({
                       </option>
                     ))}
                   </select>
+                  {(appt.purpose_display || appt.chief_complaint) && (
+                    <div style={{ fontSize: '12px', color: '#475569', fontWeight: 500, minWidth: 0, textAlign: 'right' }}>
+                      {appt.purpose_display || appt.chief_complaint}
+                    </div>
+                  )}
                 </div>
-
-                {(appt.purpose_display || appt.chief_complaint) && (
-                  <div style={{ fontSize: '12px', color: '#475569' }}>
-                    {appt.purpose_display || appt.chief_complaint}
-                  </div>
-                )}
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', paddingTop: '4px', borderTop: '1px solid #f1f5f9' }}>
                   <div style={{ fontSize: '11.5px', color: '#64748b' }}>

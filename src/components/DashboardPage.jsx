@@ -623,7 +623,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
           padding: '0 20px',
           position: 'sticky',
           top: 0,
-          zIndex: 40,
+          zIndex: 60,
           boxShadow: '0 4px 18px rgba(15, 23, 42, 0.18)',
         }}
       >
@@ -744,6 +744,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
             <AnimatePresence>
               {supportOpen && (
                 <motion.div
+                  className="dash-header-dropdown"
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 6 }}
@@ -796,6 +797,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
             <AnimatePresence>
               {notifOpen && (
                 <motion.div
+                  className="dash-header-dropdown"
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 6 }}
@@ -813,16 +815,25 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
             </AnimatePresence>
           </div>
 
-          {/* Quick Actions Grid (hover expands Add Doc, View Reports, View Forms, New Patient, Upload) */}
+          {/* Quick Actions Grid (hover on desktop, tap on mobile) */}
           <div
             data-popover="true"
-            onMouseEnter={() => setGridHoverOpen(true)}
-            onMouseLeave={() => setGridHoverOpen(false)}
+            onMouseEnter={() => {
+              if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+                setGridHoverOpen(true);
+              }
+            }}
+            onMouseLeave={() => {
+              if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+                setGridHoverOpen(false);
+              }
+            }}
             style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
           >
             <AnimatePresence>
               {gridHoverOpen && (
                 <motion.div
+                  className="dash-grid-popover"
                   initial={{ opacity: 0, x: 10, scale: 0.96 }}
                   animate={{ opacity: 1, x: 0, scale: 1 }}
                   exit={{ opacity: 0, x: 10, scale: 0.96 }}
@@ -837,6 +848,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
                   }}
                 >
                   <div
+                    className="dash-grid-popover-inner"
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -990,6 +1002,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
             <AnimatePresence>
               {profileOpen && (
                 <motion.div
+                  className="dash-header-dropdown"
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 6 }}
@@ -2182,7 +2195,7 @@ const toolbarActionBtnStyle = {
   cursor: 'pointer',
 };
 
-function SavedPrescriptionsLibraryView({ clinic }) {
+export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = null }) {
   const [items, setItems] = useState(() => getSavedPrescriptions());
   const [query, setQuery] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
@@ -2190,11 +2203,14 @@ function SavedPrescriptionsLibraryView({ clinic }) {
 
   useEffect(() => {
     setItems(getSavedPrescriptions());
-  }, [clinic?.id]);
+  }, [clinic?.id, filterClinicId]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((item) => {
+      if (filterClinicId && item.clinic_id && String(item.clinic_id) !== String(filterClinicId)) {
+        return false;
+      }
       if (!q) return true;
       const meds = (item.prescriptions || []).map((m) => m.medicine).join(' ').toLowerCase();
       const diag = (item.diagnosis || []).join(' ').toLowerCase();

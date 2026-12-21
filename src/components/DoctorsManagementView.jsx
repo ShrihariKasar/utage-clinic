@@ -170,12 +170,12 @@ export default function DoctorsManagementView({
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <div style={{ position: 'relative' }}>
+        <div className="mob-one-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div className="mob-search-flex" style={{ position: 'relative' }}>
             <Search
               size={14}
               color="#94a3b8"
-              style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }}
+              style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
             />
             <input
               value={search}
@@ -187,13 +187,17 @@ export default function DoctorsManagementView({
                 borderRadius: '8px',
                 border: '1px solid #cbd5e1',
                 fontSize: '12.5px',
-                minWidth: '210px',
+                width: '100%',
+                minWidth: 0,
+                boxSizing: 'border-box',
               }}
             />
           </div>
           <button
             type="button"
             onClick={loadDoctors}
+            title="Refresh"
+            className="mob-icon-btn"
             style={{
               height: '34px',
               padding: '0 11px',
@@ -209,13 +213,15 @@ export default function DoctorsManagementView({
               cursor: 'pointer',
             }}
           >
-            <RefreshCw size={13} />
-            Refresh
+            <RefreshCw size={14} />
+            <span className="mob-hide-text">Refresh</span>
           </button>
           {onAddDoctor && (
             <button
               type="button"
               onClick={onAddDoctor}
+              title="Add Doctor"
+              className="mob-icon-btn"
               style={{
                 height: '34px',
                 padding: '0 13px',
@@ -232,7 +238,7 @@ export default function DoctorsManagementView({
               }}
             >
               <UserPlus size={14} />
-              Add Doctor
+              <span className="mob-hide-text">Add Doctor</span>
             </button>
           )}
         </div>
@@ -254,7 +260,7 @@ export default function DoctorsManagementView({
           No doctors found.
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '12px', minWidth: 0 }}>
           {filtered.map((doc) => {
             const perms = doc.permissions || {};
             const activePerms = PERMISSION_ITEMS.filter((p) =>
@@ -431,7 +437,7 @@ export default function DoctorsManagementView({
                 </div>
               )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '10px' }}>
                 <div>
                   <label style={lblStyle}>Full Name</label>
                   <input
@@ -529,7 +535,7 @@ export default function DoctorsManagementView({
                     Doctor Feature Permissions
                   </span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '8px' }}>
                   {PERMISSION_ITEMS.map((item) => {
                     const checked = Boolean(editingDoc.permissions[item.key]);
                     return (

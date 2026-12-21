@@ -11,12 +11,14 @@ import {
   Download,
   ExternalLink,
   Eye,
+  EyeOff,
   FileText,
   Grip,
   IndianRupee,
   LayoutDashboard,
   LogOut,
   MapPin,
+  Pill,
   RefreshCw,
   Search,
   Settings,
@@ -51,6 +53,7 @@ import {
 import { ReportsModal } from './DashboardModals';
 import AddDoctorWizardModal from './AddDoctorWizardModal';
 import DoctorsManagementView from './DoctorsManagementView';
+import { SavedPrescriptionsLibraryView } from './DashboardPage';
 import { CenterNotificationModal, DeleteConfirmModal } from './CenterActionModal';
 
 const todayISO = () => {
@@ -80,6 +83,7 @@ const NAV_ITEMS = [
   { key: 'appointments', label: 'Appointments', icon: Calendar },
   { key: 'consultation', label: 'Consultation', icon: Stethoscope },
   { key: 'telecom_appointments', label: 'Tele Consults', icon: Video },
+  { key: 'prescriptions', label: 'Saved Prescriptions', icon: Pill },
   { key: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -201,7 +205,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   const [assignFields, setAssignFields] = useState([]);
   const [assignFieldSearch, setAssignFieldSearch] = useState('');
   const [savingAssignment, setSavingAssignment] = useState(false);
-  const [assignPreviewMode, setAssignPreviewMode] = useState(true);
+  const [assignPreviewMode, setAssignPreviewMode] = useState(false);
 
   // Right-sidebar 9-dots quick launcher state
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
@@ -243,6 +247,17 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   useEffect(() => {
     localStorage.setItem('uh_sa_nav', activeNav);
   }, [activeNav]);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (!e.target.closest('[data-sa-popover="true"]')) {
+        setQuickMenuOpen(false);
+        setAlertsOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    return () => document.removeEventListener('pointerdown', handleOutside);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('uh_sa_center_scope', centerScope);
@@ -704,7 +719,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
     setAssignModalTemplate(tpl);
     setAssignDoctorId(String(defaultDocId));
     setAssignFieldSearch('');
-    setAssignPreviewMode(true);
+    setAssignPreviewMode(false);
     const { isActive, fields } = buildFieldsForDoctorAndTemplate(tpl, defaultDocId);
     setAssignFormActive(isActive);
     setAssignFields(fields);
@@ -788,6 +803,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
 
   return (
     <div
+      className="sa-shell"
       style={{
         display: 'grid',
         gridTemplateColumns: `${leftCollapsed ? '72px' : '240px'} minmax(0, 1fr)`,
@@ -801,6 +817,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
     >
       {/* LEFT SIDEBAR: Navigation */}
       <aside
+        className="sa-left-aside"
         style={{
           background: 'linear-gradient(180deg, #16213e 0%, #0f172a 100%)',
           color: '#ffffff',
@@ -976,6 +993,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', minWidth: 0 }}>
         {/* Active Center Header Banner — Expanded all the way to the right end */}
         <div
+          className="sa-header"
           style={{
             background: 'linear-gradient(120deg, #1f2d52 0%, #0f4c5c 100%)',
             color: '#ffffff',
@@ -990,22 +1008,26 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             flexShrink: 0,
           }}
         >
-          <div>
+          <div style={{ minWidth: 0, flex: '1 1 auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '17px', fontWeight: 700 }}>
-                {centerScope === 'all' && activeNav === 'dashboard'
-                  ? 'All Centers - Overall Network Dashboard'
+              <span className="sa-header-title" style={{ fontSize: '17px', fontWeight: 700 }}>
+                {centerScope === 'all'
+                  ? activeNav === 'dashboard'
+                    ? 'All Centers - Overall Network Dashboard'
+                    : `All Centers — ${activeNav === 'appointments' ? 'Appointments' : activeNav === 'consultation' ? 'Consultations' : activeNav === 'telecom_appointments' ? 'Tele Consults' : activeNav === 'prescriptions' ? 'Saved Prescriptions' : 'Settings'}`
                   : selectedCenter
-                  ? selectedCenter.name
+                  ? selectedCenter.city && !selectedCenter.name.toLowerCase().startsWith(selectedCenter.city.toLowerCase())
+                    ? `${selectedCenter.city} — ${selectedCenter.name}`
+                    : selectedCenter.name
                   : 'Select a Center'}
               </span>
             </div>
-            {centerScope === 'all' && activeNav === 'dashboard' ? (
-              <div style={{ fontSize: '12.5px', color: 'rgba(255,255,255,0.82)', marginTop: '4px' }}>
+            {centerScope === 'all' ? (
+              <div className="mob-hide-text" style={{ fontSize: '12.5px', color: 'rgba(255,255,255,0.82)', marginTop: '4px' }}>
                 Combined metrics across all {clinics.length} Utage &amp; Umang centers • Select any center on the right to view its individual dashboard.
               </div>
             ) : selectedCenter && (
-              <div style={{ fontSize: '12.5px', color: 'rgba(255,255,255,0.8)', marginTop: '4px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+              <div className="mob-hide-text" style={{ fontSize: '12.5px', color: 'rgba(255,255,255,0.8)', marginTop: '4px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                 <span>{selectedCenter.address}</span>
                 <span>•</span>
                 <span>
@@ -1019,10 +1041,12 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
               </div>
             )}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <div className="sa-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             {activeNav !== 'dashboard' && !patientHistoryModal.open && (
               <button
                 type="button"
+                title="Back to Dashboard"
+                className="mob-icon-btn"
                 onClick={() => setActiveNav('dashboard')}
                 style={{
                   display: 'inline-flex',
@@ -1038,16 +1062,16 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   cursor: 'pointer',
                 }}
               >
-                <ChevronLeft size={14} />
-                Back to Dashboard
+                <ChevronLeft size={15} />
+                <span className="mob-hide-text">Back to Dashboard</span>
               </button>
             )}
-            <div style={{ fontSize: '12px', fontWeight: 600, background: 'rgba(255,255,255,0.12)', padding: '6px 12px', borderRadius: '8px' }}>
+            <div className="mob-hide-text" style={{ fontSize: '12px', fontWeight: 600, background: 'rgba(255,255,255,0.12)', padding: '6px 12px', borderRadius: '8px' }}>
               {NAV_ITEMS.find((n) => n.key === activeNav)?.label}
             </div>
 
             {/* Super Admin Alerts & Completion Notifications */}
-            <div style={{ position: 'relative' }}>
+            <div data-sa-popover="true" style={{ position: 'relative' }}>
               <button
                 type="button"
                 onClick={() => {
@@ -1095,6 +1119,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
 
               {alertsOpen && (
                 <div
+                  className="sa-alerts-dropdown"
                   style={{
                     position: 'absolute',
                     top: '44px',
@@ -1202,8 +1227,17 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
 
             {/* 9-dots Quick Actions: hover or click expands big 3D icons from this position to the left */}
             <div
-              onMouseEnter={() => setQuickMenuOpen(true)}
-              onMouseLeave={() => setQuickMenuOpen(false)}
+              data-sa-popover="true"
+              onMouseEnter={() => {
+                if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+                  setQuickMenuOpen(true);
+                }
+              }}
+              onMouseLeave={() => {
+                if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+                  setQuickMenuOpen(false);
+                }
+              }}
               style={{
                 position: 'relative',
                 display: 'flex',
@@ -1217,6 +1251,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             >
               {quickMenuOpen && (
                 <div
+                  className="sa-grid-popover"
                   style={{
                     position: 'absolute',
                     right: '100%',
@@ -1227,6 +1262,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   }}
                 >
                   <div
+                    className="sa-grid-popover-inner"
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1371,6 +1407,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
 
         {/* Lower Split: Main Content (Left) | Centers Sidebar Moved Down (Right) */}
         <div
+          className="sa-lower-split"
           style={{
             display: 'grid',
             gridTemplateColumns: `minmax(0, 1fr) ${rightCollapsed ? '66px' : '295px'}`,
@@ -1382,6 +1419,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
         >
       {/* MAIN CONTENT AREA */}
       <main
+        className="sa-main"
         style={{
           padding: activeNav === 'settings' ? '16px 24px' : '22px 26px',
           overflowY: activeNav === 'settings' ? 'hidden' : 'auto',
@@ -1395,23 +1433,24 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
 
         {/* FULL-PAGE PATIENT DETAIL & COMPLETE HISTORY VIEW */}
         {patientHistoryModal.open ? (
-          <div style={{ display: 'grid', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '14px', minWidth: 0, width: '100%' }}>
             {/* Top Back & Patient Hero Header */}
             <div
               style={{
                 background: 'linear-gradient(135deg, #0f2544 0%, #0f4c5c 100%)',
                 color: '#ffffff',
-                padding: '18px 22px',
+                padding: '16px 18px',
                 borderRadius: '14px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: '14px',
+                gap: '12px',
                 flexWrap: 'wrap',
+                minWidth: 0,
                 boxShadow: '0 8px 24px rgba(15, 37, 68, 0.16)',
               }}
             >
-              <div>
+              <div style={{ minWidth: 0, flex: '1 1 220px' }}>
                 <button
                   type="button"
                   onClick={() => {
@@ -1513,7 +1552,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 return (
                   <>
                     {/* Summary KPIs */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: '10px', minWidth: 0 }}>
                       <div style={cardStyle}>
                         <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Total Clinical Visits</div>
                         <div style={{ fontSize: '22px', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>
@@ -1548,9 +1587,9 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
 
                     {/* Full Demographics & Contact Details */}
                     {patientDetailFilter === 'all' && (
-                    <div style={cardStyle}>
+                    <div style={{ ...cardStyle, minWidth: 0 }}>
                       <h3 style={{ ...sectionTitleStyle, marginBottom: '10px' }}>Patient Profile &amp; Contact Details</h3>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px', fontSize: '13px', color: '#334155' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '10px', fontSize: '13px', color: '#334155' }}>
                         <div><strong>Full Name:</strong> {patient.salutation ? `${patient.salutation} ` : ''}{patient.full_name}</div>
                         <div><strong>Patient ID:</strong> {patient.patient_code}</div>
                         <div><strong>DOB:</strong> {patient.date_of_birth || 'Not specified'}</div>
@@ -1735,40 +1774,77 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                       {chronologicalAppts.length === 0 ? (
                         <div style={{ fontSize: '13px', color: '#64748b' }}>No appointments found.</div>
                       ) : (
-                        <div style={{ overflowX: 'auto' }}>
-                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-                            <thead>
-                              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
-                                <th style={thStyle}>Date &amp; Time</th>
-                                <th style={thStyle}>Type</th>
-                                <th style={thStyle}>Doctor</th>
-                                <th style={thStyle}>Purpose / Notes</th>
-                                <th style={thStyle}>Status</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {chronologicalAppts.map((a) => (
-                                <tr key={a.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                  <td style={tdStyle}>{a.scheduled_date} {a.scheduled_time?.slice(0, 5)}</td>
-                                  <td style={tdStyle}>{a.category_label}</td>
-                                  <td style={tdStyle}>{a.doctor_name}</td>
-                                  <td style={tdStyle}>
-                                    <div>{a.purpose_display || a.chief_complaint || '-'}</div>
-                                    {a.notes && <div style={{ fontSize: '11.5px', color: '#64748b' }}>Notes: {a.notes}</div>}
-                                  </td>
-                                  <td style={tdStyle}><StatusBadge status={a.status} /></td>
+                        <>
+                          <div className="rx-table-desktop" style={{ overflowX: 'auto' }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                              <thead>
+                                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                                  <th style={thStyle}>Date &amp; Time</th>
+                                  <th style={thStyle}>Type</th>
+                                  <th style={thStyle}>Doctor</th>
+                                  <th style={thStyle}>Purpose / Notes</th>
+                                  <th style={thStyle}>Status</th>
                                 </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+                              </thead>
+                              <tbody>
+                                {chronologicalAppts.map((a) => (
+                                  <tr key={a.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                    <td style={tdStyle}>{a.scheduled_date} {a.scheduled_time?.slice(0, 5)}</td>
+                                    <td style={tdStyle}>{a.category_label}</td>
+                                    <td style={tdStyle}>{a.doctor_name}</td>
+                                    <td style={tdStyle}>
+                                      <div>{a.purpose_display || a.chief_complaint || '-'}</div>
+                                      {a.notes && <div style={{ fontSize: '11.5px', color: '#64748b' }}>Notes: {a.notes}</div>}
+                                    </td>
+                                    <td style={tdStyle}><StatusBadge status={a.status} /></td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+
+                          <div className="rx-cards-mobile" style={{ display: 'none' }}>
+                            {chronologicalAppts.map((a) => (
+                              <div
+                                key={a.id}
+                                style={{
+                                  background: '#f8fafc',
+                                  border: '1px solid #e2e8f0',
+                                  borderRadius: '10px',
+                                  padding: '10px 12px',
+                                  display: 'grid',
+                                  gap: '6px',
+                                  fontSize: '12px',
+                                }}
+                              >
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                                  <span style={{ fontWeight: 700, color: '#0f172a' }}>
+                                    {a.scheduled_date} • {a.scheduled_time?.slice(0, 5)}
+                                  </span>
+                                  <StatusBadge status={a.status} />
+                                </div>
+                                <div style={{ fontSize: '11.5px', color: '#475569' }}>
+                                  <strong>{a.category_label}</strong>{a.doctor_name ? ` • ${a.doctor_name}` : ''}
+                                </div>
+                                <div style={{ fontSize: '12px', color: '#1e293b', wordBreak: 'break-word' }}>
+                                  {a.purpose_display || a.chief_complaint || '-'}
+                                </div>
+                                {a.notes && (
+                                  <div style={{ fontSize: '11.5px', color: '#64748b', wordBreak: 'break-word', background: '#ffffff', padding: '6px 8px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                                    <strong>Notes:</strong> {a.notes}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </>
                       )}
                     </div>
                     )}
 
                     {/* Billing Invoices & Reminders */}
                     {(patientDetailFilter === 'all' || patientDetailFilter === 'billing') && (bills.length > 0 || reminders.length > 0) && (
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '14px' }}>
                         <div style={cardStyle}>
                           <h3 style={{ ...sectionTitleStyle, marginBottom: '10px' }}>Billing &amp; Invoices ({bills.length})</h3>
                           <div style={{ display: 'grid', gap: '8px', fontSize: '12.5px' }}>
@@ -1865,7 +1941,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '14px' }}>
                   {/* 2027 Animated SVG Revenue & Collection Trend */}
                   <motion.div
                     key={`trend-${selectedCenter?.id}`}
@@ -1936,7 +2012,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 </div>
 
                 {/* Row 3: Today's Priority Queue & Top Pending Balance Accounts */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '14px' }}>
                   <motion.div
                     key={`queue-${selectedCenter?.id}`}
                     initial={{ opacity: 0, y: 12 }}
@@ -2056,7 +2132,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                         {overview.per_center.length} active branches
                       </span>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '12px' }}>
                       {overview.per_center.map(({ clinic: cItem, kpis: cKpis }) => (
                         <button
                           key={cItem.id}
@@ -2106,31 +2182,85 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
           <div style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
               <h3 style={sectionTitleStyle}>Consultation: {selectedCenter?.name}</h3>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <input
-                  type="date"
-                  value={consultFrom}
-                  onChange={(e) => setConsultFrom(e.target.value)}
-                  style={filterInputStyle}
-                />
-                <input
-                  type="date"
-                  value={consultTo}
-                  onChange={(e) => setConsultTo(e.target.value)}
-                  style={filterInputStyle}
-                />
-                <div style={{ position: 'relative' }}>
-                  <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
+              <div className="mob-one-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div
+                  onClick={(e) => {
+                    const inp = e.currentTarget.querySelector('input[type="date"]');
+                    inp?.focus();
+                    inp?.showPicker?.();
+                  }}
+                  title={consultFrom || 'From Date'}
+                  className="mob-date-trigger"
+                  style={{
+                    position: 'relative',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    height: '34px',
+                    padding: '0 10px',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    fontSize: '12.5px',
+                    color: '#334155',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Calendar size={14} color="#475569" />
+                  <span className="mob-hide-text">{consultFrom || 'From'}</span>
+                  <input
+                    type="date"
+                    value={consultFrom}
+                    onChange={(e) => setConsultFrom(e.target.value)}
+                    aria-label="From Date"
+                    style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }}
+                  />
+                </div>
+                <div
+                  onClick={(e) => {
+                    const inp = e.currentTarget.querySelector('input[type="date"]');
+                    inp?.focus();
+                    inp?.showPicker?.();
+                  }}
+                  title={consultTo || 'To Date'}
+                  className="mob-date-trigger"
+                  style={{
+                    position: 'relative',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    height: '34px',
+                    padding: '0 10px',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    fontSize: '12.5px',
+                    color: '#334155',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Calendar size={14} color="#475569" />
+                  <span className="mob-hide-text">{consultTo || 'To'}</span>
+                  <input
+                    type="date"
+                    value={consultTo}
+                    onChange={(e) => setConsultTo(e.target.value)}
+                    aria-label="To Date"
+                    style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }}
+                  />
+                </div>
+                <div className="mob-search-flex" style={{ position: 'relative' }}>
+                  <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
                   <input
                     value={consultSearch}
                     onChange={(e) => setConsultSearch(e.target.value)}
                     placeholder="Search patient..."
-                    style={{ ...filterInputStyle, paddingLeft: '30px' }}
+                    style={{ ...filterInputStyle, paddingLeft: '30px', width: '100%', boxSizing: 'border-box' }}
                   />
                 </div>
-                <button type="button" onClick={loadCenterConsultations} style={refreshBtnStyle}>
-                  <RefreshCw size={13} />
-                  Refresh
+                <button type="button" onClick={loadCenterConsultations} title="Refresh" className="mob-icon-btn" style={refreshBtnStyle}>
+                  <RefreshCw size={14} />
+                  <span className="mob-hide-text">Refresh</span>
                 </button>
               </div>
             </div>
@@ -2142,7 +2272,8 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 No consultations found for this center in the selected date range.
               </div>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
+              <>
+                <div className="rx-table-desktop" style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                   <thead>
                     <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
@@ -2177,7 +2308,39 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+
+                <div className="rx-cards-mobile" style={{ display: 'none', paddingTop: '6px' }}>
+                  {consultations.map((c) => (
+                    <div
+                      key={c.id}
+                      onClick={() => openPatientHistory(c.id)}
+                      style={{
+                        background: '#ffffff',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '10px',
+                        padding: '12px',
+                        display: 'grid',
+                        gap: '7px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f4c5c', wordBreak: 'break-word' }}>
+                        {c.full_name || c.patient_name}
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                        {c.patient_code} • {c.last_visit || c.scheduled_date || c.visit_date || '-'} • {c.doctor_name || 'Dr. Rajesh Utage'}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                        <StatusBadge status={c.status} />
+                        <span style={{ fontSize: '12px', color: '#475569', fontWeight: 500 }}>
+                          {c.purpose || c.purpose_display || c.chief_complaint || 'Developmental Follow-up'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </div>
         )}
@@ -2189,31 +2352,63 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
               <h3 style={sectionTitleStyle}>
                 {activeNav === 'appointments' ? 'Appointments' : 'Tele Consults'}: {selectedCenter?.name}
               </h3>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <input
-                  type="date"
-                  value={apptDate}
-                  onChange={(e) => setApptDate(e.target.value)}
-                  style={filterInputStyle}
-                />
+              <div className="mob-one-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div
+                  onClick={(e) => {
+                    const inp = e.currentTarget.querySelector('input[type="date"]');
+                    inp?.focus();
+                    inp?.showPicker?.();
+                  }}
+                  title={apptDate || 'Filter by Date'}
+                  className="mob-date-trigger"
+                  style={{
+                    position: 'relative',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    height: '34px',
+                    padding: '0 10px',
+                    borderRadius: '8px',
+                    border: `1px solid ${apptDate ? '#2563eb' : '#cbd5e1'}`,
+                    background: apptDate ? '#eff6ff' : '#ffffff',
+                    fontSize: '12.5px',
+                    color: apptDate ? '#1d4ed8' : '#334155',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Calendar size={14} color={apptDate ? '#2563eb' : '#475569'} />
+                  <span className="mob-hide-text">{apptDate || 'Date'}</span>
+                  <input
+                    type="date"
+                    value={apptDate}
+                    onChange={(e) => setApptDate(e.target.value)}
+                    aria-label="Filter by Date"
+                    style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }}
+                  />
+                </div>
                 {apptDate && (
                   <button
                     type="button"
                     onClick={() => setApptDate('')}
-                    style={{ ...refreshBtnStyle, color: '#dc2626', borderColor: '#fecaca' }}
+                    title="Clear date filter"
+                    style={{ ...refreshBtnStyle, color: '#dc2626', borderColor: '#fecaca', padding: '0 8px', flexShrink: 0 }}
                   >
-                    All Dates
+                    <X size={13} />
+                    <span className="mob-hide-text">All Dates</span>
                   </button>
                 )}
-                <input
-                  value={apptSearch}
-                  onChange={(e) => setApptSearch(e.target.value)}
-                  placeholder="Search patient..."
-                  style={filterInputStyle}
-                />
-                <button type="button" onClick={loadCenterTelecomAppointments} style={refreshBtnStyle}>
-                  <RefreshCw size={13} />
-                  Refresh
+                <div className="mob-search-flex" style={{ position: 'relative' }}>
+                  <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                  <input
+                    value={apptSearch}
+                    onChange={(e) => setApptSearch(e.target.value)}
+                    placeholder="Search patient..."
+                    style={{ ...filterInputStyle, paddingLeft: '30px', width: '100%', boxSizing: 'border-box' }}
+                  />
+                </div>
+                <button type="button" onClick={loadCenterTelecomAppointments} title="Refresh" className="mob-icon-btn" style={refreshBtnStyle}>
+                  <RefreshCw size={14} />
+                  <span className="mob-hide-text">Refresh</span>
                 </button>
               </div>
             </div>
@@ -2228,7 +2423,8 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 {apptDate ? ` for ${apptDate}` : ''} at this center.
               </div>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
+              <>
+                <div className="rx-table-desktop" style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                   <thead>
                     <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
@@ -2281,16 +2477,93 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+
+                <div className="rx-cards-mobile" style={{ display: 'none', paddingTop: '6px' }}>
+                  {appointments.map((a) => (
+                    <div
+                      key={a.id}
+                      onClick={() => openPatientHistory(a.patient)}
+                      style={{
+                        background: '#ffffff',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '10px',
+                        padding: '12px',
+                        display: 'grid',
+                        gap: '7px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {/* Top Heading: Token + Patient Name */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                        <span
+                          style={{
+                            minWidth: '28px',
+                            height: '28px',
+                            borderRadius: '6px',
+                            border: '1.5px solid #2563eb',
+                            color: '#2563eb',
+                            display: 'inline-grid',
+                            placeItems: 'center',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            flexShrink: 0,
+                          }}
+                        >
+                          #{a.token_number}
+                        </span>
+                        <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f4c5c', wordBreak: 'break-word', minWidth: 0, flex: 1 }}>
+                          {a.patient_name}
+                        </div>
+                      </div>
+
+                      {/* UHID • Phone • Time */}
+                      <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                        {a.patient_code} • {a.patient_phone} • {a.scheduled_time?.slice(0, 5) || '-'}
+                      </div>
+
+                      {/* Status + Purpose in one row */}
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                        <StatusBadge status={a.status} />
+                        <span style={{ fontSize: '12px', color: '#475569', fontWeight: 500 }}>
+                          {a.purpose_display || a.chief_complaint || '-'}
+                        </span>
+                      </div>
+
+                      {a.meeting_link && (
+                        <div style={{ paddingTop: '4px', borderTop: '1px solid #f1f5f9' }}>
+                          <a
+                            href={a.meeting_link}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            style={{ color: '#2563eb', fontSize: '12px', fontWeight: 600 }}
+                          >
+                            Join Telecom Room →
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </div>
+        )}
+
+        {/* TAB 3.5: SAVED PRESCRIPTIONS */}
+        {activeNav === 'prescriptions' && (
+          <SavedPrescriptionsLibraryView
+            clinic={centerScope === 'all' ? null : selectedCenter}
+            filterClinicId={centerScope === 'all' ? null : selectedCenter?.id}
+          />
         )}
 
         {/* TAB 4: SETTINGS (Fixed sub-tabs, scrollable only inside Forms/Templates list) */}
         {activeNav === 'settings' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-            {/* Settings Sub-Tabs (Fixed) */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flexShrink: 0 }}>
+            {/* Settings Sub-Tabs (Fixed, one-line scrollable on mobile) */}
+            <div className="sa-settings-tabs" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'nowrap', overflowX: 'auto', flexShrink: 0, paddingBottom: '2px' }}>
               {[
                 { key: 'admins', label: `Center Admins (${centerAdmins.length})` },
                 { key: 'doctors', label: 'Doctors & Permissions' },
@@ -2337,6 +2610,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             <div style={{ ...cardStyle, padding: '12px 14px' }}>
               <h3 style={{ ...sectionTitleStyle, fontSize: '14px' }}>Create New Center</h3>
               <form
+                className="sa-inline-form-grid"
                 onSubmit={handleCreateCenter}
                 style={{ display: 'grid', gridTemplateColumns: '1.3fr 0.8fr 0.8fr 1.3fr 0.8fr auto', gap: '8px', marginTop: '8px', alignItems: 'end' }}
               >
@@ -2413,6 +2687,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             <div style={{ ...cardStyle, padding: '12px 14px' }}>
               <h3 style={{ ...sectionTitleStyle, fontSize: '14px' }}>Create &amp; Assign Center Admin</h3>
               <form
+                className="sa-inline-form-grid"
                 onSubmit={handleCreateAdmin}
                 style={{ display: 'grid', gridTemplateColumns: '1fr 0.9fr 1.1fr 0.8fr 1.1fr auto', gap: '8px', marginTop: '8px', alignItems: 'end' }}
               >
@@ -2499,7 +2774,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))',
                   gap: '10px',
                   marginTop: '10px',
                 }}
@@ -2648,11 +2923,11 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                     Loaded from <code>Utage Child Care</code> | preview or download any assessment format.
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div className="mob-one-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <select
                     value={templateCategory}
                     onChange={(e) => setTemplateCategory(e.target.value)}
-                    style={filterInputStyle}
+                    style={{ ...filterInputStyle, maxWidth: '125px', flexShrink: 0 }}
                   >
                     {['All', ...Array.from(new Set(templates.map((t) => t.category)))].map((cat) => (
                       <option key={cat} value={cat}>
@@ -2660,13 +2935,13 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                       </option>
                     ))}
                   </select>
-                  <div style={{ position: 'relative' }}>
-                    <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
+                  <div className="mob-search-flex" style={{ position: 'relative' }}>
+                    <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
                     <input
                       value={templateSearch}
                       onChange={(e) => setTemplateSearch(e.target.value)}
                       placeholder="Search formats..."
-                      style={{ ...filterInputStyle, paddingLeft: '30px' }}
+                      style={{ ...filterInputStyle, paddingLeft: '30px', width: '100%', boxSizing: 'border-box' }}
                     />
                   </div>
                 </div>
@@ -2675,7 +2950,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
               {loadingTemplates ? (
                 <div style={{ fontSize: '13px', color: '#64748b' }}>Loading clinical format templates...</div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '10px', flex: 1, minHeight: 0, overflowY: 'auto', paddingRight: '4px', alignContent: 'start' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 330px), 1fr))', gap: '12px', flex: 1, minHeight: 0, overflowY: 'auto', paddingRight: '4px', alignContent: 'start' }}>
                   {templates
                     .filter((t) => {
                       const matchesCat = templateCategory === 'All' || t.category === templateCategory;
@@ -2725,72 +3000,84 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                           </div>
                         </div>
 
-                        <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
+                        <div style={{ display: 'flex', gap: '6px', paddingTop: '4px', minWidth: 0 }}>
                           <button
                             type="button"
+                            title="Preview"
                             onClick={() => setPreviewTemplate(tpl)}
                             style={{
                               flex: 1,
+                              minWidth: 0,
                               height: '32px',
+                              padding: '0 6px',
                               borderRadius: '7px',
                               border: '1px solid #cbd5e1',
                               background: '#ffffff',
                               color: '#1e293b',
-                              fontSize: '12px',
+                              fontSize: '11.5px',
                               fontWeight: 600,
                               display: 'inline-flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              gap: '5px',
+                              gap: '4px',
+                              whiteSpace: 'nowrap',
                               cursor: 'pointer',
                             }}
                           >
                             <Eye size={13} />
-                            Preview
+                            <span className="mob-hide-text">Preview</span>
                           </button>
                           <button
                             type="button"
+                            title="Download"
                             onClick={() => downloadFormatTemplate(tpl.filename)}
                             style={{
                               flex: 1,
+                              minWidth: 0,
                               height: '32px',
+                              padding: '0 6px',
                               borderRadius: '7px',
                               border: 'none',
                               background: '#0f4c5c',
                               color: '#ffffff',
-                              fontSize: '12px',
+                              fontSize: '11.5px',
                               fontWeight: 600,
                               display: 'inline-flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              gap: '5px',
+                              gap: '4px',
+                              whiteSpace: 'nowrap',
                               cursor: 'pointer',
                             }}
                           >
                             <Download size={13} />
-                            Download
+                            <span className="mob-hide-text">Download</span>
                           </button>
                           <button
                             type="button"
+                            title="Assign & Fields"
                             onClick={() => openAssignModal(tpl)}
                             style={{
-                              flex: 1.3,
+                              flex: 1.25,
+                              minWidth: 0,
                               height: '32px',
+                              padding: '0 6px',
                               borderRadius: '7px',
                               border: 'none',
                               background: '#2563eb',
                               color: '#ffffff',
-                              fontSize: '12px',
+                              fontSize: '11.5px',
                               fontWeight: 600,
                               display: 'inline-flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              gap: '5px',
+                              gap: '4px',
+                              whiteSpace: 'nowrap',
                               cursor: 'pointer',
                             }}
                           >
                             <SlidersHorizontal size={13} />
-                            Assign &amp; Fields
+                            <span className="mob-hide-text">Assign &amp; Fields</span>
                           </button>
                         </div>
                       </div>
@@ -2814,7 +3101,8 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   No forms assigned to a doctor yet. Click <strong>Assign &amp; Fields</strong> on any template above to customize fields for a doctor.
                 </div>
               ) : (
-                <div style={{ overflowX: 'auto' }}>
+                <>
+                <div className="rx-table-desktop" style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                     <thead>
                       <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
@@ -2912,6 +3200,105 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                     </tbody>
                   </table>
                 </div>
+
+                <div className="rx-cards-mobile" style={{ display: 'none' }}>
+                  {formAssignments.map((a) => {
+                    const totalFields = (a.field_config || []).length;
+                    const enabledCount = (a.field_config || []).filter((f) => f.enabled !== false).length;
+                    const matchedTpl = templates.find((t) => t.filename === a.template_filename);
+                    return (
+                      <div
+                        key={a.id}
+                        style={{
+                          background: '#f8fafc',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '10px',
+                          padding: '12px',
+                          display: 'grid',
+                          gap: '7px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a', wordBreak: 'break-word' }}>
+                              {a.doctor_name}
+                            </div>
+                            <div style={{ fontSize: '11.5px', color: '#64748b', wordBreak: 'break-word' }}>
+                              {a.doctor_username} • {a.doctor_code}
+                            </div>
+                          </div>
+                          <span
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              background: a.is_active ? '#dcfce7' : '#fee2e2',
+                              color: a.is_active ? '#166534' : '#991b1b',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {a.is_active ? 'ON' : 'OFF'}
+                          </span>
+                        </div>
+
+                        <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#0f4c5c', wordBreak: 'break-word' }}>
+                          {a.template_title}
+                        </div>
+                        <div style={{ fontSize: '11.5px', color: '#475569' }}>
+                          <strong>{enabledCount} / {totalFields}</strong> fields ON
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '4px', borderTop: '1px solid #e2e8f0' }}>
+                          {matchedTpl && (
+                            <button
+                              type="button"
+                              onClick={() => openAssignModal(matchedTpl, String(a.doctor_id))}
+                              style={{
+                                flex: 1,
+                                padding: '6px 10px',
+                                borderRadius: '7px',
+                                border: '1px solid #cbd5e1',
+                                background: '#ffffff',
+                                color: '#1e293b',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '5px',
+                              }}
+                            >
+                              <SlidersHorizontal size={12} />
+                              Customize Fields
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAssignment(a.id)}
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: '7px',
+                              border: '1px solid #fecaca',
+                              background: '#fef2f2',
+                              color: '#b91c1c',
+                              fontSize: '12px',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                            title="Remove Assignment"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                </>
               )}
             </div>
             )}
@@ -2929,9 +3316,11 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             position: 'fixed',
             inset: 0,
             background: 'rgba(15, 23, 42, 0.58)',
-            display: 'grid',
-            placeItems: 'center',
-            padding: '6px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '6px 8px',
+            boxSizing: 'border-box',
             zIndex: 85,
           }}
         >
@@ -2939,6 +3328,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
+              minWidth: 0,
               maxWidth: assignPreviewMode ? '1380px' : '780px',
               height: 'calc(100vh - 12px)',
               maxHeight: 'calc(100vh - 12px)',
@@ -2947,31 +3337,54 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
               overflow: 'hidden',
               display: 'flex',
               flexDirection: 'column',
+              boxSizing: 'border-box',
               boxShadow: '0 24px 60px rgba(15, 23, 42, 0.32)',
             }}
           >
             <div
               style={{
-                padding: '10px 16px',
+                padding: '10px 12px',
                 background: 'linear-gradient(90deg, #1f2d52, #0f4c5c)',
                 color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '10px',
-                flexWrap: 'wrap',
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0, 1fr)',
+                gap: '8px',
+                minWidth: 0,
+                boxSizing: 'border-box',
               }}
             >
-              <div style={{ minWidth: '180px' }}>
-                <div style={{ fontSize: '14.5px', fontWeight: 700, lineHeight: 1.25 }}>
-                  {assignModalTemplate.title}
+              {/* Row 1: Title + Close */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0 }}>
+                <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+                  <div style={{ fontSize: '14.5px', fontWeight: 700, lineHeight: 1.25, wordBreak: 'break-word' }}>
+                    {assignModalTemplate.title}
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.75)' }}>
+                    Assign &amp; toggle fields ON/OFF
+                  </div>
                 </div>
-                <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.75)' }}>
-                  Assign &amp; toggle fields ON/OFF
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setAssignModalTemplate(null)}
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: 'rgba(255,255,255,0.16)',
+                    color: '#ffffff',
+                    display: 'grid',
+                    placeItems: 'center',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  <X size={16} />
+                </button>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flex: 1, minWidth: 0, justifyContent: 'flex-end' }}>
+              {/* Row 2: Controls */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', minWidth: 0 }}>
                 <select
                   value={assignDoctorId}
                   onChange={(e) => handleAssignDoctorChange(e.target.value)}
@@ -2985,9 +3398,11 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                     color: '#0f172a',
                     fontSize: '12px',
                     fontWeight: 600,
-                    flex: 1.2,
-                    minWidth: '170px',
+                    flex: '1 1 160px',
+                    width: '100%',
+                    minWidth: 0,
                     maxWidth: '340px',
+                    boxSizing: 'border-box',
                   }}
                 >
                   {doctorsList.map((doc) => (
@@ -3002,7 +3417,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   onClick={() => setAssignFormActive((v) => !v)}
                   style={{
                     height: '32px',
-                    padding: '0 11px',
+                    padding: '0 10px',
                     borderRadius: '999px',
                     border: 'none',
                     background: assignFormActive ? '#10b981' : '#64748b',
@@ -3017,8 +3432,8 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   {assignFormActive ? 'Form ON' : 'Form OFF'}
                 </button>
 
-                <div style={{ position: 'relative', flex: 0.8, minWidth: '120px', maxWidth: '200px' }}>
-                  <Search size={13} color="#64748b" style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)' }} />
+                <div style={{ position: 'relative', flex: '1 1 110px', minWidth: '100px', maxWidth: '220px' }}>
+                  <Search size={13} color="#64748b" style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
                   <input
                     value={assignFieldSearch}
                     onChange={(e) => setAssignFieldSearch(e.target.value)}
@@ -3054,44 +3469,24 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 <button
                   type="button"
                   onClick={() => setAssignPreviewMode((v) => !v)}
+                  title={assignPreviewMode ? 'Hide Preview' : 'Show Preview'}
+                  aria-label={assignPreviewMode ? 'Hide Preview' : 'Show Preview'}
                   style={{
+                    width: '32px',
                     height: '32px',
-                    padding: '0 10px',
+                    padding: 0,
                     borderRadius: '8px',
                     border: '1px solid rgba(255,255,255,0.35)',
                     background: assignPreviewMode ? 'rgba(16, 185, 129, 0.25)' : 'rgba(255,255,255,0.12)',
                     color: '#ffffff',
-                    fontSize: '11.5px',
-                    fontWeight: 600,
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '5px',
-                    whiteSpace: 'nowrap',
+                    justifyContent: 'center',
                     cursor: 'pointer',
                     flexShrink: 0,
                   }}
                 >
-                  <Eye size={13} />
-                  {assignPreviewMode ? 'Hide Preview' : 'Show Preview'}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setAssignModalTemplate(null)}
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: 'rgba(255,255,255,0.16)',
-                    color: '#ffffff',
-                    display: 'grid',
-                    placeItems: 'center',
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                  }}
-                >
-                  <X size={16} />
+                  {assignPreviewMode ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
               </div>
             </div>
@@ -3099,119 +3494,16 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: assignPreviewMode ? 'minmax(340px, 0.9fr) minmax(420px, 1.15fr)' : '1fr',
+                gridTemplateColumns: 'minmax(0, 1fr)',
                 flex: 1,
                 minHeight: 0,
+                minWidth: 0,
                 overflow: 'hidden',
               }}
             >
-              {/* LEFT: Form Fields ON/OFF Toggles */}
-              <div
-                style={{
-                  padding: '14px 18px',
-                  overflowY: 'auto',
-                  display: 'grid',
-                  gap: '8px',
-                  alignContent: 'start',
-                  background: '#ffffff',
-                  borderRight: assignPreviewMode ? '1px solid #e2e8f0' : 'none',
-                }}
-              >
-                {assignFields.length === 0 ? (
-                <div style={{ fontSize: '13px', color: '#64748b' }}>
-                  No text fields extracted from this template.
-                </div>
-              ) : (
-                assignFields
-                  .filter((f) => {
-                    const q = assignFieldSearch.trim().toLowerCase();
-                    return !q || f.label.toLowerCase().includes(q);
-                  })
-                  .map((field) => (
-                    <div
-                      key={field.id}
-                      style={{
-                        display: 'grid',
-                        gap: '7px',
-                        padding: '8px 10px',
-                        borderRadius: '9px',
-                        border: `1px solid ${field.enabled ? '#bbf7d0' : '#e2e8f0'}`,
-                        background: field.enabled ? '#f0fdf4' : '#f8fafc',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                        <input
-                          value={field.label}
-                          onChange={(e) => handleUpdateFieldProp(field.id, { label: e.target.value })}
-                          style={{
-                            flex: 1,
-                            minWidth: 0,
-                            height: '28px',
-                            padding: '0 8px',
-                            borderRadius: '6px',
-                            border: '1px solid #cbd5e1',
-                            background: field.enabled ? '#ffffff' : '#f1f5f9',
-                            color: field.enabled ? '#0f172a' : '#94a3b8',
-                            fontSize: '12.5px',
-                            fontWeight: 600,
-                            textDecoration: field.enabled ? 'none' : 'line-through',
-                          }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleToggleField(field.id)}
-                          aria-label={`Toggle ${field.label}`}
-                          style={{
-                            width: '44px',
-                            height: '24px',
-                            borderRadius: '999px',
-                            border: 'none',
-                            background: field.enabled ? '#059669' : '#cbd5e1',
-                            position: 'relative',
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                            transition: 'background 0.15s ease',
-                          }}
-                        >
-                          <span
-                            style={{
-                              position: 'absolute',
-                              top: '3px',
-                              left: field.enabled ? '23px' : '3px',
-                              width: '18px',
-                              height: '18px',
-                              borderRadius: '50%',
-                              background: '#ffffff',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
-                              transition: 'left 0.15s ease',
-                            }}
-                          />
-                        </button>
-                      </div>
-                    </div>
-                  ))
-              )}
-                <button
-                  type="button"
-                  onClick={handleAddCustomField}
-                  style={{
-                    height: '32px',
-                    borderRadius: '8px',
-                    border: '1px dashed #3b82f6',
-                    background: '#eff6ff',
-                    color: '#1d4ed8',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  + Add Custom Field
-                </button>
-              </div>
-
-              {/* RIGHT: Live Formatted Form Preview */}
-              {assignPreviewMode && (
-                <div style={{ padding: '16px 18px', overflowY: 'auto', background: '#e2e8f0' }}>
+              {assignPreviewMode ? (
+                /* FULL-SCREEN Live Formatted Form Preview */
+                <div style={{ padding: '14px 16px', overflowY: 'auto', background: '#e2e8f0', minWidth: 0 }}>
                   <FormattedClinicalFormPreview
                     templateTitle={assignModalTemplate.title}
                     category={assignModalTemplate.category}
@@ -3219,6 +3511,110 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                     fields={assignFields.filter((f) => f.enabled)}
                     onUpdateFieldProp={handleUpdateFieldProp}
                   />
+                </div>
+              ) : (
+                /* FULL-SCREEN Form Fields ON/OFF Toggles */
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    overflowY: 'auto',
+                    display: 'grid',
+                    gap: '8px',
+                    alignContent: 'start',
+                    background: '#ffffff',
+                    minWidth: 0,
+                  }}
+                >
+                  {assignFields.length === 0 ? (
+                  <div style={{ fontSize: '13px', color: '#64748b' }}>
+                    No text fields extracted from this template.
+                  </div>
+                ) : (
+                  assignFields
+                    .filter((f) => {
+                      const q = assignFieldSearch.trim().toLowerCase();
+                      return !q || f.label.toLowerCase().includes(q);
+                    })
+                    .map((field) => (
+                      <div
+                        key={field.id}
+                        style={{
+                          display: 'grid',
+                          gap: '7px',
+                          padding: '8px 10px',
+                          borderRadius: '9px',
+                          border: `1px solid ${field.enabled ? '#bbf7d0' : '#e2e8f0'}`,
+                          background: field.enabled ? '#f0fdf4' : '#f8fafc',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                          <input
+                            value={field.label}
+                            onChange={(e) => handleUpdateFieldProp(field.id, { label: e.target.value })}
+                            style={{
+                              flex: 1,
+                              minWidth: 0,
+                              height: '28px',
+                              padding: '0 8px',
+                              borderRadius: '6px',
+                              border: '1px solid #cbd5e1',
+                              background: field.enabled ? '#ffffff' : '#f1f5f9',
+                              color: field.enabled ? '#0f172a' : '#94a3b8',
+                              fontSize: '12.5px',
+                              fontWeight: 600,
+                              textDecoration: field.enabled ? 'none' : 'line-through',
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleToggleField(field.id)}
+                            aria-label={`Toggle ${field.label}`}
+                            style={{
+                              width: '44px',
+                              height: '24px',
+                              borderRadius: '999px',
+                              border: 'none',
+                              background: field.enabled ? '#059669' : '#cbd5e1',
+                              position: 'relative',
+                              cursor: 'pointer',
+                              flexShrink: 0,
+                              transition: 'background 0.15s ease',
+                            }}
+                          >
+                            <span
+                              style={{
+                                position: 'absolute',
+                                top: '3px',
+                                left: field.enabled ? '23px' : '3px',
+                                width: '18px',
+                                height: '18px',
+                                borderRadius: '50%',
+                                background: '#ffffff',
+                                boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                                transition: 'left 0.15s ease',
+                              }}
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                )}
+                  <button
+                    type="button"
+                    onClick={handleAddCustomField}
+                    style={{
+                      height: '32px',
+                      borderRadius: '8px',
+                      border: '1px dashed #3b82f6',
+                      background: '#eff6ff',
+                      color: '#1d4ed8',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    + Add Custom Field
+                  </button>
                 </div>
               )}
             </div>
@@ -3300,24 +3696,27 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
           >
             <div
               style={{
-                padding: '14px 18px',
+                padding: '12px 16px',
                 background: 'linear-gradient(90deg, #1f2d52, #0f4c5c)',
                 color: '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: '12px',
+                gap: '10px',
+                flexWrap: 'wrap',
               }}
             >
-              <div>
-                <div style={{ fontSize: '15px', fontWeight: 700 }}>{previewTemplate.title}</div>
+              <div style={{ minWidth: 0, flex: '1 1 180px' }}>
+                <div style={{ fontSize: '15px', fontWeight: 700, wordBreak: 'break-word' }}>{previewTemplate.title}</div>
                 <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.78)' }}>
-                  {previewTemplate.category} • {previewTemplate.filename}
+                  {previewTemplate.category}
+                  <span className="mob-hide-text"> • {previewTemplate.filename}</span>
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flexShrink: 0 }}>
                 <button
                   type="button"
+                  title="Edit Form & Sizes"
                   onClick={() => {
                     const tpl = previewTemplate;
                     setPreviewTemplate(null);
@@ -3334,14 +3733,16 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '5px',
+                    whiteSpace: 'nowrap',
                     cursor: 'pointer',
                   }}
                 >
                   <SlidersHorizontal size={13} />
-                  Edit Form &amp; Sizes
+                  <span>Edit Form</span>
                 </button>
                 <button
                   type="button"
+                  title="Download .docx"
                   onClick={() => downloadFormatTemplate(previewTemplate.filename)}
                   style={{
                     padding: '6px 11px',
@@ -3354,11 +3755,12 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '5px',
+                    whiteSpace: 'nowrap',
                     cursor: 'pointer',
                   }}
                 >
                   <Download size={13} />
-                  Download .docx
+                  <span className="mob-hide-text">Download .docx</span>
                 </button>
                 <button
                   type="button"
@@ -3407,6 +3809,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
 
       {/* RIGHT SIDEBAR: Centers Switcher */}
       <aside
+        className="sa-right-rail"
         style={{
           background: '#ffffff',
           borderLeft: '1px solid #e2e8f0',
@@ -3420,6 +3823,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
         }}
       >
         <div
+          className="sa-right-rail-header"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -3480,7 +3884,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
         {loadingClinics ? (
           <div style={{ fontSize: '13px', color: '#64748b' }}>...</div>
         ) : rightCollapsed ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minHeight: 0, overflowY: 'auto', alignItems: 'center' }}>
+          <div className="sa-right-rail-list" style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minHeight: 0, overflowY: 'auto', alignItems: 'center' }}>
             <button
               type="button"
               title="All Centers (Overall Dashboard)"
@@ -3864,6 +4268,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
       {alertsData.receive_alerts &&
         (alertsData.alerts || []).filter((a) => !a.is_read && !dismissedAlertIds.includes(a.id)).length > 0 && (
           <div
+            className="sa-bottom-toast-wrap"
             style={{
               position: 'fixed',
               right: '20px',
@@ -3880,6 +4285,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
               .slice(0, 1)
               .map((al) => (
                 <motion.div
+                  className="sa-bottom-toast"
                   key={al.id}
                   initial={{ opacity: 0, x: 30, scale: 0.96 }}
                   animate={{ opacity: 1, x: 0, scale: 1 }}
@@ -3945,8 +4351,8 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                       </button>
                     </div>
                   </div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, lineHeight: 1.3 }}>{al.title}</div>
-                  <div style={{ fontSize: '11.5px', color: '#cbd5e1', lineHeight: 1.4 }}>{al.message}</div>
+                  <div className="sa-bottom-toast-title" style={{ fontSize: '13px', fontWeight: 700, lineHeight: 1.3 }}>{al.title}</div>
+                  <div className="sa-bottom-toast-msg" style={{ fontSize: '11.5px', color: '#cbd5e1', lineHeight: 1.4 }}>{al.message}</div>
                 </motion.div>
               ))}
           </div>
@@ -4081,17 +4487,20 @@ function FormattedClinicalFormPreview({ templateTitle, category, doctor, fields,
         style={{
           background: 'linear-gradient(135deg, #0f2544 0%, #164e63 100%)',
           borderRadius: '10px',
-          padding: '14px 18px',
+          padding: '14px 16px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '14px',
+          gap: '12px',
           flexWrap: 'wrap',
           color: '#ffffff',
+          boxSizing: 'border-box',
+          maxWidth: '100%',
+          overflow: 'hidden',
           boxShadow: '0 4px 14px rgba(15, 37, 68, 0.16)',
         }}
       >
-        <div style={{ minWidth: '200px', flex: 1 }}>
+        <div style={{ minWidth: 0, flex: '1 1 200px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span
               style={{
@@ -4142,13 +4551,16 @@ function FormattedClinicalFormPreview({ templateTitle, category, doctor, fields,
               padding: '8px 12px',
               borderRadius: '8px',
               border: '1px solid rgba(255, 255, 255, 0.2)',
-              flexShrink: 0,
+              maxWidth: '100%',
+              minWidth: 0,
+              boxSizing: 'border-box',
+              wordBreak: 'break-word',
             }}
           >
             <div style={{ fontWeight: 700, fontSize: '12px', color: '#ffffff' }}>
               {doctor.full_name}
             </div>
-            <div style={{ marginTop: '2px', color: '#cbd5e1' }}>
+            <div style={{ marginTop: '2px', color: '#cbd5e1', lineHeight: 1.35 }}>
               Code: <strong style={{ color: '#6ee7b7' }}>{doctor.doctor_code}</strong> • {doctor.clinic_name}
             </div>
           </div>
@@ -4160,7 +4572,7 @@ function FormattedClinicalFormPreview({ templateTitle, category, doctor, fields,
           All fields are currently OFF. Switch back to <strong>Edit Fields</strong> to enable fields for this form.
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '10px' }}>
+        <div className="visitpad-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '10px' }}>
           {fields.map((field) => {
             const label = field.label.trim();
             if (!/[A-Za-z0-9]/.test(label)) return null;
