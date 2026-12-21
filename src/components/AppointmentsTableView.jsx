@@ -555,8 +555,13 @@ export default function AppointmentsTableView({
           </div>
         ) : (
           appointments.map((appt) => {
-            const normalizedStatus = normalizeStatus(appt.status);
-            const statusStyle = STATUS_STYLES[normalizedStatus] || STATUS_STYLES.booked;
+            const statusStyle = STATUS_STYLES[appt.status] || STATUS_STYLES.booked;
+            const normalizedStatus =
+              appt.status === 'reviewed' || appt.status === 'complete'
+                ? 'complete'
+                : appt.status === 'in_progress' || appt.status === 'on_going' || appt.status === 'pending'
+                ? 'booked'
+                : appt.status;
             const ageText = formatAgeUnit(appt.patient_age, appt.patient_age_unit);
             const genderText = shortGender(appt.patient_gender);
             const tokenBoxColor =
@@ -636,12 +641,11 @@ export default function AppointmentsTableView({
                       flexShrink: 0,
                     }}
                   >
-                    <option value="booked">Booked</option>
-                    <option value="arrived">Arrived</option>
-                    <option value="on_going">On-Going</option>
-                    <option value="reviewed">Reviewed</option>
-                    <option value="completed">Completed</option>
-                    <option value="cancelled">Cancelled</option>
+                    {STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
