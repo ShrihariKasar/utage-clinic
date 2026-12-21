@@ -1505,23 +1505,27 @@ function AssignedDoctorFormsPanel({
                         gridColumn: `span ${spanCols}`,
                         width: boxWidth,
                         maxWidth: '100%',
+                        minWidth: 0,
+                        boxSizing: 'border-box',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: '12px',
+                        flexWrap: 'wrap',
+                        gap: '8px 12px',
                         padding: '6px 10px',
                         borderRadius: '6px',
                         border: '1px solid #e2e8f0',
                         background: '#f8fafc',
                       }}
                     >
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12.5px', color: '#1e293b', fontWeight: 500 }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12.5px', color: '#1e293b', fontWeight: 500, flex: '1 1 140px', minWidth: 0 }}>
                         <input
                           type="checkbox"
                           checked={Boolean(cbVal.checked)}
                           onChange={(e) => onChangeField(tplKey, field.id, { ...cbVal, checked: e.target.checked })}
+                          style={{ flexShrink: 0 }}
                         />
-                        <span>{label}</span>
+                        <span style={{ wordBreak: 'break-word' }}>{label}</span>
                       </label>
                       <input
                         type="text"
@@ -1529,7 +1533,11 @@ function AssignedDoctorFormsPanel({
                         onChange={(e) => onChangeField(tplKey, field.id, { ...cbVal, notes: e.target.value })}
                         placeholder="Notes / Score"
                         style={{
-                          width: '150px',
+                          flex: '1 1 120px',
+                          width: '100%',
+                          maxWidth: '100%',
+                          minWidth: 0,
+                          boxSizing: 'border-box',
                           height: '28px',
                           borderRadius: '5px',
                           border: '1px solid #cbd5e1',
