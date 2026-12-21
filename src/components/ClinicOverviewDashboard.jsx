@@ -364,9 +364,10 @@ export default function ClinicOverviewDashboard({
   const isDoctorOnly = user?.role === 'doctor';
 
   return (
-    <div style={{ width: '100%', padding: '18px 20px 36px', display: 'grid', gap: '18px' }}>
+    <div className="dash-overview-wrap" style={{ width: '100%', padding: '18px 20px 36px', display: 'grid', gap: '18px', minWidth: 0 }}>
       {/* TOP CENTER HEADER HERO */}
       <motion.div
+        className="dash-hero-card"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         style={{
@@ -382,7 +383,7 @@ export default function ClinicOverviewDashboard({
           boxShadow: '0 10px 28px rgba(31, 45, 82, 0.18)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', minWidth: 0, flex: '1 1 260px' }}>
           <div
             style={{
               width: '48px',
@@ -397,7 +398,7 @@ export default function ClinicOverviewDashboard({
           >
             <Building2 size={24} color="#34d399" />
           </div>
-          <div>
+          <div style={{ minWidth: 0, flex: 1 }}>
             {(() => {
               const hour = new Date().getHours();
               const greeting =
@@ -407,12 +408,14 @@ export default function ClinicOverviewDashboard({
               return (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '4px' }}>
                   <h1
+                    className="dash-hero-title"
                     style={{
                       margin: 0,
                       fontSize: '21px',
                       fontWeight: 800,
                       letterSpacing: '-0.02em',
                       color: '#ffffff',
+                      wordBreak: 'break-word',
                     }}
                   >
                     👋 {greeting}, {displayName}
@@ -542,7 +545,7 @@ export default function ClinicOverviewDashboard({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
           gap: '14px',
         }}
       >
@@ -643,7 +646,7 @@ export default function ClinicOverviewDashboard({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
             gap: '18px',
           }}
         >
@@ -661,7 +664,7 @@ export default function ClinicOverviewDashboard({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
           gap: '18px',
         }}
       >

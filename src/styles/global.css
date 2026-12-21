@@ -312,6 +312,50 @@ textarea {
     justify-content: space-between;
   }
 
+  .dash-shell {
+    grid-template-columns: 54px minmax(0, 1fr) !important;
+  }
+
+  .dash-sidebar {
+    padding: 12px 6px !important;
+  }
+
+  .dash-header {
+    padding: 6px 10px !important;
+  }
+
+  .dash-header-inner {
+    gap: 8px !important;
+    min-height: auto !important;
+  }
+
+  .dash-actions-group {
+    width: 100%;
+    justify-content: space-between !important;
+    gap: 6px !important;
+  }
+
+  .dash-search-wrap {
+    width: auto !important;
+    flex: 1 1 110px;
+    min-width: 100px;
+    max-width: 185px;
+  }
+
+  .dash-overview-wrap {
+    padding: 12px 10px 24px !important;
+    gap: 12px !important;
+  }
+
+  .dash-hero-card {
+    padding: 14px 14px !important;
+  }
+
+  .dash-hero-title {
+    font-size: 17px !important;
+    line-height: 1.25 !important;
+  }
+
   .clinic-grid {
     grid-template-columns: 1fr;
   }

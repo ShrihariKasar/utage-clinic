@@ -349,6 +349,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
 
   return (
     <div
+      className="dash-shell"
       style={{
         minHeight: '100vh',
         background: '#eef2f6',
@@ -359,6 +360,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
     >
       {/* LEFT SIDEBAR (Matches Super Admin) */}
       <aside
+        className="dash-sidebar"
         style={{
           background: 'linear-gradient(180deg, #0b1930 0%, #16294b 100%)',
           color: '#ffffff',
@@ -614,6 +616,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
       <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       {/* PRIMARY TOP NAVBAR */}
       <header
+        className="dash-header"
         style={{
           background: 'linear-gradient(90deg, #1f2d52 0%, #263661 100%)',
           color: '#ffffff',
@@ -675,7 +678,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
           </motion.button>
 
           {/* Pill Search Patient Input */}
-          <div style={{ position: 'relative', width: '190px' }}>
+          <div className="dash-search-wrap" style={{ position: 'relative', width: '190px' }}>
             <input
               type="text"
               value={searchQuery}
