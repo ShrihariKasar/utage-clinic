@@ -389,6 +389,15 @@ textarea {
     grid-column: 1 / -1 !important;
   }
 
+  .rx-table-desktop {
+    display: none !important;
+  }
+
+  .rx-cards-mobile {
+    display: grid !important;
+    gap: 8px;
+  }
+
   .clinic-grid {
     grid-template-columns: 1fr;
   }

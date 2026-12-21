@@ -2189,7 +2189,7 @@ function SavedPrescriptionsPanel({
                 </div>
               </div>
 
-              <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+              <div className="rx-table-desktop" style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                   <thead>
                     <tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
@@ -2216,6 +2216,37 @@ function SavedPrescriptionsPanel({
                     ))}
                   </tbody>
                 </table>
+              </div>
+
+              <div className="rx-cards-mobile" style={{ display: 'none' }}>
+                {(item.prescriptions || []).map((med, mIdx) => (
+                  <div
+                    key={mIdx}
+                    style={{
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      padding: '10px 12px',
+                      display: 'grid',
+                      gap: '6px',
+                      fontSize: '12px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 700, color: '#64748b' }}>#{mIdx + 1}</span>
+                      <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: '#e2e8f0', color: '#334155' }}>
+                        {med.type || 'TAB.'}
+                      </span>
+                      <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '13px' }}>{med.medicine}</span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '4px 10px', color: '#334155' }}>
+                      <div><span style={{ color: '#64748b' }}>Dosage:</span> {med.dosage || '--'} {med.unit || ''}</div>
+                      <div><span style={{ color: '#64748b' }}>When:</span> {med.when || '--'}</div>
+                      <div><span style={{ color: '#64748b' }}>Frequency:</span> {med.frequency || '--'}</div>
+                      <div><span style={{ color: '#64748b' }}>Duration:</span> {med.duration || '--'}</div>
+                    </div>
+                  </div>
+                ))}
               </div>
 
               {item.advice && (
@@ -2293,7 +2324,7 @@ function SavedPrescriptionsPanel({
               </div>
             )}
 
-            <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+            <div className="rx-table-desktop" style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
                 <thead>
                   <tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
@@ -2320,6 +2351,37 @@ function SavedPrescriptionsPanel({
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="rx-cards-mobile" style={{ display: 'none' }}>
+              {(viewingRx.prescriptions || []).map((med, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '8px',
+                    padding: '10px 12px',
+                    display: 'grid',
+                    gap: '6px',
+                    fontSize: '12px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 700, color: '#64748b' }}>#{idx + 1}</span>
+                    <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: '#e2e8f0', color: '#334155' }}>
+                      {med.type || 'TAB.'}
+                    </span>
+                    <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '13px' }}>{med.medicine}</span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '4px 10px', color: '#334155' }}>
+                    <div><span style={{ color: '#64748b' }}>Dosage:</span> {med.dosage || '--'} {med.unit || ''}</div>
+                    <div><span style={{ color: '#64748b' }}>When:</span> {med.when || '--'}</div>
+                    <div><span style={{ color: '#64748b' }}>Frequency:</span> {med.frequency || '--'}</div>
+                    <div><span style={{ color: '#64748b' }}>Duration:</span> {med.duration || '--'}</div>
+                  </div>
+                </div>
+              ))}
             </div>
 
             {viewingRx.advice && (
