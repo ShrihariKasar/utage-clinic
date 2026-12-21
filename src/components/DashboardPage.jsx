@@ -51,6 +51,7 @@ import AppointmentsTableView from './AppointmentsTableView';
 import ClinicOverviewDashboard from './ClinicOverviewDashboard';
 import ConsultationsTableView from './ConsultationsTableView';
 import DoctorsManagementView from './DoctorsManagementView';
+import ReceptionistsManagementView from './ReceptionistsManagementView';
 import HideDataTabView from './HideDataTabView';
 import PatientAccountPage from './PatientAccountPage';
 import VisitPadPage from './VisitPadPage';
@@ -340,6 +341,13 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
       key: 'doctors',
       label: 'Doctors',
       icon: Stethoscope,
+      badge: 0,
+      visible: user?.role === 'super_admin' || user?.role === 'center_admin',
+    },
+    {
+      key: 'receptionists',
+      label: 'Receptionists',
+      icon: Users,
       badge: 0,
       visible: user?.role === 'super_admin' || user?.role === 'center_admin',
     },
@@ -1205,6 +1213,36 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
             canChangeCenter={false}
             onAddDoctor={() => setAddDocOpen(true)}
             refreshTrigger={doctorsRefreshKey}
+          />
+        </main>
+      ) : activeCategory === 'receptionists' ? (
+        <main style={{ width: '100%', padding: '14px 20px 32px' }}>
+          <div style={{ marginBottom: '10px' }}>
+            <button
+              type="button"
+              onClick={() => setActiveCategory('overview')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#1e293b',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <ChevronLeft size={14} />
+              Back to Dashboard
+            </button>
+          </div>
+          <ReceptionistsManagementView
+            defaultClinicId={clinic?.id}
+            isSuperAdmin={false}
+            centerName={clinic?.name}
           />
         </main>
       ) : activeCategory === 'saved_prescriptions' ? (

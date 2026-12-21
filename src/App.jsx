@@ -5,6 +5,7 @@ import LoginPage from './components/LoginPage';
 import SelectClinicPage from './components/SelectClinicPage';
 import DashboardPage from './components/DashboardPage';
 import SuperAdminDashboard from './components/SuperAdminDashboard';
+import ReceptionistDashboard from './components/ReceptionistDashboard';
 
 function safeParseStorage(key) {
   try {
@@ -34,7 +35,10 @@ export default function App() {
       .then((me) => {
         setUser(me);
         localStorage.setItem('uh_user', JSON.stringify(me));
-        if ((me.role === 'center_admin' || me.role === 'doctor') && me.assigned_clinic) {
+        if (
+          (me.role === 'center_admin' || me.role === 'doctor' || me.role === 'receptionist') &&
+          me.assigned_clinic
+        ) {
           localStorage.setItem('uh_clinic', JSON.stringify(me.assigned_clinic));
           setSelectedClinic(me.assigned_clinic);
         }
@@ -56,13 +60,22 @@ export default function App() {
     localStorage.setItem('uh_refresh_token', authPayload.refresh);
     localStorage.setItem('uh_user', JSON.stringify(loggedUser));
     setUser(loggedUser);
-    if ((loggedUser?.role === 'center_admin' || loggedUser?.role === 'doctor') && loggedUser?.assigned_clinic) {
+    if (
+      (loggedUser?.role === 'center_admin' ||
+        loggedUser?.role === 'doctor' ||
+        loggedUser?.role === 'receptionist') &&
+      loggedUser?.assigned_clinic
+    ) {
       localStorage.setItem('uh_clinic', JSON.stringify(loggedUser.assigned_clinic));
       setSelectedClinic(loggedUser.assigned_clinic);
       window.history.replaceState(
         {},
         '',
-        loggedUser.role === 'center_admin' ? '/center-admin-portal' : '/doctor-portal'
+        loggedUser.role === 'center_admin'
+          ? '/center-admin-portal'
+          : loggedUser.role === 'receptionist'
+          ? '/reception-portal'
+          : '/doctor-portal'
       );
     } else {
       localStorage.removeItem('uh_clinic');
@@ -142,12 +155,15 @@ export default function App() {
   }
 
   const isSuperAdmin = user?.role === 'super_admin';
+  const isReceptionist = user?.role === 'receptionist';
   const viewKey = !user
     ? 'login'
     : !selectedClinic
     ? isSuperAdmin
       ? 'super-admin'
       : 'select-clinic'
+    : isReceptionist
+    ? 'receptionist'
     : 'dashboard';
 
   return (
@@ -169,6 +185,13 @@ export default function App() {
         <SelectClinicPage
           user={user}
           onClinicSelected={handleClinicSelected}
+          onLogout={handleLogout}
+        />
+      )}
+      {viewKey === 'receptionist' && (
+        <ReceptionistDashboard
+          user={user}
+          clinic={selectedClinic}
           onLogout={handleLogout}
         />
       )}

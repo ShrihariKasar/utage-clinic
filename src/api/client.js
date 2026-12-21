@@ -166,6 +166,11 @@ export const updatePatientDetails = async (patientId, payload) => {
   return data;
 };
 
+export const deletePatient = async (patientId) => {
+  const { data } = await api.delete(`/patients/${patientId}/account/`);
+  return data;
+};
+
 export const addPatientBill = async (patientId, payload) => {
   const { data } = await api.post(`/patients/${patientId}/bills/`, payload);
   return data;
@@ -188,6 +193,22 @@ export const searchPatients = async (clinicId, query) => {
   return data.patients;
 };
 
+export const fetchCenterPatients = async (clinicId, query = '') => {
+  const params = { clinic_id: clinicId, include_billing: 1, limit: 500 };
+  if (query && query.trim()) params.q = query.trim();
+  const { data } = await api.get('/patients/', { params });
+  return {
+    patients: data.patients || [],
+    appointments: data.appointments || [],
+    doctors: data.doctors || [],
+  };
+};
+
+export const createPatient = async (payload) => {
+  const { data } = await api.post('/patients/', payload);
+  return data;
+};
+
 export const uploadPatientList = async (payload) => {
   const { data } = await api.post('/patients/upload/', payload);
   return data;
@@ -201,6 +222,27 @@ export const fetchReports = async (clinicId) => {
 export const fetchCenterAdmins = async () => {
   const { data } = await api.get('/super-admin/center-admins/');
   return data.admins;
+};
+
+export const fetchReceptionists = async (clinicId) => {
+  const params = clinicId ? { clinic_id: clinicId } : {};
+  const { data } = await api.get('/receptionists/', { params });
+  return data.receptionists || [];
+};
+
+export const createReceptionist = async (payload) => {
+  const { data } = await api.post('/receptionists/', payload);
+  return data;
+};
+
+export const updateReceptionist = async (userId, payload) => {
+  const { data } = await api.patch(`/receptionists/${userId}/`, payload);
+  return data;
+};
+
+export const deleteReceptionist = async (userId) => {
+  const { data } = await api.delete(`/receptionists/${userId}/`);
+  return data;
 };
 
 export const createCenterAdmin = async (payload) => {

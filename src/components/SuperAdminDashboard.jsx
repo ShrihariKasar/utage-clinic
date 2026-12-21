@@ -53,6 +53,7 @@ import {
 import { ReportsModal } from './DashboardModals';
 import AddDoctorWizardModal from './AddDoctorWizardModal';
 import DoctorsManagementView from './DoctorsManagementView';
+import ReceptionistsManagementView from './ReceptionistsManagementView';
 import { SavedPrescriptionsLibraryView } from './DashboardPage';
 import { CenterNotificationModal, DeleteConfirmModal } from './CenterActionModal';
 
@@ -2567,6 +2568,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
               {[
                 { key: 'admins', label: `Center Admins (${centerAdmins.length})` },
                 { key: 'doctors', label: 'Doctors & Permissions' },
+                { key: 'receptionists', label: 'Receptionists' },
                 { key: 'templates', label: `Clinical Format Templates (${templates.length})` },
                 { key: 'assignments', label: `Doctor Form Assignments (${formAssignments.length})` },
               ].map((st) => {
@@ -2600,6 +2602,16 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   canChangeCenter={true}
                   onAddDoctor={() => setAddDoctorModalOpen(true)}
                   refreshTrigger={doctorsRefreshKey}
+                />
+              </div>
+            )}
+
+            {settingsSubTab === 'receptionists' && (
+              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingRight: '4px' }}>
+                <ReceptionistsManagementView
+                  clinics={clinics}
+                  defaultClinicId={centerScope === 'single' ? selectedCenter?.id : ''}
+                  isSuperAdmin={true}
                 />
               </div>
             )}
@@ -4809,13 +4821,17 @@ function FormattedClinicalFormPreview({ templateTitle, category, doctor, fields,
 
 function AnimatedRevenueTrendChart({ series }) {
   const [hoveredIdx, setHoveredIdx] = useState(null);
-  const w = 520;
-  const h = 250;
-  const padLeft = 56;
-  const padRight = 16;
-  const padTop = 18;
-  const padBottom = 26;
-  const maxVal = Math.max(1, ...series.map((d) => Math.max(Number(d.billed || 0), Number(d.paid || 0))));
+  const isSinglePoint = series.length === 1;
+  const w = isSinglePoint ? 390 : 480;
+  const h = isSinglePoint ? 245 : 250;
+  const padLeft = 58;
+  const padRight = 12;
+  const padTop = 26;
+  const padBottom = 28;
+  const maxVal = Math.max(
+    1,
+    ...series.map((d) => Math.max(Number(d.billed || 0), Number(d.paid || 0), Number(d.due || 0)))
+  );
   const plotW = w - padLeft - padRight;
   const plotH = h - padTop - padBottom;
   const stepX = series.length > 1 ? plotW / (series.length - 1) : 0;
@@ -4831,7 +4847,7 @@ function AnimatedRevenueTrendChart({ series }) {
   const paidPts = getCoords('paid');
   const toPath = (pts) => pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
   const paidArea =
-    paidPts.length > 0
+    paidPts.length > 1
       ? `${toPath(paidPts)} L ${paidPts[paidPts.length - 1].x.toFixed(1)} ${h - padBottom} L ${paidPts[0].x.toFixed(1)} ${h - padBottom} Z`
       : '';
 
@@ -4840,14 +4856,52 @@ function AnimatedRevenueTrendChart({ series }) {
   const totalPaid = series.reduce((acc, s) => acc + Number(s.paid || 0), 0);
   const collectionPct = totalBilled > 0 ? Math.round((totalPaid / totalBilled) * 100) : 0;
 
+  const singleBars = isSinglePoint
+    ? [
+        {
+          key: 'billed',
+          label: 'Billed',
+          value: Number(series[0].billed || 0),
+          grad: 'url(#saBarBilledGrad)',
+          textColor: '#1d4ed8',
+        },
+        {
+          key: 'paid',
+          label: 'Collected',
+          value: Number(series[0].paid || 0),
+          grad: 'url(#saBarPaidGrad)',
+          textColor: '#047857',
+        },
+        {
+          key: 'due',
+          label: 'Pending Due',
+          value: Number(series[0].due || Math.max(0, Number(series[0].billed || 0) - Number(series[0].paid || 0))),
+          grad: 'url(#saBarDueGrad)',
+          textColor: '#b45309',
+        },
+      ]
+    : [];
+
   return (
-    <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '12px', flex: 1, justifyContent: 'space-between' }}>
+    <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, justifyContent: 'space-between' }}>
       <div style={{ position: 'relative', flex: 1, display: 'flex', alignItems: 'center' }}>
-        <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ width: '100%', height: '100%', minHeight: '240px', overflow: 'visible' }}>
+        <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', height: 'auto', minHeight: '210px', maxHeight: '285px', overflow: 'visible' }}>
           <defs>
             <linearGradient id="saPaidAreaGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#10b981" stopOpacity="0.34" />
               <stop offset="100%" stopColor="#10b981" stopOpacity="0.03" />
+            </linearGradient>
+            <linearGradient id="saBarBilledGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#3b82f6" />
+              <stop offset="100%" stopColor="#2563eb" />
+            </linearGradient>
+            <linearGradient id="saBarPaidGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#10b981" />
+              <stop offset="100%" stopColor="#059669" />
+            </linearGradient>
+            <linearGradient id="saBarDueGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#fbbf24" />
+              <stop offset="100%" stopColor="#f59e0b" />
             </linearGradient>
           </defs>
 
@@ -4856,60 +4910,108 @@ function AnimatedRevenueTrendChart({ series }) {
             const tickVal = Math.round(maxVal * r);
             return (
               <g key={r}>
-                <line x1={padLeft} x2={w - padRight} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray="4 4" strokeWidth="1" />
-                <text x={padLeft - 8} y={y + 3.5} textAnchor="end" fontSize="10" fontWeight="600" fill="#94a3b8">
+                <line x1={padLeft} x2={w - padRight} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray={r === 0 ? undefined : '4 4'} strokeWidth="1" />
+                <text x={padLeft - 8} y={y + 4} textAnchor="end" fontSize="11" fontWeight="600" fill="#94a3b8">
                   {formatCurrency(tickVal)}
                 </text>
               </g>
             );
           })}
 
-          {paidArea && (
-            <motion.path
-              d={paidArea}
-              fill="url(#saPaidAreaGrad)"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.6 }}
-            />
-          )}
-
-          <motion.path
-            d={toPath(billedPts)}
-            fill="none"
-            stroke="#3b82f6"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: 1 }}
-            transition={{ duration: 0.85, ease: 'easeOut' }}
-          />
-          <motion.path
-            d={toPath(paidPts)}
-            fill="none"
-            stroke="#10b981"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: 1 }}
-            transition={{ duration: 0.85, delay: 0.12, ease: 'easeOut' }}
-          />
-
-          {billedPts.map((pt, i) => (
-            <g key={pt.item.label} onMouseEnter={() => setHoveredIdx(i)} onMouseLeave={() => setHoveredIdx(null)} style={{ cursor: 'pointer' }}>
-              {hoveredIdx === i && (
-                <line x1={pt.x} x2={pt.x} y1={padTop} y2={h - padBottom} stroke="#94a3b8" strokeDasharray="3 3" strokeWidth="1" />
-              )}
-              <circle cx={pt.x} cy={pt.y} r="16" fill="transparent" />
-              <circle cx={pt.x} cy={pt.y} r={hoveredIdx === i ? 6 : 4} fill="#3b82f6" stroke="#ffffff" strokeWidth="2" />
-              <circle cx={paidPts[i].x} cy={paidPts[i].y} r={hoveredIdx === i ? 6 : 4} fill="#10b981" stroke="#ffffff" strokeWidth="2" />
-              <text x={pt.x} y={h - 6} textAnchor="middle" fontSize="10.5" fontWeight={hoveredIdx === i ? '700' : '600'} fill={hoveredIdx === i ? '#0f172a' : '#64748b'}>
-                {pt.item.label}
-              </text>
+          {isSinglePoint ? (
+            <g>
+              {singleBars.map((bar, idx) => {
+                const slotW = plotW / singleBars.length;
+                const barW = Math.min(76, slotW * 0.62);
+                const centerX = padLeft + slotW * idx + slotW / 2;
+                const barH = Math.max(bar.value > 0 ? 6 : 2, (bar.value / maxVal) * plotH);
+                const barY = h - padBottom - barH;
+                return (
+                  <g key={bar.key}>
+                    <motion.rect
+                      x={centerX - barW / 2}
+                      width={barW}
+                      rx={8}
+                      ry={8}
+                      fill={bar.grad}
+                      initial={{ y: h - padBottom, height: 0 }}
+                      animate={{ y: barY, height: barH }}
+                      transition={{ duration: 0.55, delay: idx * 0.08, ease: 'easeOut' }}
+                    />
+                    <text
+                      x={centerX}
+                      y={barY - 8}
+                      textAnchor="middle"
+                      fontSize="12.5"
+                      fontWeight="800"
+                      fill={bar.textColor}
+                    >
+                      {formatCurrency(bar.value)}
+                    </text>
+                    <text
+                      x={centerX}
+                      y={h - 8}
+                      textAnchor="middle"
+                      fontSize="12"
+                      fontWeight="700"
+                      fill="#475569"
+                    >
+                      {bar.label}
+                    </text>
+                  </g>
+                );
+              })}
             </g>
-          ))}
+          ) : (
+            <>
+              {paidArea && (
+                <motion.path
+                  d={paidArea}
+                  fill="url(#saPaidAreaGrad)"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.6 }}
+                />
+              )}
+
+              <motion.path
+                d={toPath(billedPts)}
+                fill="none"
+                stroke="#3b82f6"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.85, ease: 'easeOut' }}
+              />
+              <motion.path
+                d={toPath(paidPts)}
+                fill="none"
+                stroke="#10b981"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.85, delay: 0.12, ease: 'easeOut' }}
+              />
+
+              {billedPts.map((pt, i) => (
+                <g key={pt.item.label} onMouseEnter={() => setHoveredIdx(i)} onMouseLeave={() => setHoveredIdx(null)} style={{ cursor: 'pointer' }}>
+                  {hoveredIdx === i && (
+                    <line x1={pt.x} x2={pt.x} y1={padTop} y2={h - padBottom} stroke="#94a3b8" strokeDasharray="3 3" strokeWidth="1" />
+                  )}
+                  <circle cx={pt.x} cy={pt.y} r="16" fill="transparent" />
+                  <circle cx={pt.x} cy={pt.y} r={hoveredIdx === i ? 6 : 4} fill="#3b82f6" stroke="#ffffff" strokeWidth="2" />
+                  <circle cx={paidPts[i].x} cy={paidPts[i].y} r={hoveredIdx === i ? 6 : 4} fill="#10b981" stroke="#ffffff" strokeWidth="2" />
+                  <text x={pt.x} y={h - 6} textAnchor="middle" fontSize="10.5" fontWeight={hoveredIdx === i ? '700' : '600'} fill={hoveredIdx === i ? '#0f172a' : '#64748b'}>
+                    {pt.item.label}
+                  </text>
+                </g>
+              ))}
+            </>
+          )}
         </svg>
       </div>
 

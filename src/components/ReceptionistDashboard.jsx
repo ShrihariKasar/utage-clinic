@@ -1,0 +1,2612 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Download,
+  Eye,
+  IndianRupee,
+  LogOut,
+  Pencil,
+  Phone,
+  Plus,
+  Printer,
+  Receipt,
+  RefreshCw,
+  Search,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
+import logoImg from '../logo.png';
+import {
+  addPatientBill,
+  createPatient,
+  deletePatient,
+  fetchCenterPatients,
+  fetchPatientAccount,
+  payPatientBill,
+  updatePatientDetails,
+} from '../api/client';
+
+const SERVICE_PRESETS = [
+  { name: 'Neuro Consultation', price: 900 },
+  { name: 'Speech Therapy', price: 650 },
+  { name: 'Occupational Therapy', price: 700 },
+  { name: 'Behaviour Modification Therapy', price: 850 },
+  { name: 'ASD Developmental Assessment', price: 1500 },
+  { name: 'Physiotherapy Session', price: 600 },
+  { name: 'Early Intervention Session', price: 750 },
+  { name: 'Auditory (OAE) Screening', price: 500 },
+  { name: 'Developmental Follow-up', price: 500 },
+];
+
+const formatCurrency = (val) => {
+  const n = Number(val || 0);
+  return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+};
+
+export default function ReceptionistDashboard({ user, clinic, onLogout }) {
+  const [patients, setPatients] = useState([]);
+  const [appointments, setAppointments] = useState([]);
+  const [availableDoctors, setAvailableDoctors] = useState([]);
+  const [activeView, setActiveView] = useState('patients'); // 'patients' | 'appointments'
+  const [apptTypeFilter, setApptTypeFilter] = useState('all'); // 'all' | 'appointment' | 'consult' | 'tele_consult'
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'due' | 'settled'
+
+  const [showNewPatientModal, setShowNewPatientModal] = useState(false);
+  const [editingPatient, setEditingPatient] = useState(null);
+  const [deletingPatient, setDeletingPatient] = useState(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+  const [billingPatient, setBillingPatient] = useState(null);
+  const [toast, setToast] = useState('');
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3200);
+  };
+
+  const loadPatients = useCallback(async () => {
+    if (!clinic?.id) return;
+    setLoading(true);
+    setError('');
+    try {
+      const data = await fetchCenterPatients(clinic.id);
+      setPatients(data.patients || []);
+      setAppointments(data.appointments || []);
+      setAvailableDoctors(data.doctors || []);
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Failed to load center patients.');
+    } finally {
+      setLoading(false);
+    }
+  }, [clinic?.id]);
+
+  useEffect(() => {
+    loadPatients();
+  }, [loadPatients]);
+
+  const filteredPatients = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return patients.filter((p) => {
+      if (filterMode === 'due' && Number(p.total_due || 0) <= 0) return false;
+      if (filterMode === 'settled' && Number(p.total_due || 0) > 0) return false;
+      if (!q) return true;
+      return (
+        String(p.full_name || '').toLowerCase().includes(q) ||
+        String(p.patient_code || '').toLowerCase().includes(q) ||
+        String(p.phone || '').toLowerCase().includes(q) ||
+        String(p.guardian_name || '').toLowerCase().includes(q)
+      );
+    });
+  }, [patients, search, filterMode]);
+
+  const filteredAppointments = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return appointments.filter((a) => {
+      if (apptTypeFilter !== 'all' && a.category !== apptTypeFilter) return false;
+      if (!q) return true;
+      return (
+        String(a.patient_name || '').toLowerCase().includes(q) ||
+        String(a.patient_code || '').toLowerCase().includes(q) ||
+        String(a.patient_phone || '').toLowerCase().includes(q) ||
+        String(a.doctor_name || '').toLowerCase().includes(q) ||
+        String(a.chief_complaint || '').toLowerCase().includes(q)
+      );
+    });
+  }, [appointments, search, apptTypeFilter]);
+
+  const totals = useMemo(() => {
+    return patients.reduce(
+      (acc, p) => {
+        acc.count += 1;
+        acc.billed += Number(p.total_billed || 0);
+        acc.paid += Number(p.total_paid || 0);
+        acc.due += Number(p.total_due || 0);
+        return acc;
+      },
+      { count: 0, billed: 0, paid: 0, due: 0 }
+    );
+  }, [patients]);
+
+  const handlePatientCreated = (createdPayload, openBillsAfter) => {
+    const newPatient = createdPayload?.patient || createdPayload;
+    const newAppt = createdPayload?.appointment;
+    setPatients((prev) => [newPatient, ...prev]);
+    if (newAppt) {
+      setAppointments((prev) => [newAppt, ...prev]);
+    }
+    setShowNewPatientModal(false);
+    showToast(
+      newAppt
+        ? `Patient ${newPatient.full_name} registered & assigned to ${newAppt.doctor_name}.`
+        : `Patient ${newPatient.full_name} (${newPatient.patient_code}) registered.`
+    );
+    if (openBillsAfter) {
+      setBillingPatient(newPatient);
+    }
+  };
+
+  const handlePatientUpdated = (updatedAccount) => {
+    const p = updatedAccount?.patient;
+    if (p) {
+      setPatients((prev) =>
+        prev.map((item) =>
+          item.id === p.id
+            ? {
+                ...item,
+                ...p,
+              }
+            : item
+        )
+      );
+      showToast(`Updated ${p.full_name} (${p.patient_code}).`);
+    }
+    setEditingPatient(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingPatient) return;
+    setDeletingBusy(true);
+    setError('');
+    try {
+      await deletePatient(deletingPatient.id);
+      setPatients((prev) => prev.filter((item) => item.id !== deletingPatient.id));
+      setAppointments((prev) => prev.filter((a) => a.patient_id !== deletingPatient.id));
+      showToast(`Deleted patient ${deletingPatient.full_name} (${deletingPatient.patient_code}).`);
+      setDeletingPatient(null);
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Failed to delete patient.');
+    } finally {
+      setDeletingBusy(false);
+    }
+  };
+
+  const handleBillUpdated = (updatedAccount) => {
+    const summary = updatedAccount?.summary || updatedAccount?.billing_summary;
+    const pid = updatedAccount?.patient?.id;
+    const billsList = updatedAccount?.bills || [];
+    const totalBilled = summary
+      ? Number(summary.total_billed || 0)
+      : billsList.reduce((acc, b) => acc + Number(b.net_amount || 0), 0);
+    const totalPaid = summary
+      ? Number(summary.total_paid || 0)
+      : billsList.reduce((acc, b) => acc + Number(b.paid_amount || 0), 0);
+    const totalDue = summary
+      ? Number(summary.total_due || 0)
+      : Math.max(0, totalBilled - totalPaid);
+
+    if (pid) {
+      setPatients((prev) =>
+        prev.map((p) =>
+          p.id === pid
+            ? {
+                ...p,
+                total_billed: totalBilled,
+                total_paid: totalPaid,
+                total_due: totalDue,
+                bill_count: billsList.length,
+              }
+            : p
+        )
+      );
+      setAppointments((prev) =>
+        prev.map((a) =>
+          a.patient_id === pid
+            ? {
+                ...a,
+                total_billed: totalBilled,
+                total_paid: totalPaid,
+                total_due: totalDue,
+                bill_count: billsList.length,
+              }
+            : a
+        )
+      );
+      setBillingPatient((prev) =>
+        prev && prev.id === pid
+          ? {
+              ...prev,
+              total_billed: totalBilled,
+              total_paid: totalPaid,
+              total_due: totalDue,
+              bill_count: billsList.length,
+            }
+          : prev
+      );
+    }
+  };
+
+  return (
+    <div style={{ minHeight: '100vh', background: '#f1f5f9', display: 'flex', flexDirection: 'column' }}>
+      {/* Top Header */}
+      <header
+        style={{
+          background: 'linear-gradient(90deg, #1f2d52 0%, #0f4c5c 100%)',
+          color: '#ffffff',
+          padding: '10px 18px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          flexWrap: 'wrap',
+          position: 'sticky',
+          top: 0,
+          zIndex: 40,
+          boxShadow: '0 4px 16px rgba(15, 23, 42, 0.16)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 220px' }}>
+          <img
+            src={logoImg}
+            alt="KindleCare"
+            style={{ height: '34px', width: 'auto', objectFit: 'contain', flexShrink: 0 }}
+          />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '15px', fontWeight: 800, letterSpacing: '-0.01em' }}>
+                {clinic?.city ? `${clinic.city} — ` : ''}
+                {clinic?.name || 'Reception Desk'}
+              </span>
+              <span
+                style={{
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  background: 'rgba(16, 185, 129, 0.22)',
+                  color: '#6ee7b7',
+                  border: '1px solid rgba(110, 231, 183, 0.35)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Reception Desk
+              </span>
+            </div>
+            <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.75)', marginTop: '1px' }}>
+              {user?.full_name || user?.username} • Patient Registration &amp; Billing
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setShowNewPatientModal(true)}
+            style={{
+              height: '36px',
+              padding: '0 14px',
+              borderRadius: '9px',
+              border: 'none',
+              background: '#10b981',
+              color: '#ffffff',
+              fontSize: '12.5px',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              cursor: 'pointer',
+              boxShadow: '0 4px 12px rgba(16, 185, 129, 0.32)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <UserPlus size={15} />
+            New Patient Entry
+          </button>
+
+          <button
+            type="button"
+            onClick={loadPatients}
+            title="Refresh patient list"
+            style={{
+              height: '36px',
+              width: '36px',
+              borderRadius: '9px',
+              border: '1px solid rgba(255,255,255,0.28)',
+              background: 'rgba(255,255,255,0.1)',
+              color: '#ffffff',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <RefreshCw size={15} />
+          </button>
+
+          <button
+            type="button"
+            onClick={onLogout}
+            style={{
+              height: '36px',
+              padding: '0 12px',
+              borderRadius: '9px',
+              border: '1px solid rgba(255,255,255,0.28)',
+              background: 'rgba(255,255,255,0.1)',
+              color: '#ffffff',
+              fontSize: '12px',
+              fontWeight: 600,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <LogOut size={14} />
+            Sign Out
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main
+        style={{
+          width: '100%',
+          maxWidth: '1280px',
+          margin: '0 auto',
+          padding: '16px',
+          boxSizing: 'border-box',
+          display: 'grid',
+          gap: '14px',
+          flex: 1,
+          alignContent: 'start',
+        }}
+      >
+        {/* Summary KPI Strip */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
+            gap: '10px',
+          }}
+        >
+          <KpiCard
+            label="Center Patients"
+            value={String(totals.count)}
+            sub={clinic?.city || 'Assigned Center'}
+            icon={<Users size={18} color="#2563eb" />}
+            iconBg="#eff6ff"
+            accent="#1d4ed8"
+          />
+          <KpiCard
+            label="Total Billed"
+            value={formatCurrency(totals.billed)}
+            sub="All invoices"
+            icon={<Receipt size={18} color="#0f4c5c" />}
+            iconBg="#ecfeff"
+            accent="#0f4c5c"
+          />
+          <KpiCard
+            label="Collected"
+            value={formatCurrency(totals.paid)}
+            sub="Payments received"
+            icon={<CheckCircle2 size={18} color="#059669" />}
+            iconBg="#ecfdf5"
+            accent="#059669"
+          />
+          <KpiCard
+            label="Pending Due"
+            value={formatCurrency(totals.due)}
+            sub="Outstanding balance"
+            icon={<IndianRupee size={18} color="#d97706" />}
+            iconBg="#fffbeb"
+            accent="#b45309"
+          />
+        </div>
+
+        {/* Patients List Card */}
+        <section
+          style={{
+            background: '#ffffff',
+            borderRadius: '14px',
+            border: '1px solid #e2e8f0',
+            boxShadow: '0 6px 20px rgba(15, 23, 42, 0.04)',
+            overflow: 'hidden',
+          }}
+        >
+          {/* Toolbar */}
+          <div
+            style={{
+              padding: '14px 16px',
+              borderBottom: '1px solid #e2e8f0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('patients')}
+                  style={{
+                    height: '34px',
+                    padding: '0 13px',
+                    borderRadius: '9px',
+                    border: activeView === 'patients' ? '1px solid #1f2d52' : '1px solid #cbd5e1',
+                    background: activeView === 'patients' ? '#1f2d52' : '#ffffff',
+                    color: activeView === 'patients' ? '#ffffff' : '#334155',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Patients List ({filteredPatients.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('appointments')}
+                  style={{
+                    height: '34px',
+                    padding: '0 13px',
+                    borderRadius: '9px',
+                    border: activeView === 'appointments' ? '1px solid #0f4c5c' : '1px solid #cbd5e1',
+                    background: activeView === 'appointments' ? '#0f4c5c' : '#ffffff',
+                    color: activeView === 'appointments' ? '#ffffff' : '#334155',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Appointments &amp; Consultations ({filteredAppointments.length})
+                </button>
+              </div>
+              <div style={{ fontSize: '12px', color: '#64748b' }}>
+                {activeView === 'patients'
+                  ? `Showing patients registered at ${clinic?.name}`
+                  : `Appointments, consultations & tele-consults created by doctors at ${clinic?.name}`}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: '1 1 280px', justifyContent: 'flex-end' }}>
+              <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: '320px', minWidth: '160px' }}>
+                <Search
+                  size={15}
+                  color="#64748b"
+                  style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+                />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={activeView === 'patients' ? 'Search name, UHID, phone...' : 'Search patient, doctor, purpose...'}
+                  style={{
+                    width: '100%',
+                    height: '36px',
+                    padding: '0 10px 0 32px',
+                    borderRadius: '9px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '13px',
+                    color: '#0f172a',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+
+              {activeView === 'patients' ? (
+                <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '9px', gap: '3px' }}>
+                  {[
+                    { key: 'all', label: 'All' },
+                    { key: 'due', label: 'Due' },
+                    { key: 'settled', label: 'Settled' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setFilterMode(tab.key)}
+                      style={{
+                        height: '30px',
+                        padding: '0 10px',
+                        borderRadius: '7px',
+                        border: 'none',
+                        background: filterMode === tab.key ? '#1f2d52' : 'transparent',
+                        color: filterMode === tab.key ? '#ffffff' : '#475569',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '9px', gap: '3px', flexWrap: 'wrap' }}>
+                  {[
+                    { key: 'all', label: 'All' },
+                    { key: 'appointment', label: 'Appts' },
+                    { key: 'consult', label: 'Consults' },
+                    { key: 'tele_consult', label: 'Tele' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setApptTypeFilter(tab.key)}
+                      style={{
+                        height: '30px',
+                        padding: '0 10px',
+                        borderRadius: '7px',
+                        border: 'none',
+                        background: apptTypeFilter === tab.key ? '#0f4c5c' : 'transparent',
+                        color: apptTypeFilter === tab.key ? '#ffffff' : '#475569',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {error && (
+            <div style={{ padding: '12px 16px', background: '#fef2f2', color: '#b91c1c', fontSize: '13px', fontWeight: 600 }}>
+              {error}
+            </div>
+          )}
+
+          {loading ? (
+            <div style={{ padding: '36px', textAlign: 'center', color: '#64748b', fontSize: '13.5px' }}>
+              Loading center records...
+            </div>
+          ) : activeView === 'appointments' ? (
+            filteredAppointments.length === 0 ? (
+              <div style={{ padding: '38px 16px', textAlign: 'center', color: '#64748b' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: '#334155' }}>No appointments or consultations found</div>
+                <div style={{ fontSize: '12.5px', marginTop: '4px' }}>
+                  Appointments and consultations created by doctors for this center will appear here.
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="rx-table-desktop" style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569', fontSize: '11.5px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                        <th style={{ padding: '10px 14px' }}>Date / Time</th>
+                        <th style={{ padding: '10px 14px' }}>Patient</th>
+                        <th style={{ padding: '10px 14px' }}>Doctor</th>
+                        <th style={{ padding: '10px 14px' }}>Type / Purpose</th>
+                        <th style={{ padding: '10px 14px' }}>Status</th>
+                        <th style={{ padding: '10px 14px', textAlign: 'right' }}>Due</th>
+                        <th style={{ padding: '10px 14px', textAlign: 'right' }}>Bills</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredAppointments.map((a) => {
+                        const due = Number(a.total_due || 0);
+                        const matchedPatient = patients.find((p) => p.id === a.patient_id) || {
+                          id: a.patient_id,
+                          patient_code: a.patient_code,
+                          full_name: a.patient_name,
+                          phone: a.patient_phone,
+                          age: a.patient_age,
+                          age_unit: a.patient_age_unit,
+                          gender: a.patient_gender,
+                          total_billed: a.total_billed,
+                          total_paid: a.total_paid,
+                          total_due: a.total_due,
+                        };
+                        return (
+                          <tr key={a.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '11px 14px', whiteSpace: 'nowrap' }}>
+                              <div style={{ fontWeight: 700, color: '#0f172a' }}>{a.scheduled_date}</div>
+                              <div style={{ fontSize: '11.5px', color: '#64748b' }}>{a.scheduled_time || '--:--'}</div>
+                            </td>
+                            <td style={{ padding: '11px 14px' }}>
+                              <div style={{ fontWeight: 700, color: '#0f172a' }}>{a.patient_name}</div>
+                              <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                                {a.patient_code} • {a.patient_phone}
+                              </div>
+                            </td>
+                            <td style={{ padding: '11px 14px', fontWeight: 600, color: '#1e293b', whiteSpace: 'nowrap' }}>
+                              {a.doctor_name || 'Center Doctor'}
+                            </td>
+                            <td style={{ padding: '11px 14px' }}>
+                              <span
+                                style={{
+                                  display: 'inline-block',
+                                  padding: '2px 7px',
+                                  borderRadius: '999px',
+                                  fontSize: '10.5px',
+                                  fontWeight: 700,
+                                  background:
+                                    a.category === 'consult'
+                                      ? '#ede9fe'
+                                      : a.category === 'tele_consult'
+                                      ? '#e0f2fe'
+                                      : '#f1f5f9',
+                                  color:
+                                    a.category === 'consult'
+                                      ? '#6d28d9'
+                                      : a.category === 'tele_consult'
+                                      ? '#0369a1'
+                                      : '#334155',
+                                }}
+                              >
+                                {a.category_label}
+                              </span>
+                              {a.chief_complaint && (
+                                <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '3px' }}>
+                                  {a.chief_complaint}
+                                </div>
+                              )}
+                            </td>
+                            <td style={{ padding: '11px 14px', whiteSpace: 'nowrap' }}>
+                              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#0f4c5c' }}>
+                                {a.status_label}
+                              </span>
+                            </td>
+                            <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                              <span
+                                style={{
+                                  display: 'inline-block',
+                                  padding: '2px 8px',
+                                  borderRadius: '999px',
+                                  fontSize: '11.5px',
+                                  fontWeight: 700,
+                                  background: due > 0 ? '#fef3c7' : '#dcfce7',
+                                  color: due > 0 ? '#b45309' : '#15803d',
+                                }}
+                              >
+                                {due > 0 ? formatCurrency(due) : 'Settled'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                              <button
+                                type="button"
+                                onClick={() => setBillingPatient(matchedPatient)}
+                                style={{
+                                  height: '32px',
+                                  padding: '0 11px',
+                                  borderRadius: '8px',
+                                  border: 'none',
+                                  background: '#1f2d52',
+                                  color: '#ffffff',
+                                  fontSize: '12px',
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Receipt size={13} />
+                                Add / View Bills
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="rx-cards-mobile" style={{ display: 'none', padding: '10px', gap: '10px' }}>
+                  {filteredAppointments.map((a) => {
+                    const due = Number(a.total_due || 0);
+                    const matchedPatient = patients.find((p) => p.id === a.patient_id) || {
+                      id: a.patient_id,
+                      patient_code: a.patient_code,
+                      full_name: a.patient_name,
+                      phone: a.patient_phone,
+                      age: a.patient_age,
+                      age_unit: a.patient_age_unit,
+                      gender: a.patient_gender,
+                      total_billed: a.total_billed,
+                      total_paid: a.total_paid,
+                      total_due: a.total_due,
+                    };
+                    return (
+                      <div
+                        key={a.id}
+                        style={{
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '12px',
+                          padding: '12px',
+                          background: '#ffffff',
+                          display: 'grid',
+                          gap: '7px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>
+                              <span style={{ color: '#0f4c5c', marginRight: '6px' }}>[{a.patient_code}]</span>
+                              {a.patient_name}
+                            </div>
+                            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                              {a.scheduled_date} {a.scheduled_time} • {a.doctor_name || 'Center Doctor'}
+                            </div>
+                          </div>
+                          <span
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              background: due > 0 ? '#fef3c7' : '#dcfce7',
+                              color: due > 0 ? '#b45309' : '#15803d',
+                              whiteSpace: 'nowrap',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {due > 0 ? `Due ${formatCurrency(due)}` : 'Settled'}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#334155' }}>
+                          <strong>{a.category_label}</strong> • {a.status_label}
+                          {a.chief_complaint ? ` — ${a.chief_complaint}` : ''}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setBillingPatient(matchedPatient)}
+                          style={{
+                            width: '100%',
+                            height: '34px',
+                            borderRadius: '9px',
+                            border: 'none',
+                            background: '#1f2d52',
+                            color: '#ffffff',
+                            fontSize: '12.5px',
+                            fontWeight: 700,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Receipt size={14} />
+                          Add / View Bills
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )
+          ) : filteredPatients.length === 0 ? (
+            <div style={{ padding: '38px 16px', textAlign: 'center', color: '#64748b' }}>
+              <div style={{ fontSize: '14px', fontWeight: 700, color: '#334155' }}>No patients found</div>
+              <div style={{ fontSize: '12.5px', marginTop: '4px' }}>
+                Click <strong>New Patient Entry</strong> to register a patient for this center.
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table */}
+              <div className="rx-table-desktop" style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                  <thead>
+                    <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569', fontSize: '11.5px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                      <th style={{ padding: '10px 14px' }}>UHID</th>
+                      <th style={{ padding: '10px 14px' }}>Patient Name</th>
+                      <th style={{ padding: '10px 14px' }}>Age / Gender</th>
+                      <th style={{ padding: '10px 14px' }}>Phone</th>
+                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Billed</th>
+                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Paid</th>
+                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Due</th>
+                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredPatients.map((p) => {
+                      const due = Number(p.total_due || 0);
+                      return (
+                        <tr key={p.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                          <td style={{ padding: '11px 14px', fontWeight: 700, color: '#0f4c5c', whiteSpace: 'nowrap' }}>
+                            {p.patient_code}
+                          </td>
+                          <td style={{ padding: '11px 14px' }}>
+                            <div style={{ fontWeight: 700, color: '#0f172a' }}>
+                              {p.salutation ? `${p.salutation} ` : ''}
+                              {p.full_name}
+                            </div>
+                            {p.guardian_name && (
+                              <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                                Guardian: {p.guardian_name}
+                              </div>
+                            )}
+                            {p.latest_appointment && (
+                              <div style={{ fontSize: '11px', color: '#0f4c5c', marginTop: '2px', fontWeight: 600 }}>
+                                {p.latest_appointment.category_label}
+                                {p.latest_appointment.doctor_name ? ` • ${p.latest_appointment.doctor_name}` : ''}
+                                {p.latest_appointment.scheduled_date ? ` (${p.latest_appointment.scheduled_date})` : ''}
+                              </div>
+                            )}
+                          </td>
+                          <td style={{ padding: '11px 14px', color: '#334155', whiteSpace: 'nowrap' }}>
+                            {p.age} {p.age_unit || 'Years'} • {p.gender}
+                          </td>
+                          <td style={{ padding: '11px 14px', color: '#334155', whiteSpace: 'nowrap' }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                              <Phone size={13} color="#64748b" />
+                              {p.phone}
+                            </span>
+                          </td>
+                          <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                            {formatCurrency(p.total_billed)}
+                          </td>
+                          <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 700, color: '#059669', whiteSpace: 'nowrap' }}>
+                            {formatCurrency(p.total_paid)}
+                          </td>
+                          <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                fontSize: '11.5px',
+                                fontWeight: 700,
+                                background: due > 0 ? '#fef3c7' : '#dcfce7',
+                                color: due > 0 ? '#b45309' : '#15803d',
+                              }}
+                            >
+                              {due > 0 ? formatCurrency(due) : 'Settled'}
+                            </span>
+                          </td>
+                          <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                              <button
+                                type="button"
+                                onClick={() => setBillingPatient(p)}
+                                style={{
+                                  height: '32px',
+                                  padding: '0 11px',
+                                  borderRadius: '8px',
+                                  border: 'none',
+                                  background: '#1f2d52',
+                                  color: '#ffffff',
+                                  fontSize: '12px',
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Receipt size={13} />
+                                Add / View Bills
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingPatient(p)}
+                                title="Edit patient"
+                                aria-label="Edit patient"
+                                style={{
+                                  height: '32px',
+                                  width: '32px',
+                                  borderRadius: '8px',
+                                  border: '1px solid #cbd5e1',
+                                  background: '#ffffff',
+                                  color: '#1e293b',
+                                  display: 'grid',
+                                  placeItems: 'center',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Pencil size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeletingPatient(p)}
+                                title="Delete patient"
+                                aria-label="Delete patient"
+                                style={{
+                                  height: '32px',
+                                  width: '32px',
+                                  borderRadius: '8px',
+                                  border: '1px solid #fecaca',
+                                  background: '#fef2f2',
+                                  color: '#dc2626',
+                                  display: 'grid',
+                                  placeItems: 'center',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="rx-cards-mobile" style={{ display: 'none', padding: '10px', gap: '10px' }}>
+                {filteredPatients.map((p) => {
+                  const due = Number(p.total_due || 0);
+                  return (
+                    <div
+                      key={p.id}
+                      style={{
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '12px',
+                        padding: '12px',
+                        background: '#ffffff',
+                        display: 'grid',
+                        gap: '8px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', wordBreak: 'break-word' }}>
+                            <span style={{ color: '#0f4c5c', marginRight: '6px' }}>[{p.patient_code}]</span>
+                            {p.salutation ? `${p.salutation} ` : ''}
+                            {p.full_name}
+                          </div>
+                          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                            {p.age} {p.age_unit || 'Years'} • {p.gender} • {p.phone}
+                          </div>
+                        </div>
+                        <span
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            background: due > 0 ? '#fef3c7' : '#dcfce7',
+                            color: due > 0 ? '#b45309' : '#15803d',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {due > 0 ? `Due ${formatCurrency(due)}` : 'Settled'}
+                        </span>
+                      </div>
+
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(3, 1fr)',
+                          gap: '6px',
+                          background: '#f8fafc',
+                          padding: '7px 8px',
+                          borderRadius: '8px',
+                          fontSize: '11.5px',
+                        }}
+                      >
+                        <div>
+                          <div style={{ color: '#64748b', fontSize: '10.5px' }}>Billed</div>
+                          <div style={{ fontWeight: 700, color: '#0f172a' }}>{formatCurrency(p.total_billed)}</div>
+                        </div>
+                        <div>
+                          <div style={{ color: '#64748b', fontSize: '10.5px' }}>Paid</div>
+                          <div style={{ fontWeight: 700, color: '#059669' }}>{formatCurrency(p.total_paid)}</div>
+                        </div>
+                        <div>
+                          <div style={{ color: '#64748b', fontSize: '10.5px' }}>Due</div>
+                          <div style={{ fontWeight: 700, color: due > 0 ? '#b45309' : '#15803d' }}>
+                            {formatCurrency(due)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <button
+                          type="button"
+                          onClick={() => setBillingPatient(p)}
+                          style={{
+                            flex: 1,
+                            height: '36px',
+                            borderRadius: '9px',
+                            border: 'none',
+                            background: '#1f2d52',
+                            color: '#ffffff',
+                            fontSize: '12.5px',
+                            fontWeight: 700,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Receipt size={14} />
+                          Bills ({p.bill_count || 0})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingPatient(p)}
+                          title="Edit patient"
+                          style={{
+                            height: '36px',
+                            width: '36px',
+                            borderRadius: '9px',
+                            border: '1px solid #cbd5e1',
+                            background: '#ffffff',
+                            color: '#1e293b',
+                            display: 'grid',
+                            placeItems: 'center',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeletingPatient(p)}
+                          title="Delete patient"
+                          style={{
+                            height: '36px',
+                            width: '36px',
+                            borderRadius: '9px',
+                            border: '1px solid #fecaca',
+                            background: '#fef2f2',
+                            color: '#dc2626',
+                            display: 'grid',
+                            placeItems: 'center',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </section>
+      </main>
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '18px',
+            right: '18px',
+            background: '#0f172a',
+            color: '#ffffff',
+            padding: '10px 16px',
+            borderRadius: '10px',
+            fontSize: '12.5px',
+            fontWeight: 600,
+            boxShadow: '0 12px 30px rgba(15, 23, 42, 0.25)',
+            zIndex: 90,
+          }}
+        >
+          {toast}
+        </div>
+      )}
+
+      {/* New / Edit Patient Entry Modal */}
+      {(showNewPatientModal || editingPatient) && (
+        <ReceptionNewPatientModal
+          clinic={clinic}
+          doctors={availableDoctors}
+          initialPatient={editingPatient}
+          onClose={() => {
+            setShowNewPatientModal(false);
+            setEditingPatient(null);
+          }}
+          onCreated={handlePatientCreated}
+          onUpdated={handlePatientUpdated}
+        />
+      )}
+
+      {/* Delete Patient Confirmation Modal */}
+      {deletingPatient && (
+        <div
+          onClick={() => !deletingBusy && setDeletingPatient(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.56)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '14px',
+            zIndex: 85,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '400px',
+              background: '#ffffff',
+              borderRadius: '14px',
+              padding: '18px',
+              boxShadow: '0 24px 60px rgba(15, 23, 42, 0.3)',
+              display: 'grid',
+              gap: '12px',
+            }}
+          >
+            <div style={{ fontSize: '15.5px', fontWeight: 800, color: '#0f172a' }}>Delete Patient?</div>
+            <div style={{ fontSize: '13px', color: '#475569', lineHeight: 1.5 }}>
+              Are you sure you want to delete{' '}
+              <strong>
+                {deletingPatient.salutation ? `${deletingPatient.salutation} ` : ''}
+                {deletingPatient.full_name}
+              </strong>{' '}
+              ({deletingPatient.patient_code})? This will also remove their bills and cannot be undone.
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+              <button
+                type="button"
+                disabled={deletingBusy}
+                onClick={() => setDeletingPatient(null)}
+                style={{
+                  height: '34px',
+                  padding: '0 14px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#334155',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingBusy}
+                onClick={handleConfirmDelete}
+                style={{
+                  height: '34px',
+                  padding: '0 14px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: '#dc2626',
+                  color: '#ffffff',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: deletingBusy ? 'wait' : 'pointer',
+                }}
+              >
+                {deletingBusy ? 'Deleting...' : 'Delete Patient'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Patient Bills Modal */}
+      {billingPatient && (
+        <PatientBillsModal
+          patient={billingPatient}
+          clinic={clinic}
+          onClose={() => setBillingPatient(null)}
+          onUpdated={handleBillUpdated}
+          onToast={showToast}
+        />
+      )}
+    </div>
+  );
+}
+
+function KpiCard({ label, value, sub, icon, iconBg, accent }) {
+  return (
+    <div
+      style={{
+        background: '#ffffff',
+        borderRadius: '12px',
+        border: '1px solid #e2e8f0',
+        padding: '12px 14px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '10px',
+        boxShadow: '0 4px 12px rgba(15, 23, 42, 0.03)',
+      }}
+    >
+      <div>
+        <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#64748b' }}>{label}</div>
+        <div style={{ fontSize: '20px', fontWeight: 800, color: accent || '#0f172a', marginTop: '2px' }}>
+          {value}
+        </div>
+        <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '1px' }}>{sub}</div>
+      </div>
+      <div
+        style={{
+          width: '38px',
+          height: '38px',
+          borderRadius: '10px',
+          background: iconBg,
+          display: 'grid',
+          placeItems: 'center',
+          flexShrink: 0,
+        }}
+      >
+        {icon}
+      </div>
+    </div>
+  );
+}
+
+function ReceptionNewPatientModal({ clinic, doctors = [], initialPatient, onClose, onCreated, onUpdated }) {
+  const isEdit = Boolean(initialPatient);
+  const [salutation, setSalutation] = useState(initialPatient?.salutation || 'Mr.');
+  const [fullName, setFullName] = useState(initialPatient?.full_name || '');
+  const [phone, setPhone] = useState(initialPatient?.phone || '');
+  const [gender, setGender] = useState(initialPatient?.gender || 'Male');
+  const [dob, setDob] = useState(initialPatient?.date_of_birth || '');
+  const [age, setAge] = useState(
+    initialPatient?.age !== undefined && initialPatient?.age !== null ? String(initialPatient.age) : ''
+  );
+  const [ageUnit, setAgeUnit] = useState(initialPatient?.age_unit || 'Years');
+  const [guardianName, setGuardianName] = useState(initialPatient?.guardian_name || '');
+  const [city, setCity] = useState(initialPatient?.city || clinic?.city || '');
+  const [address, setAddress] = useState(initialPatient?.address || '');
+  const [pinCode, setPinCode] = useState(initialPatient?.pin_code || '');
+  const [email, setEmail] = useState(initialPatient?.email || '');
+  const [doctorId, setDoctorId] = useState('');
+  const [visitCategory, setVisitCategory] = useState('appointment');
+  const [dpdpConsent, setDpdpConsent] = useState(initialPatient?.dpdp_consent_given ?? true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleDobChange = (nextDob) => {
+    setDob(nextDob);
+    if (!nextDob) return;
+    const [y, m, d] = nextDob.split('-').map(Number);
+    if (!y || !m || !d) return;
+    const birth = new Date(y, m - 1, d);
+    const today = new Date();
+    if (birth > today) return;
+    let years = today.getFullYear() - birth.getFullYear();
+    const mDiff = today.getMonth() - birth.getMonth();
+    if (mDiff < 0 || (mDiff === 0 && today.getDate() < birth.getDate())) years -= 1;
+    if (years >= 1) {
+      setAge(String(years));
+      setAgeUnit('Years');
+      return;
+    }
+    let months = (today.getFullYear() - birth.getFullYear()) * 12 + (today.getMonth() - birth.getMonth());
+    if (today.getDate() < birth.getDate()) months -= 1;
+    if (months >= 1) {
+      setAge(String(months));
+      setAgeUnit('Months');
+      return;
+    }
+    const days = Math.max(0, Math.floor((today - birth) / (1000 * 60 * 60 * 24)));
+    setAge(String(days));
+    setAgeUnit('Days');
+  };
+
+  const handleSubmit = async (openBillsAfter) => {
+    if (!fullName.trim()) {
+      setError('Please enter patient full name.');
+      return;
+    }
+    if (!phone.trim()) {
+      setError('Please enter phone number.');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      const payload = {
+        clinic_id: clinic.id,
+        salutation,
+        full_name: fullName.trim(),
+        phone: phone.trim(),
+        gender,
+        date_of_birth: dob || null,
+        age: age === '' ? 0 : Number(age),
+        age_unit: ageUnit,
+        guardian_name: guardianName.trim(),
+        city: city.trim(),
+        address: address.trim(),
+        pin_code: pinCode.trim(),
+        email: email.trim(),
+        dpdp_consent_given: dpdpConsent,
+        ...(doctorId && !isEdit ? { doctor_id: Number(doctorId), visit_category: visitCategory } : {}),
+      };
+      if (isEdit) {
+        const updatedAccount = await updatePatientDetails(initialPatient.id, payload);
+        onUpdated(updatedAccount);
+      } else {
+        const created = await createPatient(payload);
+        onCreated(created, openBillsAfter);
+      }
+    } catch (err) {
+      setError(err?.response?.data?.detail || (isEdit ? 'Failed to update patient.' : 'Failed to register patient.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(15, 23, 42, 0.56)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '12px',
+        boxSizing: 'border-box',
+        zIndex: 75,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '760px',
+          maxHeight: '92vh',
+          background: '#ffffff',
+          borderRadius: '14px',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          boxShadow: '0 24px 60px rgba(15, 23, 42, 0.3)',
+        }}
+      >
+        <div
+          style={{
+            padding: '14px 18px',
+            background: 'linear-gradient(90deg, #1f2d52, #0f4c5c)',
+            color: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '15.5px', fontWeight: 800 }}>
+              {isEdit ? `Edit Patient (${initialPatient.patient_code})` : 'New Patient Entry'}
+            </div>
+            <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.78)' }}>
+              {isEdit ? `Update details at ${clinic?.name}` : `Register patient at ${clinic?.name}`}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              border: 'none',
+              background: 'rgba(255,255,255,0.16)',
+              color: '#ffffff',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div style={{ padding: '16px 18px', overflowY: 'auto', display: 'grid', gap: '12px' }}>
+          {error && (
+            <div style={{ padding: '9px 12px', borderRadius: '8px', background: '#fef2f2', color: '#b91c1c', fontSize: '12.5px', fontWeight: 600 }}>
+              {error}
+            </div>
+          )}
+
+          <div
+            className="sa-inline-form-grid"
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}
+          >
+            <div>
+              <label style={labelStyle}>Salutation &amp; Full Name *</label>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <select
+                  value={salutation}
+                  onChange={(e) => setSalutation(e.target.value)}
+                  style={{ ...inputStyle, width: '88px', flexShrink: 0 }}
+                >
+                  <option value="Mr.">Mr.</option>
+                  <option value="Mrs.">Mrs.</option>
+                  <option value="Ms.">Ms.</option>
+                  <option value="Master">Master</option>
+                  <option value="Miss">Miss</option>
+                  <option value="Baby">Baby</option>
+                </select>
+                <input
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Enter patient full name"
+                  style={{ ...inputStyle, flex: 1, minWidth: 0 }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={labelStyle}>Phone Number *</label>
+              <input
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="10-digit mobile number"
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>Gender</label>
+              <select value={gender} onChange={(e) => setGender(e.target.value)} style={inputStyle}>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div>
+              <label style={labelStyle}>Date of Birth</label>
+              <input
+                type="date"
+                value={dob}
+                onChange={(e) => handleDobChange(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>Age</label>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <input
+                  type="number"
+                  min="0"
+                  value={age}
+                  onChange={(e) => setAge(e.target.value)}
+                  placeholder="Age"
+                  style={{ ...inputStyle, flex: 1, minWidth: 0 }}
+                />
+                <select
+                  value={ageUnit}
+                  onChange={(e) => setAgeUnit(e.target.value)}
+                  style={{ ...inputStyle, width: '100px', flexShrink: 0 }}
+                >
+                  <option value="Years">Years</option>
+                  <option value="Months">Months</option>
+                  <option value="Days">Days</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label style={labelStyle}>Parent / Guardian Name</label>
+              <input
+                value={guardianName}
+                onChange={(e) => setGuardianName(e.target.value)}
+                placeholder="Optional guardian name"
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>City</label>
+              <input
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="City"
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>Pin Code</label>
+              <input
+                value={pinCode}
+                onChange={(e) => setPinCode(e.target.value)}
+                placeholder="Pin code"
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>Address</label>
+              <input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Street / Locality"
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>Email (Optional)</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="patient@example.com"
+                style={inputStyle}
+              />
+            </div>
+
+            {!isEdit && (
+              <>
+                <div>
+                  <label style={labelStyle}>Assign to Available Doctor</label>
+                  <select
+                    value={doctorId}
+                    onChange={(e) => setDoctorId(e.target.value)}
+                    style={inputStyle}
+                  >
+                    <option value="">-- Register Only (No Doctor Assigned) --</option>
+                    {doctors.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.full_name} {d.department ? `(${d.department})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Visit Type</label>
+                  <select
+                    value={visitCategory}
+                    onChange={(e) => setVisitCategory(e.target.value)}
+                    disabled={!doctorId}
+                    style={{
+                      ...inputStyle,
+                      background: doctorId ? '#ffffff' : '#f1f5f9',
+                      color: doctorId ? '#0f172a' : '#94a3b8',
+                    }}
+                  >
+                    <option value="appointment">Appointment</option>
+                    <option value="consult">Consultation</option>
+                    <option value="tele_consult">Tele Consult</option>
+                  </select>
+                </div>
+              </>
+            )}
+          </div>
+
+          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#475569', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={dpdpConsent}
+              onChange={(e) => setDpdpConsent(e.target.checked)}
+            />
+            Patient / Guardian consent recorded as per DPDP Act 2023
+          </label>
+        </div>
+
+        <div
+          style={{
+            padding: '12px 18px',
+            borderTop: '1px solid #e2e8f0',
+            background: '#f8fafc',
+            display: 'flex',
+            justifyContent: 'flex-end',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              height: '36px',
+              padding: '0 14px',
+              borderRadius: '8px',
+              border: '1px solid #cbd5e1',
+              background: '#ffffff',
+              color: '#334155',
+              fontSize: '12.5px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => handleSubmit(false)}
+            style={{
+              height: '36px',
+              padding: '0 14px',
+              borderRadius: '8px',
+              border: 'none',
+              background: '#1f2d52',
+              color: '#ffffff',
+              fontSize: '12.5px',
+              fontWeight: 700,
+              cursor: submitting ? 'wait' : 'pointer',
+            }}
+          >
+            {submitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Save Patient'}
+          </button>
+          {!isEdit && (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => handleSubmit(true)}
+              style={{
+                height: '36px',
+                padding: '0 14px',
+                borderRadius: '8px',
+                border: 'none',
+                background: '#10b981',
+                color: '#ffffff',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                cursor: submitting ? 'wait' : 'pointer',
+              }}
+            >
+              <Receipt size={14} />
+              Save &amp; Add Bill
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
+  const [account, setAccount] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [payingBillId, setPayingBillId] = useState(null);
+  const [showCombinedPreview, setShowCombinedPreview] = useState(false);
+  const [error, setError] = useState('');
+
+  const [serviceName, setServiceName] = useState(SERVICE_PRESETS[0].name);
+  const [customService, setCustomService] = useState('');
+  const [unitPrice, setUnitPrice] = useState(String(SERVICE_PRESETS[0].price));
+  const [discount, setDiscount] = useState('0');
+  const [paidAmount, setPaidAmount] = useState(String(SERVICE_PRESETS[0].price));
+  const [paymentMode, setPaymentMode] = useState('Cash');
+  const [notes, setNotes] = useState('');
+
+  const loadAccount = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await fetchPatientAccount(patient.id);
+      setAccount(data);
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Failed to load patient bills.');
+    } finally {
+      setLoading(false);
+    }
+  }, [patient.id]);
+
+  useEffect(() => {
+    loadAccount();
+  }, [loadAccount]);
+
+  const handlePresetChange = (val) => {
+    setServiceName(val);
+    const preset = SERVICE_PRESETS.find((s) => s.name === val);
+    if (preset) {
+      setUnitPrice(String(preset.price));
+      setDiscount('0');
+      setPaidAmount(String(preset.price));
+    }
+  };
+
+  const netCalc = Math.max(0, Number(unitPrice || 0) - Number(discount || 0));
+  const dueCalc = Math.max(0, netCalc - Number(paidAmount || 0));
+
+  const handleAddBill = async (e) => {
+    e.preventDefault();
+    const finalService = serviceName === '__custom__' ? customService.trim() : serviceName.trim();
+    if (!finalService) {
+      setError('Please enter a service name.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const modeTag = paymentMode ? `Mode: ${paymentMode}` : '';
+      const combinedNotes = [modeTag, notes.trim()].filter(Boolean).join(' • ');
+      const updated = await addPatientBill(patient.id, {
+        service_name: finalService,
+        unit_price: Number(unitPrice || 0),
+        discount: Number(discount || 0),
+        paid_amount: Number(paidAmount || 0),
+        notes: combinedNotes,
+      });
+      setAccount(updated);
+      onUpdated(updated);
+      setNotes('');
+      onToast(`Bill added for ${patient.full_name}.`);
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Failed to add bill.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCollectDue = async (bill) => {
+    setPayingBillId(bill.id);
+    setError('');
+    try {
+      const updated = await payPatientBill(patient.id, bill.id);
+      setAccount(updated);
+      onUpdated(updated);
+      onToast(`Bill ${bill.bill_number} marked as PAID.`);
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Failed to record payment.');
+    } finally {
+      setPayingBillId(null);
+    }
+  };
+
+  const handlePrintReceipt = (bill) => {
+    const win = window.open('', '_blank', 'width=640,height=720');
+    if (!win) return;
+    const due = Math.max(0, Number(bill.net_amount || 0) - Number(bill.paid_amount || 0));
+    win.document.write(`
+      <html>
+        <head>
+          <title>Receipt ${bill.bill_number}</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 28px; color: #0f172a; }
+            .head { border-bottom: 2px solid #0f4c5c; padding-bottom: 12px; margin-bottom: 18px; }
+            .title { font-size: 18px; font-weight: 800; color: #1f2d52; }
+            .sub { font-size: 12px; color: #475569; margin-top: 3px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+            th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 13px; }
+            th { background: #f1f5f9; }
+            .right { text-align: right; }
+            .foot { margin-top: 28px; font-size: 11.5px; color: #64748b; }
+          </style>
+        </head>
+        <body>
+          <div class="head">
+            <div class="title">${clinic?.name || 'KindleCare Clinic'}</div>
+            <div class="sub">${clinic?.address || ''}</div>
+          </div>
+          <div><strong>Receipt No:</strong> ${bill.bill_number} &nbsp;|&nbsp; <strong>Date:</strong> ${bill.bill_date}</div>
+          <div style="margin-top:6px;"><strong>Patient:</strong> ${patient.full_name} (${patient.patient_code}) &nbsp;|&nbsp; <strong>Phone:</strong> ${patient.phone}</div>
+          <table>
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th class="right">Unit Price</th>
+                <th class="right">Discount</th>
+                <th class="right">Net Amount</th>
+                <th class="right">Paid</th>
+                <th class="right">Due</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>${bill.service_name}</td>
+                <td class="right">₹${Number(bill.unit_price || 0).toLocaleString('en-IN')}</td>
+                <td class="right">₹${Number(bill.discount || 0).toLocaleString('en-IN')}</td>
+                <td class="right">₹${Number(bill.net_amount || 0).toLocaleString('en-IN')}</td>
+                <td class="right">₹${Number(bill.paid_amount || 0).toLocaleString('en-IN')}</td>
+                <td class="right">₹${due.toLocaleString('en-IN')}</td>
+              </tr>
+            </tbody>
+          </table>
+          ${bill.notes ? `<div style="margin-top:12px;font-size:12.5px;"><strong>Notes:</strong> ${bill.notes}</div>` : ''}
+          <div class="foot">Generated by KindleCare Reception Desk • Status: <strong>${String(bill.status || '').toUpperCase()}</strong></div>
+          <script>window.onload = function() { window.print(); };</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  };
+
+  const buildCombinedInvoiceHtml = (autoPrint = false) => {
+    const todayStr = new Date().toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const fullPatientName = `${patient.salutation ? `${patient.salutation} ` : ''}${patient.full_name || ''}`.trim();
+    const totalUnit = bills.reduce((acc, b) => acc + Number(b.unit_price || 0), 0);
+    const totalDisc = bills.reduce((acc, b) => acc + Number(b.discount || 0), 0);
+    const totalNet = bills.reduce((acc, b) => acc + Number(b.net_amount || 0), 0);
+    const totalPaidVal = bills.reduce((acc, b) => acc + Number(b.paid_amount || 0), 0);
+    const totalDueVal = Math.max(0, totalNet - totalPaidVal);
+
+    const rowsHtml = bills
+      .map((b, idx) => {
+        const due = Math.max(0, Number(b.net_amount || 0) - Number(b.paid_amount || 0));
+        const st = due <= 0 ? 'PAID' : String(b.status || 'DUE').toUpperCase();
+        return `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td>${b.bill_number || '-'}</td>
+            <td>${b.bill_date || '-'}</td>
+            <td>
+              <div style="font-weight:700;color:#0f172a;">${b.service_name || '-'}</div>
+              ${b.notes ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${b.notes}</div>` : ''}
+            </td>
+            <td class="right">₹${Number(b.unit_price || 0).toLocaleString('en-IN')}</td>
+            <td class="right">₹${Number(b.discount || 0).toLocaleString('en-IN')}</td>
+            <td class="right" style="font-weight:700;">₹${Number(b.net_amount || 0).toLocaleString('en-IN')}</td>
+            <td class="right" style="color:#047857;font-weight:700;">₹${Number(b.paid_amount || 0).toLocaleString('en-IN')}</td>
+            <td class="right" style="color:${due > 0 ? '#b45309' : '#047857'};font-weight:700;">₹${due.toLocaleString('en-IN')}</td>
+            <td style="text-align:center;"><span class="badge ${due <= 0 ? 'paid' : 'due'}">${st}</span></td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    return `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Consolidated Bill - ${fullPatientName} (${patient.patient_code})</title>
+    <style>
+      body { font-family: Arial, Helvetica, sans-serif; padding: 26px; color: #0f172a; margin: 0; background: #ffffff; }
+      .banner { background: linear-gradient(90deg, #1f2d52, #0f4c5c); color: #ffffff; padding: 16px 20px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+      .clinic-name { font-size: 18px; font-weight: 800; }
+      .clinic-sub { font-size: 11.5px; color: rgba(255,255,255,0.82); margin-top: 3px; }
+      .doc-label { text-align: right; font-size: 12px; }
+      .doc-label strong { display: block; font-size: 14px; color: #6ee7b7; }
+      .meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 16px 0; padding: 12px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12.5px; }
+      table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+      th, td { border: 1px solid #cbd5e1; padding: 8px 9px; text-align: left; vertical-align: top; }
+      th { background: #1f2d52; color: #ffffff; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; }
+      .right { text-align: right; white-space: nowrap; }
+      .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+      .badge.paid { background: #dcfce7; color: #15803d; }
+      .badge.due { background: #fef3c7; color: #b45309; }
+      .totals-row td { background: #f1f5f9; font-weight: 800; font-size: 12.5px; }
+      .summary-cards { display: flex; gap: 12px; margin-top: 16px; }
+      .s-card { flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid #cbd5e1; }
+      .s-card .lbl { font-size: 11px; color: #475569; font-weight: 600; }
+      .s-card .val { font-size: 17px; font-weight: 800; margin-top: 3px; }
+      .footer { margin-top: 28px; display: flex; justify-content: space-between; font-size: 11.5px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+      @media print { body { padding: 12px; } }
+    </style>
+  </head>
+  <body>
+    <div class="banner">
+      <div>
+        <div class="clinic-name">${clinic?.name || 'KindleCare Clinic'}</div>
+        <div class="clinic-sub">${clinic?.address || ''}</div>
+      </div>
+      <div class="doc-label">
+        <strong>CONSOLIDATED BILL STATEMENT</strong>
+        Date: ${todayStr}
+      </div>
+    </div>
+
+    <div class="meta">
+      <div>
+        <div><strong>Patient:</strong> ${fullPatientName}</div>
+        <div style="margin-top:4px;"><strong>UHID:</strong> ${patient.patient_code || '-'}</div>
+      </div>
+      <div>
+        <div><strong>Age / Gender:</strong> ${patient.age} ${patient.age_unit || 'Years'} • ${patient.gender || '-'}</div>
+        <div style="margin-top:4px;"><strong>Phone:</strong> ${patient.phone || '-'}</div>
+      </div>
+      <div>
+        <div><strong>Total Bills:</strong> ${bills.length}</div>
+        <div style="margin-top:4px;"><strong>Overall Status:</strong> ${totalDueVal <= 0 ? 'SETTLED' : 'BALANCE DUE'}</div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="text-align:center;">#</th>
+          <th>Bill No.</th>
+          <th>Date</th>
+          <th>Service &amp; Mode</th>
+          <th class="right">Unit Price</th>
+          <th class="right">Discount</th>
+          <th class="right">Net</th>
+          <th class="right">Paid</th>
+          <th class="right">Due</th>
+          <th style="text-align:center;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+        <tr class="totals-row">
+          <td colspan="4" class="right">GRAND TOTAL (${bills.length} Bills)</td>
+          <td class="right">₹${totalUnit.toLocaleString('en-IN')}</td>
+          <td class="right">₹${totalDisc.toLocaleString('en-IN')}</td>
+          <td class="right">₹${totalNet.toLocaleString('en-IN')}</td>
+          <td class="right" style="color:#047857;">₹${totalPaidVal.toLocaleString('en-IN')}</td>
+          <td class="right" style="color:${totalDueVal > 0 ? '#b45309' : '#047857'};">₹${totalDueVal.toLocaleString('en-IN')}</td>
+          <td style="text-align:center;">${totalDueVal <= 0 ? 'PAID' : 'DUE'}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="summary-cards">
+      <div class="s-card" style="background:#eff6ff;border-color:#bfdbfe;">
+        <div class="lbl">Total Billed</div>
+        <div class="val" style="color:#1d4ed8;">₹${totalNet.toLocaleString('en-IN')}</div>
+      </div>
+      <div class="s-card" style="background:#ecfdf5;border-color:#a7f3d0;">
+        <div class="lbl">Total Paid</div>
+        <div class="val" style="color:#047857;">₹${totalPaidVal.toLocaleString('en-IN')}</div>
+      </div>
+      <div class="s-card" style="background:#fffbeb;border-color:#fde68a;">
+        <div class="lbl">Pending Due</div>
+        <div class="val" style="color:#b45309;">₹${totalDueVal.toLocaleString('en-IN')}</div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div>Generated by KindleCare Reception Desk</div>
+      <div>Authorized Signatory</div>
+    </div>
+    ${autoPrint ? '<script>window.onload = function() { window.print(); };</script>' : ''}
+  </body>
+</html>`;
+  };
+
+  const handlePrintAllBills = () => {
+    if (bills.length === 0) return;
+    const win = window.open('', '_blank', 'width=860,height=780');
+    if (!win) return;
+    win.document.write(buildCombinedInvoiceHtml(true));
+    win.document.close();
+  };
+
+  const handleDownloadAllBills = () => {
+    if (bills.length === 0) return;
+    const html = buildCombinedInvoiceHtml(false);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${patient.patient_code || 'Patient'}_All_Bills.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+    onToast(`Downloaded consolidated bill for ${patient.full_name}.`);
+  };
+
+  const summary = account?.summary ||
+    account?.billing_summary || {
+      total_billed: patient.total_billed || 0,
+      total_paid: patient.total_paid || 0,
+      total_due: patient.total_due || 0,
+    };
+  const bills = account?.bills || [];
+
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(15, 23, 42, 0.56)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '10px',
+        boxSizing: 'border-box',
+        zIndex: 80,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '860px',
+          maxHeight: '92vh',
+          background: '#ffffff',
+          borderRadius: '14px',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          boxShadow: '0 24px 60px rgba(15, 23, 42, 0.32)',
+        }}
+      >
+        {/* Header */}
+        <div
+          style={{
+            padding: '13px 16px',
+            background: 'linear-gradient(90deg, #1f2d52, #0f4c5c)',
+            color: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '15.5px', fontWeight: 800 }}>
+              {patient.salutation ? `${patient.salutation} ` : ''}
+              {patient.full_name}
+              <span style={{ marginLeft: '8px', fontSize: '12px', color: '#6ee7b7', fontWeight: 700 }}>
+                {patient.patient_code}
+              </span>
+            </div>
+            <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.78)' }}>
+              {patient.age} {patient.age_unit || 'Years'} • {patient.gender} • {patient.phone}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              border: 'none',
+              background: 'rgba(255,255,255,0.16)',
+              color: '#ffffff',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div style={{ padding: '14px 16px', overflowY: 'auto', display: 'grid', gap: '14px' }}>
+          {/* Billing Summary */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+            <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+              <div style={{ fontSize: '11px', fontWeight: 600, color: '#1d4ed8' }}>Total Billed</div>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+                {formatCurrency(summary.total_billed)}
+              </div>
+            </div>
+            <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#ecfdf5', border: '1px solid #a7f3d0' }}>
+              <div style={{ fontSize: '11px', fontWeight: 600, color: '#047857' }}>Paid</div>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: '#047857', marginTop: '2px' }}>
+                {formatCurrency(summary.total_paid)}
+              </div>
+            </div>
+            <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#fffbeb', border: '1px solid #fde68a' }}>
+              <div style={{ fontSize: '11px', fontWeight: 600, color: '#b45309' }}>Pending Due</div>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: '#b45309', marginTop: '2px' }}>
+                {formatCurrency(summary.total_due)}
+              </div>
+            </div>
+          </div>
+
+          {error && (
+            <div style={{ padding: '9px 12px', borderRadius: '8px', background: '#fef2f2', color: '#b91c1c', fontSize: '12.5px', fontWeight: 600 }}>
+              {error}
+            </div>
+          )}
+
+          {/* Add New Bill Form */}
+          <form
+            onSubmit={handleAddBill}
+            style={{
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '12px',
+              padding: '14px',
+              display: 'grid',
+              gap: '10px',
+            }}
+          >
+            <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Plus size={15} color="#059669" />
+              Add New Bill
+            </div>
+
+            <div
+              className="sa-inline-form-grid"
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}
+            >
+              <div>
+                <label style={labelStyle}>Service *</label>
+                <select
+                  value={serviceName}
+                  onChange={(e) => handlePresetChange(e.target.value)}
+                  style={inputStyle}
+                >
+                  {SERVICE_PRESETS.map((s) => (
+                    <option key={s.name} value={s.name}>
+                      {s.name} (₹{s.price})
+                    </option>
+                  ))}
+                  <option value="__custom__">Custom Service...</option>
+                </select>
+              </div>
+
+              {serviceName === '__custom__' ? (
+                <div>
+                  <label style={labelStyle}>Custom Service Name *</label>
+                  <input
+                    value={customService}
+                    onChange={(e) => setCustomService(e.target.value)}
+                    placeholder="Enter service / procedure name"
+                    style={inputStyle}
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label style={labelStyle}>Payment Mode &amp; Notes (Optional)</label>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <select
+                      value={paymentMode}
+                      onChange={(e) => setPaymentMode(e.target.value)}
+                      style={{ ...inputStyle, width: '122px', flexShrink: 0 }}
+                    >
+                      <option value="Cash">Cash</option>
+                      <option value="UPI">UPI</option>
+                      <option value="Card">Card</option>
+                      <option value="Bank Transfer">Bank Transfer</option>
+                      <option value="Cheque">Cheque</option>
+                      <option value="Other">Other</option>
+                    </select>
+                    <input
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Remarks / Ref No."
+                      style={{ ...inputStyle, flex: 1, minWidth: 0 }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px', gridColumn: '1 / -1' }}>
+                <div>
+                  <label style={labelStyle}>Unit Price (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={unitPrice}
+                    onChange={(e) => setUnitPrice(e.target.value)}
+                    style={inputStyle}
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle}>Discount (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={discount}
+                    onChange={(e) => setDiscount(e.target.value)}
+                    style={inputStyle}
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle}>Paid Now (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={paidAmount}
+                    onChange={(e) => setPaidAmount(e.target.value)}
+                    style={inputStyle}
+                  />
+                </div>
+              </div>
+
+              {serviceName === '__custom__' && (
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={labelStyle}>Payment Mode &amp; Notes (Optional)</label>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <select
+                      value={paymentMode}
+                      onChange={(e) => setPaymentMode(e.target.value)}
+                      style={{ ...inputStyle, width: '130px', flexShrink: 0 }}
+                    >
+                      <option value="Cash">Cash</option>
+                      <option value="UPI">UPI</option>
+                      <option value="Card">Card</option>
+                      <option value="Bank Transfer">Bank Transfer</option>
+                      <option value="Cheque">Cheque</option>
+                      <option value="Other">Other</option>
+                    </select>
+                    <input
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Remarks / Ref No."
+                      style={{ ...inputStyle, flex: 1, minWidth: 0 }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', paddingTop: '4px' }}>
+              <div style={{ fontSize: '12.5px', color: '#334155', fontWeight: 600 }}>
+                Net Payable: <strong style={{ color: '#0f172a' }}>{formatCurrency(netCalc)}</strong>
+                {' • '}
+                Balance Due:{' '}
+                <strong style={{ color: dueCalc > 0 ? '#b45309' : '#059669' }}>{formatCurrency(dueCalc)}</strong>
+              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                style={{
+                  height: '36px',
+                  padding: '0 16px',
+                  borderRadius: '9px',
+                  border: 'none',
+                  background: '#10b981',
+                  color: '#ffffff',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  cursor: saving ? 'wait' : 'pointer',
+                }}
+              >
+                <Plus size={14} />
+                {saving ? 'Adding...' : 'Add Bill'}
+              </button>
+            </div>
+          </form>
+
+          {/* Existing Bills List */}
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+              <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f172a' }}>
+                Patient Bills ({bills.length})
+              </div>
+              {bills.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowCombinedPreview(true)}
+                    style={{
+                      height: '30px',
+                      padding: '0 10px',
+                      borderRadius: '7px',
+                      border: '1px solid #cbd5e1',
+                      background: '#ffffff',
+                      color: '#1f2d52',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Eye size={13} />
+                    Preview All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePrintAllBills}
+                    style={{
+                      height: '30px',
+                      padding: '0 10px',
+                      borderRadius: '7px',
+                      border: 'none',
+                      background: '#1f2d52',
+                      color: '#ffffff',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Printer size={13} />
+                    Print All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadAllBills}
+                    style={{
+                      height: '30px',
+                      padding: '0 10px',
+                      borderRadius: '7px',
+                      border: 'none',
+                      background: '#0f4c5c',
+                      color: '#ffffff',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Download size={13} />
+                    Download
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {loading ? (
+              <div style={{ padding: '18px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+                Loading bills...
+              </div>
+            ) : bills.length === 0 ? (
+              <div style={{ padding: '18px', textAlign: 'center', color: '#64748b', fontSize: '12.5px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                No bills recorded for this patient yet.
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gap: '8px' }}>
+                {bills.map((b) => {
+                  const due = Math.max(0, Number(b.net_amount || 0) - Number(b.paid_amount || 0));
+                  const isPaid = due <= 0;
+                  return (
+                    <div
+                      key={b.id}
+                      style={{
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '10px',
+                        padding: '10px 12px',
+                        background: '#ffffff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+                          {b.service_name}
+                          <span style={{ marginLeft: '8px', fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
+                            {b.bill_number} • {b.bill_date}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
+                          Net: <strong>{formatCurrency(b.net_amount)}</strong> • Paid:{' '}
+                          <strong style={{ color: '#059669' }}>{formatCurrency(b.paid_amount)}</strong>
+                          {due > 0 && (
+                            <>
+                              {' • '}Due: <strong style={{ color: '#b45309' }}>{formatCurrency(due)}</strong>
+                            </>
+                          )}
+                        </div>
+                        {b.notes && (
+                          <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>{b.notes}</div>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            background: isPaid ? '#dcfce7' : '#fef3c7',
+                            color: isPaid ? '#15803d' : '#b45309',
+                          }}
+                        >
+                          {isPaid ? 'PAID' : String(b.status || 'DUE').toUpperCase()}
+                        </span>
+
+                        {!isPaid && (
+                          <button
+                            type="button"
+                            disabled={payingBillId === b.id}
+                            onClick={() => handleCollectDue(b)}
+                            style={{
+                              height: '30px',
+                              padding: '0 10px',
+                              borderRadius: '7px',
+                              border: 'none',
+                              background: '#059669',
+                              color: '#ffffff',
+                              fontSize: '11.5px',
+                              fontWeight: 700,
+                              cursor: payingBillId === b.id ? 'wait' : 'pointer',
+                            }}
+                          >
+                            {payingBillId === b.id ? 'Updating...' : 'Collect Due'}
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handlePrintReceipt(b)}
+                          title="Print receipt"
+                          style={{
+                            height: '30px',
+                            padding: '0 9px',
+                            borderRadius: '7px',
+                            border: '1px solid #cbd5e1',
+                            background: '#ffffff',
+                            color: '#334155',
+                            fontSize: '11.5px',
+                            fontWeight: 600,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Printer size={13} />
+                          Receipt
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Consolidated All-Bills Preview Modal */}
+      {showCombinedPreview && (
+        <div
+          onClick={() => setShowCombinedPreview(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.65)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '10px',
+            boxSizing: 'border-box',
+            zIndex: 95,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '900px',
+              maxHeight: '92vh',
+              background: '#ffffff',
+              borderRadius: '14px',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 24px 60px rgba(15, 23, 42, 0.38)',
+            }}
+          >
+            <div
+              style={{
+                padding: '12px 16px',
+                background: 'linear-gradient(90deg, #1f2d52, #0f4c5c)',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '15px', fontWeight: 800 }}>
+                  Consolidated Bill Preview ({bills.length} Bills)
+                </div>
+                <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.8)' }}>
+                  {patient.salutation ? `${patient.salutation} ` : ''}{patient.full_name} • {patient.patient_code}
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={handlePrintAllBills}
+                  style={{
+                    height: '32px',
+                    padding: '0 12px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: '#10b981',
+                    color: '#ffffff',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Printer size={14} />
+                  Print
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadAllBills}
+                  style={{
+                    height: '32px',
+                    padding: '0 12px',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(255,255,255,0.35)',
+                    background: 'rgba(255,255,255,0.14)',
+                    color: '#ffffff',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Download size={14} />
+                  Download
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCombinedPreview(false)}
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: 'rgba(255,255,255,0.16)',
+                    color: '#ffffff',
+                    display: 'grid',
+                    placeItems: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div style={{ flex: 1, minHeight: '420px', overflow: 'hidden', background: '#f1f5f9', padding: '10px' }}>
+              <iframe
+                title="Consolidated Bill Preview"
+                srcDoc={buildCombinedInvoiceHtml(false)}
+                style={{
+                  width: '100%',
+                  height: '72vh',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '10px',
+                  background: '#ffffff',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const labelStyle = {
+  display: 'block',
+  fontSize: '11.5px',
+  fontWeight: 700,
+  color: '#334155',
+  marginBottom: '4px',
+};
+
+const inputStyle = {
+  width: '100%',
+  height: '36px',
+  padding: '0 10px',
+  borderRadius: '8px',
+  border: '1px solid #cbd5e1',
+  background: '#ffffff',
+  color: '#0f172a',
+  fontSize: '13px',
+  boxSizing: 'border-box',
+};
