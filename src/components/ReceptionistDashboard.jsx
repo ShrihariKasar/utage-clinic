@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import logoImg from '../logo.png';
+import { useDebounce } from '../hooks/useDebounce';
 import {
   addPatientBill,
   createPatient,
@@ -54,6 +55,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 200);
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'due' | 'settled'
 
   const [showNewPatientModal, setShowNewPatientModal] = useState(false);
@@ -89,7 +91,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   }, [loadPatients]);
 
   const filteredPatients = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return patients.filter((p) => {
       if (filterMode === 'due' && Number(p.total_due || 0) <= 0) return false;
       if (filterMode === 'settled' && Number(p.total_due || 0) > 0) return false;
@@ -101,10 +103,10 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         String(p.guardian_name || '').toLowerCase().includes(q)
       );
     });
-  }, [patients, search, filterMode]);
+  }, [patients, debouncedSearch, filterMode]);
 
   const filteredAppointments = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return appointments.filter((a) => {
       if (apptTypeFilter !== 'all' && a.category !== apptTypeFilter) return false;
       if (!q) return true;
@@ -116,7 +118,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         String(a.chief_complaint || '').toLowerCase().includes(q)
       );
     });
-  }, [appointments, search, apptTypeFilter]);
+  }, [appointments, debouncedSearch, apptTypeFilter]);
 
   const totals = useMemo(() => {
     return patients.reduce(
@@ -262,6 +264,8 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
           <img
             src={logoImg}
             alt="KindleCare"
+            loading="lazy"
+            decoding="async"
             style={{ height: '34px', width: 'auto', objectFit: 'contain', flexShrink: 0 }}
           />
           <div style={{ minWidth: 0 }}>

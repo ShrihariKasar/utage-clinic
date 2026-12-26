@@ -2,10 +2,16 @@ import axios from 'axios';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  timeout: 20000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+const makeIdempotencyKey = () =>
+  typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('uh_access_token');
@@ -172,7 +178,9 @@ export const deletePatient = async (patientId) => {
 };
 
 export const addPatientBill = async (patientId, payload) => {
-  const { data } = await api.post(`/patients/${patientId}/bills/`, payload);
+  const { data } = await api.post(`/patients/${patientId}/bills/`, payload, {
+    headers: { 'Idempotency-Key': makeIdempotencyKey() },
+  });
   return data;
 };
 
@@ -205,7 +213,9 @@ export const fetchCenterPatients = async (clinicId, query = '') => {
 };
 
 export const createPatient = async (payload) => {
-  const { data } = await api.post('/patients/', payload);
+  const { data } = await api.post('/patients/', payload, {
+    headers: { 'Idempotency-Key': makeIdempotencyKey() },
+  });
   return data;
 };
 
