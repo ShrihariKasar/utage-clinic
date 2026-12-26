@@ -18,8 +18,10 @@ import {
   X,
 } from 'lucide-react';
 import {
+  createEegOrder,
   createVisitRecord,
   deletePatientDocument,
+  fetchEegOrders,
   fetchVisitPad,
   sendAppointmentSession,
   updatePatientTags,
@@ -252,7 +254,13 @@ export default function VisitPadPage({
     { label: 'Forms', icon: FileCheck },
     { label: 'Patient Logs', icon: History },
     { label: 'Saved Template', icon: BookOpen },
-    { label: 'Saved Prescriptions', icon: Pill },
+    ...( (() => {
+      try {
+        return JSON.parse(localStorage.getItem('uh_user') || '{}')?.role === 'therapist' ? [] : [{ label: 'Saved Prescriptions', icon: Pill }];
+      } catch {
+        return [{ label: 'Saved Prescriptions', icon: Pill }];
+      }
+    })() ),
   ];
 
   return (
@@ -1570,22 +1578,92 @@ const sheetActionBtnStyle = {
 };
 
 function VisitDocumentsPanel({ patient, docs, pastVisits, onUploadDoc, onDeleteDoc, onBack }) {
+  const [previewDoc, setPreviewDoc] = useState(null);
+
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
+      const sizeKb = Math.max(1, Math.round(file.size / 1024));
       onUploadDoc({
         id: `doc-${Date.now()}`,
         name: file.name,
-        sizeKb: Math.max(1, Math.round(file.size / 1024)),
+        file_name: file.name,
+        sizeKb,
+        size_label: `${sizeKb} KB`,
         type: file.type || 'Document',
         uploadedAt: new Date().toLocaleDateString('en-IN'),
+        uploaded_at: new Date().toISOString().slice(0, 10),
         dataUrl: typeof reader.result === 'string' ? reader.result : '',
+        data_url: typeof reader.result === 'string' ? reader.result : '',
       });
     };
     reader.readAsDataURL(file);
     e.target.value = '';
+  };
+
+  const getDocUrl = (doc) => doc?.data_url || doc?.dataUrl || '';
+  const getDocSize = (doc) => doc?.size_label || (doc?.sizeKb ? `${doc.sizeKb} KB` : '');
+  const getDocDate = (doc) => doc?.uploaded_at || doc?.uploadedAt || '';
+  const getDocFileName = (doc) => doc?.file_name || doc?.name || 'document';
+
+  const renderPreviewBody = (doc) => {
+    const url = getDocUrl(doc);
+    if (!url) {
+      return (
+        <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+          No previewable file data attached to this record.
+        </div>
+      );
+    }
+    const lowerUrl = url.toLowerCase();
+    const lowerName = getDocFileName(doc).toLowerCase();
+    if (lowerUrl.startsWith('data:image/') || /\.(png|jpe?g|webp|gif)$/.test(lowerName)) {
+      return (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '12px', background: '#f1f5f9' }}>
+          <img
+            src={url}
+            alt={doc.name}
+            style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: '8px', objectFit: 'contain' }}
+          />
+        </div>
+      );
+    }
+    if (lowerUrl.startsWith('data:text/plain')) {
+      let decoded = '';
+      try {
+        const idx = url.indexOf(',');
+        decoded = idx >= 0 ? decodeURIComponent(url.slice(idx + 1)) : url;
+      } catch {
+        decoded = url;
+      }
+      return (
+        <pre
+          style={{
+            margin: 0,
+            padding: '16px',
+            background: '#f8fafc',
+            color: '#0f172a',
+            fontSize: '12.5px',
+            lineHeight: 1.55,
+            whiteSpace: 'pre-wrap',
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+            maxHeight: '70vh',
+            overflowY: 'auto',
+          }}
+        >
+          {decoded}
+        </pre>
+      );
+    }
+    return (
+      <iframe
+        title={doc.name || 'Document Preview'}
+        src={url}
+        style={{ width: '100%', height: '72vh', border: 'none', background: '#ffffff', display: 'block' }}
+      />
+    );
   };
 
   return (
@@ -1608,7 +1686,7 @@ function VisitDocumentsPanel({ patient, docs, pastVisits, onUploadDoc, onDeleteD
             Patient Documents ({docs.length})
           </div>
           <div style={{ fontSize: '12px', color: '#64748b' }}>
-            Upload &amp; manage lab reports, therapy assessments, and referral documents for {patient.full_name}.
+            Upload &amp; manage lab reports, EEG reports, therapy assessments, and referral documents for {patient.full_name}.
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1645,47 +1723,88 @@ function VisitDocumentsPanel({ patient, docs, pastVisits, onUploadDoc, onDeleteD
             No uploaded documents yet. Click <strong>+ Upload Document</strong> to attach a report or scan.
           </div>
         ) : (
-          docs.map((doc) => (
-            <div
-              key={doc.id}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '10px',
-                padding: '10px 12px',
-                borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                background: '#f8fafc',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>{doc.name}</div>
-                <div style={{ fontSize: '11.5px', color: '#64748b' }}>
-                  {doc.sizeKb} KB • Uploaded {doc.uploadedAt}
+          docs.map((doc) => {
+            const url = getDocUrl(doc);
+            const sizeStr = getDocSize(doc);
+            const dateStr = getDocDate(doc);
+            return (
+              <div
+                key={doc.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid #e2e8f0',
+                  background: '#f8fafc',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ minWidth: 0, flex: '1 1 220px' }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <span>{doc.name || doc.title || doc.file_name}</span>
+                    {doc.category && (
+                      <span style={{ padding: '1px 7px', borderRadius: '999px', background: '#ecfeff', border: '1px solid #a5f3fc', color: '#0f4c5c', fontSize: '10.5px', fontWeight: 700 }}>
+                        {doc.category}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                    {[sizeStr, dateStr ? `Uploaded ${dateStr}` : '', doc.uploaded_by ? `by ${doc.uploaded_by}` : '']
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </div>
+                  {doc.notes && (
+                    <div style={{ fontSize: '11.5px', color: '#334155', marginTop: '3px' }}>
+                      {doc.notes}
+                    </div>
+                  )}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  {url && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewDoc(doc)}
+                        style={{
+                          padding: '5px 11px',
+                          borderRadius: '6px',
+                          background: '#1f2d52',
+                          border: 'none',
+                          color: '#ffffff',
+                          fontSize: '11.5px',
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Eye size={13} />
+                        View Report
+                      </button>
+                      <a
+                        href={url}
+                        download={getDocFileName(doc)}
+                        style={{ padding: '5px 10px', borderRadius: '6px', background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: '11.5px', fontWeight: 700, textDecoration: 'none' }}
+                      >
+                        Download
+                      </a>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onDeleteDoc(doc.id)}
+                    style={{ padding: '5px 10px', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    Delete
+                  </button>
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {doc.dataUrl && (
-                  <a
-                    href={doc.dataUrl}
-                    download={doc.name}
-                    style={{ padding: '5px 10px', borderRadius: '6px', background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: '11.5px', fontWeight: 700, textDecoration: 'none' }}
-                  >
-                    Download
-                  </a>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onDeleteDoc(doc.id)}
-                  style={{ padding: '5px 10px', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
 
         {pastVisits.length > 0 && (
@@ -1694,12 +1813,179 @@ function VisitDocumentsPanel({ patient, docs, pastVisits, onUploadDoc, onDeleteD
           </div>
         )}
       </div>
+
+      {/* Inline Document / EEG Report Preview Modal */}
+      {previewDoc && (
+        <div
+          onClick={() => setPreviewDoc(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.65)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '12px',
+            boxSizing: 'border-box',
+            zIndex: 95,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '900px',
+              maxHeight: '92vh',
+              background: '#ffffff',
+              borderRadius: '14px',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)',
+            }}
+          >
+            <div
+              style={{
+                padding: '12px 16px',
+                background: 'linear-gradient(90deg, #1f2d52, #0f4c5c)',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '15px', fontWeight: 800 }}>
+                  {previewDoc.name || previewDoc.title || 'Report Preview'}
+                </div>
+                <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.8)' }}>
+                  {[previewDoc.category, getDocDate(previewDoc), previewDoc.uploaded_by ? `Uploaded by ${previewDoc.uploaded_by}` : '']
+                    .filter(Boolean)
+                    .join(' • ')}
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {getDocUrl(previewDoc) && (
+                  <a
+                    href={getDocUrl(previewDoc)}
+                    download={getDocFileName(previewDoc)}
+                    style={{
+                      height: '32px',
+                      padding: '0 12px',
+                      borderRadius: '8px',
+                      background: '#10b981',
+                      color: '#ffffff',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                    }}
+                  >
+                    Download
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewDoc(null)}
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: 'rgba(255,255,255,0.16)',
+                    color: '#ffffff',
+                    display: 'grid',
+                    placeItems: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+            {previewDoc.notes && (
+              <div style={{ padding: '9px 16px', background: '#f0fdfa', borderBottom: '1px solid #99f6e4', fontSize: '12px', color: '#0f4c5c', fontWeight: 600 }}>
+                {previewDoc.notes}
+              </div>
+            )}
+            <div style={{ flex: 1, overflow: 'auto' }}>{renderPreviewBody(previewDoc)}</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 function VisitTestsPanel({ patient, pastVisits, newTestText, setNewTestText, saving, onAddTest, onBack }) {
   const testEntries = pastVisits.filter((v) => v.tests_requested || v.referred_to);
+  const [eegTechs, setEegTechs] = useState([]);
+  const [patientEegOrders, setPatientEegOrders] = useState([]);
+  const [selectedTechId, setSelectedTechId] = useState('');
+  const [sendingEeg, setSendingEeg] = useState(false);
+  const [eegMsg, setEegMsg] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    let fallbackClinicId = null;
+    try {
+      fallbackClinicId = JSON.parse(localStorage.getItem('uh_clinic') || '{}')?.id || null;
+    } catch {
+      fallbackClinicId = null;
+    }
+    const clinicId = patient?.clinic || patient?.clinic_id || fallbackClinicId;
+    fetchEegOrders(clinicId)
+      .then((res) => {
+        if (!active) return;
+        const list = res.technicians || [];
+        setEegTechs(list);
+        setPatientEegOrders((res.orders || []).filter((o) => o.patient_id === patient?.id));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [patient?.id, patient?.clinic, patient?.clinic_id]);
+
+  const handleUnifiedSubmit = async (e) => {
+    e.preventDefault();
+    const text = newTestText.trim();
+    if (!text && !selectedTechId) return;
+
+    const testLabel = text || 'EEG';
+    const shouldCreateEegOrder = Boolean(selectedTechId) || testLabel.toLowerCase().includes('eeg');
+
+    if (shouldCreateEegOrder && patient?.id) {
+      setSendingEeg(true);
+      setEegMsg('');
+      try {
+        const res = await createEegOrder({
+          patient_id: patient.id,
+          test_type: testLabel,
+          assigned_to_id: selectedTechId ? Number(selectedTechId) : null,
+          notes: '',
+        });
+        setEegTechs(res.technicians || eegTechs);
+        if (res.order) {
+          setPatientEegOrders((prev) => [res.order, ...prev]);
+        }
+        const assignedName = res.order?.assigned_to_name || 'EEG Lab';
+        setEegMsg(`EEG request (${testLabel}) assigned to ${assignedName}.`);
+      } catch (err) {
+        setEegMsg(err?.response?.data?.detail || 'Failed to assign EEG technician.');
+      } finally {
+        setSendingEeg(false);
+      }
+    }
+
+    if (text) {
+      await onAddTest(e);
+    } else {
+      setNewTestText('');
+    }
+  };
 
   return (
     <div style={{ display: 'grid', gap: '14px' }}>
@@ -1721,7 +2007,7 @@ function VisitTestsPanel({ patient, pastVisits, newTestText, setNewTestText, sav
             Tests &amp; Therapy Recommendations ({testEntries.length})
           </div>
           <div style={{ fontSize: '12px', color: '#64748b' }}>
-            All lab tests, auditory screenings, and therapy referrals for {patient.full_name}.
+            All lab tests, auditory screenings, EEG orders, and therapy referrals for {patient.full_name}.
           </div>
         </div>
         <button
@@ -1734,30 +2020,132 @@ function VisitTestsPanel({ patient, pastVisits, newTestText, setNewTestText, sav
       </div>
 
       <form
-        onSubmit={onAddTest}
+        onSubmit={handleUnifiedSubmit}
         style={{
           background: '#ffffff',
           border: '1px solid #d5dde7',
           borderRadius: '10px',
           padding: '12px 16px',
-          display: 'flex',
-          gap: '8px',
-          flexWrap: 'wrap',
+          display: 'grid',
+          gap: '10px',
         }}
       >
-        <input
-          value={newTestText}
-          onChange={(e) => setNewTestText(e.target.value)}
-          placeholder="Add new test or therapy referral (e.g. BERA, OAE, Speech Evaluation)..."
-          style={{ flex: 1, minWidth: '220px', height: '36px', padding: '0 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-        />
-        <button
-          type="submit"
-          disabled={saving}
-          style={{ height: '36px', padding: '0 16px', borderRadius: '8px', border: 'none', background: '#059669', color: '#ffffff', fontSize: '12.5px', fontWeight: 700, cursor: saving ? 'wait' : 'pointer' }}
-        >
-          {saving ? 'Saving...' : '+ Request Test'}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#475569' }}>Quick Order:</span>
+            {['EEG', 'Sleep EEG', 'Video EEG', 'BERA', 'OAE', 'Speech Evaluation'].map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() =>
+                  setNewTestText((prev) =>
+                    prev.trim()
+                      ? prev.toLowerCase().includes(chip.toLowerCase())
+                        ? prev
+                        : `${prev.trim()}, ${chip}`
+                      : chip
+                  )
+                }
+                style={{
+                  height: '26px',
+                  padding: '0 9px',
+                  borderRadius: '999px',
+                  border: chip.includes('EEG') ? '1px solid #0f4c5c' : '1px solid #cbd5e1',
+                  background: chip.includes('EEG') ? '#ecfeff' : '#f8fafc',
+                  color: chip.includes('EEG') ? '#0f4c5c' : '#334155',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                + {chip}
+              </button>
+            ))}
+          </div>
+          {eegTechs.length > 0 && (
+            <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#047857' }}>
+              {eegTechs.filter((t) => t.is_idle).length}/{eegTechs.length} EEG Techs Idle
+            </span>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <input
+            value={newTestText}
+            onChange={(e) => setNewTestText(e.target.value)}
+            placeholder="Add test or referral (e.g. EEG, Sleep EEG, BERA, OAE)..."
+            style={{ flex: '1 1 240px', minWidth: '180px', height: '36px', padding: '0 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+          />
+          <select
+            value={selectedTechId}
+            onChange={(e) => setSelectedTechId(e.target.value)}
+            style={{ flex: '0 1 250px', minWidth: '180px', height: '36px', padding: '0 10px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', fontSize: '12.5px', fontWeight: 600, color: '#0f172a' }}
+          >
+            <option value="">
+              {eegTechs.length === 0
+                ? '-- No EEG Techs in Center --'
+                : '-- Assign EEG Technician (Optional) --'}
+            </option>
+            {eegTechs.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.full_name} — {t.availability}
+              </option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            disabled={saving || sendingEeg}
+            style={{ height: '36px', padding: '0 16px', borderRadius: '8px', border: 'none', background: '#059669', color: '#ffffff', fontSize: '12.5px', fontWeight: 700, whiteSpace: 'nowrap', cursor: saving || sendingEeg ? 'wait' : 'pointer' }}
+          >
+            {saving || sendingEeg ? 'Saving...' : '+ Request Test'}
+          </button>
+        </div>
+
+        {eegMsg && (
+          <div style={{ fontSize: '12px', fontWeight: 700, color: '#047857' }}>
+            {eegMsg}
+          </div>
+        )}
+
+        {patientEegOrders.length > 0 && (
+          <div style={{ display: 'grid', gap: '6px', paddingTop: '6px', borderTop: '1px dashed #cbd5e1' }}>
+            {patientEegOrders.map((o) => (
+              <div
+                key={o.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  fontSize: '12px',
+                  background: '#f0fdfa',
+                  padding: '7px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid #99f6e4',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div>
+                  <strong style={{ color: '#0f4c5c' }}>{o.test_type}</strong> →{' '}
+                  <strong>{o.assigned_to_name}</strong>
+                  {o.transferred_from_name ? ` (Transferred from ${o.transferred_from_name})` : ''}
+                </div>
+                <span
+                  style={{
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    background: o.status === 'completed' ? '#dcfce7' : '#fef3c7',
+                    color: o.status === 'completed' ? '#15803d' : '#b45309',
+                  }}
+                >
+                  {o.status_label}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </form>
 
       <div style={{ background: '#ffffff', border: '1px solid #d5dde7', borderRadius: '10px', padding: '14px 16px', display: 'grid', gap: '10px' }}>

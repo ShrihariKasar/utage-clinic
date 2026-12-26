@@ -274,20 +274,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                 {clinic?.city ? `${clinic.city} — ` : ''}
                 {clinic?.name || 'Reception Desk'}
               </span>
-              <span
-                style={{
-                  fontSize: '10.5px',
-                  fontWeight: 700,
-                  padding: '2px 8px',
-                  borderRadius: '999px',
-                  background: 'rgba(16, 185, 129, 0.22)',
-                  color: '#6ee7b7',
-                  border: '1px solid rgba(110, 231, 183, 0.35)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                Reception Desk
-              </span>
             </div>
             <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.75)', marginTop: '1px' }}>
               {user?.full_name || user?.username} • Patient Registration &amp; Billing

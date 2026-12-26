@@ -361,7 +361,7 @@ export default function ClinicOverviewDashboard({
   const priorityQueue = overview?.priority_queue || [];
   const pendingAccounts = overview?.pending_accounts || [];
   const maxStatusCount = Math.max(1, ...(charts.status_breakdown || []).map((s) => s.count));
-  const isDoctorOnly = user?.role === 'doctor';
+  const isDoctorOnly = user?.role === 'doctor' || user?.role === 'therapist';
 
   return (
     <div className="dash-overview-wrap" style={{ width: '100%', padding: '18px 20px 36px', display: 'grid', gap: '18px', minWidth: 0 }}>

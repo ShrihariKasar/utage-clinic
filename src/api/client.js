@@ -209,6 +209,7 @@ export const fetchCenterPatients = async (clinicId, query = '') => {
     patients: data.patients || [],
     appointments: data.appointments || [],
     doctors: data.doctors || [],
+    eeg_orders: data.eeg_orders || [],
   };
 };
 
@@ -252,6 +253,28 @@ export const updateReceptionist = async (userId, payload) => {
 
 export const deleteReceptionist = async (userId) => {
   const { data } = await api.delete(`/receptionists/${userId}/`);
+  return data;
+};
+
+export const fetchEegOrders = async (clinicId) => {
+  const params = clinicId ? { clinic_id: clinicId } : {};
+  const { data } = await api.get('/eeg-orders/', { params });
+  return {
+    orders: data.orders || [],
+    technicians: data.technicians || [],
+    myProfileId: data.my_profile_id || null,
+  };
+};
+
+export const createEegOrder = async (payload) => {
+  const { data } = await api.post('/eeg-orders/', payload, {
+    headers: { 'Idempotency-Key': makeIdempotencyKey() },
+  });
+  return data;
+};
+
+export const updateEegOrder = async (orderId, payload) => {
+  const { data } = await api.patch(`/eeg-orders/${orderId}/`, payload);
   return data;
 };
 

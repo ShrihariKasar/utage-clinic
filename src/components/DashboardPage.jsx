@@ -294,6 +294,8 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
     return perms[permKey] !== false;
   };
 
+  const isTherapist = user?.role === 'therapist';
+
   const navItems = [
     {
       key: 'overview',
@@ -304,21 +306,21 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
     },
     {
       key: 'appointment',
-      label: 'Appointments',
+      label: isTherapist ? 'Therapy Sessions' : 'Appointments',
       icon: CalendarDays,
       badge: dashboardData.tab_counts?.appointments ?? 0,
       visible: hasPerm('appointments'),
     },
     {
       key: 'consult',
-      label: 'Consultation',
+      label: isTherapist ? 'Assessments' : 'Consultation',
       icon: Users,
       badge: dashboardData.tab_counts?.consults ?? 0,
       visible: hasPerm('consultations'),
     },
     {
       key: 'tele_consult',
-      label: 'Tele Consults',
+      label: isTherapist ? 'Tele Therapy' : 'Tele Consults',
       icon: Video,
       badge: dashboardData.tab_counts?.tele_consults ?? 0,
       visible: hasPerm('tele_consult'),
@@ -328,7 +330,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
       label: 'Saved Prescriptions',
       icon: Pill,
       badge: 0,
-      visible: true,
+      visible: !isTherapist,
     },
     {
       key: 'hide_data',

@@ -684,22 +684,6 @@ export default function LoginPage({ onLoginSuccess }) {
           transition={{ duration: shakeKey > 0 ? 0.42 : 0.5, ease: 'easeOut' }}
         >
           <div style={{ marginBottom: '16px' }}>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '4px 10px',
-                borderRadius: '999px',
-                background: '#ecfdf5',
-                color: '#047857',
-                fontSize: '12px',
-                fontWeight: 600,
-                marginBottom: '12px',
-              }}
-            >
-              Doctor Portal Sign In
-            </div>
             <h2
               style={{
                 margin: '0 0 6px',
@@ -709,10 +693,10 @@ export default function LoginPage({ onLoginSuccess }) {
                 letterSpacing: '-0.02em',
               }}
             >
-              Welcome back, Doctor
+              Welcome Back
             </h2>
             <p style={{ margin: 0, fontSize: '14px', color: '#64748b' }}>
-              Sign in to select your clinic and open today&apos;s clinical dashboard.
+              Sign in to access your portal and open today&apos;s workspace.
             </p>
           </div>
 

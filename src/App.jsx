@@ -6,6 +6,7 @@ import SelectClinicPage from './components/SelectClinicPage';
 import DashboardPage from './components/DashboardPage';
 import SuperAdminDashboard from './components/SuperAdminDashboard';
 import ReceptionistDashboard from './components/ReceptionistDashboard';
+import EegTechnicianDashboard from './components/EegTechnicianDashboard';
 
 function safeParseStorage(key) {
   try {
@@ -36,7 +37,11 @@ export default function App() {
         setUser(me);
         localStorage.setItem('uh_user', JSON.stringify(me));
         if (
-          (me.role === 'center_admin' || me.role === 'doctor' || me.role === 'receptionist') &&
+          (me.role === 'center_admin' ||
+            me.role === 'doctor' ||
+            me.role === 'receptionist' ||
+            me.role === 'therapist' ||
+            me.role === 'eeg_technician') &&
           me.assigned_clinic
         ) {
           localStorage.setItem('uh_clinic', JSON.stringify(me.assigned_clinic));
@@ -63,20 +68,24 @@ export default function App() {
     if (
       (loggedUser?.role === 'center_admin' ||
         loggedUser?.role === 'doctor' ||
-        loggedUser?.role === 'receptionist') &&
+        loggedUser?.role === 'receptionist' ||
+        loggedUser?.role === 'therapist' ||
+        loggedUser?.role === 'eeg_technician') &&
       loggedUser?.assigned_clinic
     ) {
       localStorage.setItem('uh_clinic', JSON.stringify(loggedUser.assigned_clinic));
       setSelectedClinic(loggedUser.assigned_clinic);
-      window.history.replaceState(
-        {},
-        '',
+      const rolePath =
         loggedUser.role === 'center_admin'
           ? '/center-admin-portal'
           : loggedUser.role === 'receptionist'
           ? '/reception-portal'
-          : '/doctor-portal'
-      );
+          : loggedUser.role === 'therapist'
+          ? '/therapist-portal'
+          : loggedUser.role === 'eeg_technician'
+          ? '/eeg-portal'
+          : '/doctor-portal';
+      window.history.replaceState({}, '', rolePath);
     } else {
       localStorage.removeItem('uh_clinic');
       setSelectedClinic(null);
@@ -156,6 +165,7 @@ export default function App() {
 
   const isSuperAdmin = user?.role === 'super_admin';
   const isReceptionist = user?.role === 'receptionist';
+  const isEegTech = user?.role === 'eeg_technician';
   const viewKey = !user
     ? 'login'
     : !selectedClinic
@@ -164,6 +174,8 @@ export default function App() {
       : 'select-clinic'
     : isReceptionist
     ? 'receptionist'
+    : isEegTech
+    ? 'eeg'
     : 'dashboard';
 
   return (
@@ -195,11 +207,22 @@ export default function App() {
           onLogout={handleLogout}
         />
       )}
+      {viewKey === 'eeg' && (
+        <EegTechnicianDashboard
+          user={user}
+          clinic={selectedClinic}
+          onLogout={handleLogout}
+        />
+      )}
       {viewKey === 'dashboard' && (
         <DashboardPage
           user={user}
           clinic={selectedClinic}
-          onSwitchClinic={user?.role === 'center_admin' || user?.role === 'doctor' ? null : handleSwitchClinic}
+          onSwitchClinic={
+            user?.role === 'center_admin' || user?.role === 'doctor' || user?.role === 'therapist'
+              ? null
+              : handleSwitchClinic
+          }
           onLogout={handleLogout}
         />
       )}
