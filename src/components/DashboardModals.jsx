@@ -44,8 +44,9 @@ function ModalBackdrop({ onClose, children, maxWidth = '540px' }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 'clamp(8px, 2.5vw, 18px)',
+        padding: 'max(8px, env(safe-area-inset-top)) clamp(8px, 2.5vw, 18px) max(8px, env(safe-area-inset-bottom)) clamp(8px, 2.5vw, 18px)',
         boxSizing: 'border-box',
+        overflow: 'hidden',
         zIndex: 60,
       }}
     >
@@ -58,7 +59,7 @@ function ModalBackdrop({ onClose, children, maxWidth = '540px' }) {
         style={{
           width: '100%',
           maxWidth,
-          maxHeight: 'calc(100dvh - 16px)',
+          maxHeight: '100%',
           display: 'flex',
           flexDirection: 'column',
           minWidth: 0,
@@ -1474,10 +1475,13 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
           <div
             style={{
               padding: '18px 22px',
-              maxHeight: '80vh',
+              flex: 1,
+              minHeight: 0,
               overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
               gap: '18px',
               alignItems: 'start',
             }}

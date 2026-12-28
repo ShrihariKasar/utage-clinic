@@ -193,9 +193,12 @@ export default function AddDoctorWizardModal({
         inset: 0,
         background: 'rgba(15, 23, 42, 0.58)',
         backdropFilter: 'blur(4px)',
-        display: 'grid',
-        placeItems: 'center',
-        padding: '16px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
         zIndex: 90,
       }}
     >
@@ -205,13 +208,15 @@ export default function AddDoctorWizardModal({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
+          minWidth: 0,
           maxWidth: '680px',
-          maxHeight: '90vh',
+          maxHeight: '100%',
           background: '#ffffff',
           borderRadius: '16px',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
+          boxSizing: 'border-box',
           boxShadow: '0 24px 64px rgba(15, 23, 42, 0.34)',
         }}
       >
@@ -224,6 +229,7 @@ export default function AddDoctorWizardModal({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            flexShrink: 0,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

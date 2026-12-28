@@ -1336,23 +1336,28 @@ export default function CreateVisitEditor({
             inset: 0,
             background: 'rgba(15, 23, 42, 0.55)',
             backdropFilter: 'blur(3px)',
-            display: 'grid',
-            placeItems: 'center',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
             zIndex: 9999,
-            padding: '16px',
+            padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
           }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
+              minWidth: 0,
               maxWidth: '680px',
-              maxHeight: '84vh',
+              maxHeight: '100%',
               background: '#ffffff',
               borderRadius: '14px',
               boxShadow: '0 24px 60px rgba(15, 23, 42, 0.3)',
               display: 'flex',
               flexDirection: 'column',
+              boxSizing: 'border-box',
               overflow: 'hidden',
             }}
           >
@@ -1364,6 +1369,7 @@ export default function CreateVisitEditor({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
+                flexShrink: 0,
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14.5px', fontWeight: 700 }}>

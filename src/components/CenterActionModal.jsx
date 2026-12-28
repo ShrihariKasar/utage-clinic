@@ -22,10 +22,13 @@ export function CenterNotificationModal({ message, onClose, title = 'Action Comp
         inset: 0,
         background: 'rgba(15, 23, 42, 0.45)',
         backdropFilter: 'blur(3px)',
-        display: 'grid',
-        placeItems: 'center',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         zIndex: 9999,
-        padding: '16px',
+        padding: 'max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom)) 12px',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
       }}
     >
       <div
@@ -33,6 +36,9 @@ export function CenterNotificationModal({ message, onClose, title = 'Action Comp
         style={{
           width: '100%',
           maxWidth: '400px',
+          maxHeight: '100%',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
           background: '#ffffff',
           borderRadius: '16px',
           padding: '22px 24px',
@@ -122,10 +128,13 @@ export function DeleteConfirmModal({
         inset: 0,
         background: 'rgba(15, 23, 42, 0.55)',
         backdropFilter: 'blur(3px)',
-        display: 'grid',
-        placeItems: 'center',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         zIndex: 9999,
-        padding: '16px',
+        padding: 'max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom)) 12px',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
       }}
     >
       <div
@@ -133,6 +142,9 @@ export function DeleteConfirmModal({
         style={{
           width: '100%',
           maxWidth: '420px',
+          maxHeight: '100%',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
           background: '#ffffff',
           borderRadius: '16px',
           padding: '24px',

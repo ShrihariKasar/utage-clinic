@@ -3827,9 +3827,12 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             position: 'fixed',
             inset: 0,
             background: 'rgba(15, 23, 42, 0.55)',
-            display: 'grid',
-            placeItems: 'center',
-            padding: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
             zIndex: 80,
           }}
         >
@@ -3837,13 +3840,15 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
+              minWidth: 0,
               maxWidth: '920px',
-              maxHeight: '88vh',
+              maxHeight: '100%',
               background: '#ffffff',
               borderRadius: '14px',
               overflow: 'hidden',
               display: 'flex',
               flexDirection: 'column',
+              boxSizing: 'border-box',
               boxShadow: '0 24px 60px rgba(15, 23, 42, 0.3)',
             }}
           >
@@ -3857,6 +3862,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 justifyContent: 'space-between',
                 gap: '10px',
                 flexWrap: 'wrap',
+                flexShrink: 0,
               }}
             >
               <div style={{ minWidth: 0, flex: '1 1 180px' }}>
@@ -4215,9 +4221,12 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             position: 'fixed',
             inset: 0,
             background: 'rgba(15, 23, 42, 0.58)',
-            display: 'grid',
-            placeItems: 'center',
-            padding: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
             zIndex: 82,
           }}
         >
@@ -4225,13 +4234,15 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
+              minWidth: 0,
               maxWidth: '860px',
-              maxHeight: '85vh',
+              maxHeight: '100%',
               background: '#ffffff',
               borderRadius: '14px',
               overflow: 'hidden',
               display: 'flex',
               flexDirection: 'column',
+              boxSizing: 'border-box',
               boxShadow: '0 24px 60px rgba(15, 23, 42, 0.32)',
             }}
           >
@@ -4243,6 +4254,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
+                flexShrink: 0,
               }}
             >
               <div>

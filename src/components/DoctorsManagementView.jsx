@@ -374,7 +374,9 @@ export default function DoctorsManagementView({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '16px',
+            padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
           }}
         >
           <form
@@ -382,13 +384,15 @@ export default function DoctorsManagementView({
             onSubmit={handleSaveDoctor}
             style={{
               width: '100%',
+              minWidth: 0,
               maxWidth: '660px',
-              maxHeight: '90vh',
+              maxHeight: '100%',
               background: '#ffffff',
               borderRadius: '14px',
               boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)',
               display: 'flex',
               flexDirection: 'column',
+              boxSizing: 'border-box',
               overflow: 'hidden',
             }}
           >

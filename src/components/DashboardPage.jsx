@@ -1973,9 +1973,12 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
             position: 'fixed',
             inset: 0,
             background: 'rgba(15, 23, 42, 0.55)',
-            display: 'grid',
-            placeItems: 'center',
-            padding: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
             zIndex: 70,
           }}
         >
@@ -1983,13 +1986,15 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
+              minWidth: 0,
               maxWidth: '720px',
-              maxHeight: '84vh',
+              maxHeight: '100%',
               background: '#ffffff',
               borderRadius: '14px',
               overflow: 'hidden',
               display: 'flex',
               flexDirection: 'column',
+              boxSizing: 'border-box',
               boxShadow: '0 24px 60px rgba(15, 23, 42, 0.3)',
             }}
           >
@@ -2002,6 +2007,7 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '10px',
+                flexShrink: 0,
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700 }}>
@@ -2506,23 +2512,30 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
             inset: 0,
             background: 'rgba(15, 23, 42, 0.58)',
             backdropFilter: 'blur(3px)',
-            display: 'grid',
-            placeItems: 'center',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
             zIndex: 9999,
-            padding: '16px',
+            padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
           }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
+              minWidth: 0,
               maxWidth: '720px',
-              maxHeight: '88vh',
+              maxHeight: '100%',
               overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
+              boxSizing: 'border-box',
               background: '#ffffff',
               borderRadius: '14px',
               boxShadow: '0 24px 64px rgba(15, 23, 42, 0.35)',
-              padding: '22px 24px',
+              padding: '18px 20px',
               display: 'grid',
               gap: '14px',
             }}

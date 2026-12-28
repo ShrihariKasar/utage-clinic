@@ -1344,8 +1344,9 @@ function ReceptionNewPatientModal({ clinic, doctors = [], initialPatient, onClos
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '12px',
+        padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
         boxSizing: 'border-box',
+        overflow: 'hidden',
         zIndex: 75,
       }}
     >
@@ -1353,13 +1354,15 @@ function ReceptionNewPatientModal({ clinic, doctors = [], initialPatient, onClos
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
+          minWidth: 0,
           maxWidth: '760px',
-          maxHeight: '92vh',
+          maxHeight: '100%',
           background: '#ffffff',
           borderRadius: '14px',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
+          boxSizing: 'border-box',
           boxShadow: '0 24px 60px rgba(15, 23, 42, 0.3)',
         }}
       >
@@ -1372,6 +1375,7 @@ function ReceptionNewPatientModal({ clinic, doctors = [], initialPatient, onClos
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '10px',
+            flexShrink: 0,
           }}
         >
           <div>
@@ -2000,8 +2004,9 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '10px',
+        padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
         boxSizing: 'border-box',
+        overflow: 'hidden',
         zIndex: 80,
       }}
     >
@@ -2009,13 +2014,15 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
+          minWidth: 0,
           maxWidth: '860px',
-          maxHeight: '92vh',
+          maxHeight: '100%',
           background: '#ffffff',
           borderRadius: '14px',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
+          boxSizing: 'border-box',
           boxShadow: '0 24px 60px rgba(15, 23, 42, 0.32)',
         }}
       >
@@ -2029,6 +2036,7 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '10px',
+            flexShrink: 0,
           }}
         >
           <div style={{ minWidth: 0 }}>
@@ -2459,8 +2467,9 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '10px',
+            padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
             boxSizing: 'border-box',
+            overflow: 'hidden',
             zIndex: 95,
           }}
         >
@@ -2468,13 +2477,15 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
+              minWidth: 0,
               maxWidth: '900px',
-              maxHeight: '92vh',
+              maxHeight: '100%',
               background: '#ffffff',
               borderRadius: '14px',
               overflow: 'hidden',
               display: 'flex',
               flexDirection: 'column',
+              boxSizing: 'border-box',
               boxShadow: '0 24px 60px rgba(15, 23, 42, 0.38)',
             }}
           >
@@ -2488,6 +2499,7 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
                 justifyContent: 'space-between',
                 gap: '10px',
                 flexWrap: 'wrap',
+                flexShrink: 0,
               }}
             >
               <div>

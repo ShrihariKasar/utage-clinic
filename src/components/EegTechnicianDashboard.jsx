@@ -943,8 +943,9 @@ function EegReportsModal({ patient, technician, onClose, onChanged }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '10px',
+        padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
         boxSizing: 'border-box',
+        overflow: 'hidden',
         zIndex: 85,
       }}
     >
@@ -952,17 +953,19 @@ function EegReportsModal({ patient, technician, onClose, onChanged }) {
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
+          minWidth: 0,
           maxWidth: '800px',
-          maxHeight: '92vh',
+          maxHeight: '100%',
           background: '#ffffff',
           borderRadius: '14px',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
+          boxSizing: 'border-box',
           boxShadow: '0 24px 60px rgba(15, 23, 42, 0.32)',
         }}
       >
-        <div style={{ padding: '13px 16px', background: 'linear-gradient(90deg, #1f2d52, #0f4c5c)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+        <div style={{ padding: '13px 16px', background: 'linear-gradient(90deg, #1f2d52, #0f4c5c)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexShrink: 0 }}>
           <div>
             <div style={{ fontSize: '15px', fontWeight: 800 }}>
               {patient.salutation ? `${patient.salutation} ` : ''}{patient.full_name}{' '}
@@ -972,12 +975,12 @@ function EegReportsModal({ patient, technician, onClose, onChanged }) {
               EEG Recording Log &amp; Report Upload
             </div>
           </div>
-          <button type="button" onClick={onClose} style={{ width: '32px', height: '32px', borderRadius: '8px', border: 'none', background: 'rgba(255,255,255,0.16)', color: '#ffffff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
+          <button type="button" onClick={onClose} style={{ width: '32px', height: '32px', borderRadius: '8px', border: 'none', background: 'rgba(255,255,255,0.16)', color: '#ffffff', display: 'grid', placeItems: 'center', cursor: 'pointer', flexShrink: 0 }}>
             <X size={16} />
           </button>
         </div>
 
-        <div style={{ padding: '14px 16px', overflowY: 'auto', display: 'grid', gap: '14px' }}>
+        <div style={{ padding: '14px 16px', flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', display: 'grid', gap: '14px' }}>
           {error && (
             <div style={{ padding: '9px 12px', borderRadius: '8px', background: '#fef2f2', color: '#b91c1c', fontSize: '12.5px', fontWeight: 600 }}>
               {error}
