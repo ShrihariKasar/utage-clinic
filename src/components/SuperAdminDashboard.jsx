@@ -3333,8 +3333,9 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '6px 8px',
+            padding: 'max(6px, env(safe-area-inset-top)) 8px max(6px, env(safe-area-inset-bottom)) 8px',
             boxSizing: 'border-box',
+            overflow: 'hidden',
             zIndex: 85,
           }}
         >
@@ -3344,8 +3345,8 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
               width: '100%',
               minWidth: 0,
               maxWidth: assignPreviewMode ? '1380px' : '780px',
-              height: 'calc(100vh - 12px)',
-              maxHeight: 'calc(100vh - 12px)',
+              height: '100%',
+              maxHeight: '100%',
               background: '#ffffff',
               borderRadius: '10px',
               overflow: 'hidden',
@@ -3364,6 +3365,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 gridTemplateColumns: 'minmax(0, 1fr)',
                 gap: '8px',
                 minWidth: 0,
+                flexShrink: 0,
                 boxSizing: 'border-box',
               }}
             >
@@ -3651,7 +3653,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             >
               {assignPreviewMode ? (
                 /* FULL-SCREEN Live Formatted Form Preview */
-                <div style={{ padding: '14px 16px', overflowY: 'auto', background: '#e2e8f0', minWidth: 0 }}>
+                <div style={{ padding: '14px 16px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', background: '#e2e8f0', minWidth: 0, minHeight: 0 }}>
                   <FormattedClinicalFormPreview
                     templateTitle={assignModalTemplate.title}
                     category={assignModalTemplate.category}
@@ -3666,11 +3668,14 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   style={{
                     padding: '14px 16px',
                     overflowY: 'auto',
+                    WebkitOverflowScrolling: 'touch',
+                    overscrollBehavior: 'contain',
                     display: 'grid',
                     gap: '8px',
                     alignContent: 'start',
                     background: '#ffffff',
                     minWidth: 0,
+                    minHeight: 0,
                   }}
                 >
                   {assignFields.length === 0 ? (
