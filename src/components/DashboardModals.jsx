@@ -41,9 +41,11 @@ function ModalBackdrop({ onClose, children, maxWidth = '540px' }) {
         inset: 0,
         background: 'rgba(15, 23, 42, 0.52)',
         backdropFilter: 'blur(4px)',
-        display: 'grid',
-        placeItems: 'center',
-        padding: '18px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 'clamp(8px, 2.5vw, 18px)',
+        boxSizing: 'border-box',
         zIndex: 60,
       }}
     >
@@ -56,6 +58,11 @@ function ModalBackdrop({ onClose, children, maxWidth = '540px' }) {
         style={{
           width: '100%',
           maxWidth,
+          maxHeight: 'calc(100dvh - 16px)',
+          display: 'flex',
+          flexDirection: 'column',
+          minWidth: 0,
+          boxSizing: 'border-box',
           background: '#ffffff',
           borderRadius: '16px',
           boxShadow: '0 24px 60px rgba(15, 23, 42, 0.28)',
@@ -238,15 +245,16 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
           {/* Clean white modal header matching screenshot */}
           <div
             style={{
-              padding: '16px 24px',
+              padding: '12px clamp(14px, 3vw, 24px)',
               background: '#ffffff',
               borderBottom: '1px solid #e2e8f0',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexShrink: 0,
             }}
           >
-            <div style={{ fontSize: '18px', fontWeight: 600, color: '#1e293b' }}>
+            <div style={{ fontSize: 'clamp(16px, 2.5vw, 18px)', fontWeight: 600, color: '#1e293b' }}>
               Add New Patient
             </div>
             <button
@@ -272,22 +280,27 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
           {/* Scrollable Form Body */}
           <div
             style={{
-              padding: '20px 24px 16px',
-              maxHeight: '66vh',
+              padding: '14px clamp(14px, 3vw, 24px)',
+              flex: 1,
+              minHeight: 0,
               overflowY: 'auto',
+              overflowX: 'hidden',
               display: 'grid',
-              gap: '18px',
+              gridTemplateColumns: 'minmax(0, 1fr)',
+              alignContent: 'start',
+              gap: '14px',
+              boxSizing: 'border-box',
             }}
           >
             {/* Row 1: Patient Name* | Phone Number * */}
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                gap: '18px',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+                gap: '14px',
               }}
             >
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <label style={modalFieldLabelStyle}>Patient Name*</label>
                 <div style={compositeBoxStyle}>
                   <select
@@ -295,10 +308,11 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                     onChange={(e) => setSalutation(e.target.value)}
                     aria-label="Salutation"
                     style={{
-                      width: '74px',
+                      width: '72px',
+                      flexShrink: 0,
                       border: 'none',
                       borderRight: '1px solid #e2e8f0',
-                      padding: '0 8px',
+                      padding: '0 6px',
                       background: '#ffffff',
                       fontSize: '13.5px',
                       color: '#334155',
@@ -315,32 +329,33 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                   <div
                     style={{
                       flex: 1,
+                      minWidth: 0,
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',
-                      padding: '0 12px',
+                      padding: '0 10px',
                     }}
                   >
-                    <User size={15} color="#94a3b8" />
+                    <User size={15} color="#94a3b8" style={{ flexShrink: 0 }} />
                     <input
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Enter Name"
-                      style={borderlessInputStyle}
+                      style={{ ...borderlessInputStyle, minWidth: 0 }}
                     />
                   </div>
                 </div>
               </div>
 
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <label style={modalFieldLabelStyle}>Phone Number *</label>
-                <div style={{ ...compositeBoxStyle, padding: '0 12px', gap: '8px', alignItems: 'center' }}>
-                  <Phone size={15} color="#94a3b8" />
+                <div style={{ ...compositeBoxStyle, padding: '0 10px', gap: '8px', alignItems: 'center' }}>
+                  <Phone size={15} color="#94a3b8" style={{ flexShrink: 0 }} />
                   <input
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="Enter Number"
-                    style={borderlessInputStyle}
+                    style={{ ...borderlessInputStyle, minWidth: 0 }}
                   />
                 </div>
               </div>
@@ -350,16 +365,17 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'auto minmax(240px, 1.15fr) minmax(170px, 1fr)',
-                gap: '16px',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))',
+                gap: '14px',
                 alignItems: 'end',
               }}
             >
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <label style={modalFieldLabelStyle}>Gender*</label>
                 <div
                   style={{
                     display: 'inline-flex',
+                    maxWidth: '100%',
                     height: '40px',
                     borderRadius: '6px',
                     border: '1px solid #cbd5e1',
@@ -396,13 +412,14 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                 </div>
               </div>
 
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <label style={modalFieldLabelStyle}>Age or DOB*</label>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                   <div
                     style={{
                       ...compositeBoxStyle,
-                      flex: 1,
+                      flex: '1 1 135px',
+                      minWidth: 0,
                       borderColor: '#93c5fd',
                       boxShadow: '0 0 0 2px rgba(147, 197, 253, 0.25)',
                     }}
@@ -415,9 +432,10 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                       onChange={(e) => setAge(e.target.value)}
                       placeholder="Age"
                       style={{
-                        width: '64px',
+                        width: '56px',
+                        minWidth: 0,
                         border: 'none',
-                        padding: '0 10px',
+                        padding: '0 8px',
                         fontSize: '13.5px',
                         background: '#eff6ff',
                         color: '#1e293b',
@@ -430,9 +448,10 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                       aria-label="Age Unit"
                       style={{
                         flex: 1,
+                        minWidth: 0,
                         border: 'none',
                         borderLeft: '1px solid #dbeafe',
-                        padding: '0 8px',
+                        padding: '0 6px',
                         background: '#ffffff',
                         fontSize: '13.5px',
                         color: '#334155',
@@ -452,7 +471,8 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                     }}
                     style={{
                       ...compositeBoxStyle,
-                      flex: 0.9,
+                      flex: '1 1 110px',
+                      minWidth: 0,
                       padding: '0 10px',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -465,7 +485,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
                       <Calendar size={14} color={dob ? '#2563eb' : '#94a3b8'} style={{ flexShrink: 0 }} />
-                      <span style={{ fontSize: '13.5px', color: dob ? '#1e293b' : '#94a3b8', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontSize: '13.5px', color: dob ? '#1e293b' : '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {dob || 'DOB'}
                       </span>
                     </div>
@@ -512,7 +532,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                 </div>
               </div>
 
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <label style={modalFieldLabelStyle}>Preferred Language</label>
                 <select
                   value={preferredLanguage}
@@ -533,12 +553,12 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '16px',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
+                gap: '14px',
                 alignItems: 'end',
               }}
             >
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <label style={modalFieldLabelStyle}>City</label>
                 <input
                   value={city}
@@ -548,7 +568,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                 />
               </div>
 
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <label style={modalFieldLabelStyle}>Pin</label>
                 <input
                   value={pinCode}
@@ -558,7 +578,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                 />
               </div>
 
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <label style={modalFieldLabelStyle}>Address</label>
                 <input
                   value={address}
@@ -600,13 +620,13 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                     background: '#f8fafc',
                     border: '1px solid #e2e8f0',
                     borderRadius: '10px',
-                    padding: '14px 16px',
+                    padding: '12px 14px',
                     display: 'grid',
                     gap: '12px',
                   }}
                 >
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
-                    <div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '10px' }}>
+                    <div style={{ minWidth: 0 }}>
                       <label style={labelStyle}>Guardian / Parent</label>
                       <input
                         value={guardianName}
@@ -615,7 +635,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                         style={inputStyle}
                       />
                     </div>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <label style={labelStyle}>Blood Group</label>
                       <input
                         value={bloodGroup}
@@ -624,7 +644,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                         style={inputStyle}
                       />
                     </div>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <label style={labelStyle}>Email</label>
                       <input
                         type="email"
@@ -636,8 +656,8 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 110px 1.2fr', gap: '10px' }}>
-                    <div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: '10px' }}>
+                    <div style={{ minWidth: 0 }}>
                       <label style={labelStyle}>Visit Type</label>
                       <select
                         value={category}
@@ -649,7 +669,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                         <option value="tele_consult">Tele Consults</option>
                       </select>
                     </div>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <label style={labelStyle}>Date</label>
                       <input
                         type="date"
@@ -658,7 +678,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                         style={inputStyle}
                       />
                     </div>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <label style={labelStyle}>Time</label>
                       <input
                         type="time"
@@ -667,7 +687,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                         style={inputStyle}
                       />
                     </div>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <label style={labelStyle}>Purpose / Therapy</label>
                       <input
                         value={purpose}
@@ -684,8 +704,8 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
             {/* DPDP Act 2023 Consent & Age Verification */}
             <div
               style={{
-                marginTop: '14px',
-                padding: '12px 14px',
+                marginTop: '4px',
+                padding: '10px 12px',
                 borderRadius: '10px',
                 background: '#f8fafc',
                 border: '1px solid #cbd5e1',
@@ -695,7 +715,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                 color: '#334155',
               }}
             >
-              <div style={{ fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ fontWeight: 700, color: '#0f172a', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
                 <span>DPDP Act 2023 Consent &amp; Age Verification</span>
                 <span
                   style={{
@@ -716,7 +736,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                   type="checkbox"
                   checked={dpdpConsent}
                   onChange={(e) => setDpdpConsent(e.target.checked)}
-                  style={{ marginTop: '2px' }}
+                  style={{ marginTop: '2px', flexShrink: 0 }}
                 />
                 <span>
                   Patient/Representative consents to clinical data processing under the <strong>DPDP Act, 2023</strong> &amp; KindleCare Privacy Policy.
@@ -730,6 +750,8 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                     onChange={(e) => setGuardianName(e.target.value)}
                     placeholder="Parent / Legal Guardian Full Name *"
                     style={{
+                      width: '100%',
+                      boxSizing: 'border-box',
                       padding: '7px 10px',
                       borderRadius: '6px',
                       border: '1px solid #cbd5e1',
@@ -741,7 +763,7 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
                       type="checkbox"
                       checked={guardianVerified}
                       onChange={(e) => setGuardianVerified(e.target.checked)}
-                      style={{ marginTop: '2px' }}
+                      style={{ marginTop: '2px', flexShrink: 0 }}
                     />
                     <span>
                       <strong>Section 9 Verifiable Parental Consent:</strong> I confirm I am the parent/legal guardian of this minor patient and authorize clinical care &amp; recordkeeping.
@@ -754,10 +776,10 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
             {error && <div style={errorBoxStyle}>{error}</div>}
           </div>
 
-          {/* Landscape Footer: Add & Create Rx | Add & Create Bill | Add & Create Appointment */}
+          {/* Responsive Footer: Add & Create Rx | Add & Create Bill | Add & Create Appointment */}
           <div
             style={{
-              padding: '14px 24px 16px',
+              padding: '10px clamp(12px, 3vw, 24px)',
               borderTop: '1px solid #e2e8f0',
               background: '#ffffff',
               display: 'flex',
@@ -765,7 +787,8 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
               alignItems: 'center',
               justifyContent: 'center',
               flexWrap: 'wrap',
-              gap: '12px',
+              gap: '8px',
+              flexShrink: 0,
             }}
           >
             <motion.button
@@ -775,21 +798,22 @@ export function NewPatientModal({ isOpen, onClose, clinic, defaultDate, defaultC
               disabled={Boolean(submittingAction)}
               onClick={() => handleActionSubmit('rx')}
               style={{
-                padding: '9px 22px',
+                padding: '8px 16px',
                 borderRadius: '6px',
                 border: 'none',
                 background: '#0066ff',
                 color: '#ffffff',
-                fontSize: '13.5px',
+                fontSize: '13px',
                 fontWeight: 600,
                 cursor: submittingAction ? 'wait' : 'pointer',
                 boxShadow: '0 4px 12px rgba(0, 102, 255, 0.28)',
+                whiteSpace: 'nowrap',
               }}
             >
               {submittingAction === 'rx' ? 'Saving...' : 'Add & Create Rx'}
             </motion.button>
 
-            <span style={{ fontSize: '12.5px', color: '#94a3b8' }}>or</span>
+            <span style={{ fontSize: '12px', color: '#94a3b8' }}>or</span>
 
             <motion.button
               type="button"
@@ -2296,7 +2320,7 @@ const borderlessInputStyle = {
 };
 
 const outlineActionBlueBtnStyle = {
-  padding: '8px 18px',
+  padding: '8px 14px',
   borderRadius: '6px',
   border: '1px solid #93c5fd',
   background: '#eff6ff',
@@ -2304,4 +2328,5 @@ const outlineActionBlueBtnStyle = {
   fontSize: '13px',
   fontWeight: 500,
   cursor: 'pointer',
+  whiteSpace: 'nowrap',
 };
