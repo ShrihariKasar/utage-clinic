@@ -202,6 +202,8 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   const [formAssignments, setFormAssignments] = useState([]);
   const [assignModalTemplate, setAssignModalTemplate] = useState(null);
   const [assignDoctorId, setAssignDoctorId] = useState('');
+  const [assignDoctorDropdownOpen, setAssignDoctorDropdownOpen] = useState(false);
+  const [assignDoctorSearch, setAssignDoctorSearch] = useState('');
   const [assignFormActive, setAssignFormActive] = useState(true);
   const [assignFields, setAssignFields] = useState([]);
   const [assignFieldSearch, setAssignFieldSearch] = useState('');
@@ -3397,32 +3399,166 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
 
               {/* Row 2: Controls */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', minWidth: 0 }}>
-                <select
-                  value={assignDoctorId}
-                  onChange={(e) => handleAssignDoctorChange(e.target.value)}
-                  aria-label="Dedicated Doctor / Center Admin"
-                  style={{
-                    height: '32px',
-                    padding: '0 8px',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(255,255,255,0.25)',
-                    background: 'rgba(255,255,255,0.96)',
-                    color: '#0f172a',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    flex: '1 1 160px',
-                    width: '100%',
-                    minWidth: 0,
-                    maxWidth: '340px',
-                    boxSizing: 'border-box',
-                  }}
-                >
-                  {doctorsList.map((doc) => (
-                    <option key={doc.id} value={doc.id}>
-                      {doc.full_name} ({doc.username} • {doc.doctor_code})
-                    </option>
-                  ))}
-                </select>
+                <div style={{ position: 'relative', flex: '1 1 180px', minWidth: 0, maxWidth: '340px' }}>
+                  {(() => {
+                    const selectedDoc = doctorsList.find((d) => String(d.id) === String(assignDoctorId));
+                    const filteredDocs = doctorsList.filter((doc) => {
+                      const q = assignDoctorSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        String(doc.full_name || '').toLowerCase().includes(q) ||
+                        String(doc.username || '').toLowerCase().includes(q) ||
+                        String(doc.doctor_code || '').toLowerCase().includes(q) ||
+                        String(doc.department || '').toLowerCase().includes(q) ||
+                        String(doc.clinic_name || '').toLowerCase().includes(q)
+                      );
+                    });
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setAssignDoctorDropdownOpen((v) => !v)}
+                          aria-label="Dedicated Doctor / Staff"
+                          style={{
+                            height: '32px',
+                            width: '100%',
+                            padding: '0 26px 0 10px',
+                            borderRadius: '8px',
+                            border: '1px solid rgba(255,255,255,0.25)',
+                            background: 'rgba(255,255,255,0.96)',
+                            color: '#0f172a',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            textAlign: 'left',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            cursor: 'pointer',
+                            position: 'relative',
+                            boxSizing: 'border-box',
+                          }}
+                        >
+                          {selectedDoc
+                            ? `${selectedDoc.full_name} (${selectedDoc.username} • ${selectedDoc.doctor_code})`
+                            : 'Select Doctor / Staff...'}
+                          <span
+                            style={{
+                              position: 'absolute',
+                              right: '8px',
+                              top: '50%',
+                              transform: 'translateY(-50%)',
+                              fontSize: '10px',
+                              color: '#475569',
+                              pointerEvents: 'none',
+                            }}
+                          >
+                            ▾
+                          </span>
+                        </button>
+
+                        {assignDoctorDropdownOpen && (
+                          <>
+                            <div
+                              onClick={() => setAssignDoctorDropdownOpen(false)}
+                              style={{ position: 'fixed', inset: 0, zIndex: 110 }}
+                            />
+                            <div
+                              style={{
+                                position: 'absolute',
+                                top: '36px',
+                                left: 0,
+                                right: 0,
+                                minWidth: '260px',
+                                maxWidth: 'min(380px, 90vw)',
+                                background: '#ffffff',
+                                borderRadius: '10px',
+                                border: '1px solid #cbd5e1',
+                                boxShadow: '0 16px 36px rgba(15, 23, 42, 0.28)',
+                                zIndex: 120,
+                                overflow: 'hidden',
+                                display: 'flex',
+                                flexDirection: 'column',
+                              }}
+                            >
+                              <div style={{ padding: '8px', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', position: 'relative' }}>
+                                <Search
+                                  size={13}
+                                  color="#64748b"
+                                  style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+                                />
+                                <input
+                                  autoFocus
+                                  value={assignDoctorSearch}
+                                  onChange={(e) => setAssignDoctorSearch(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Escape') setAssignDoctorDropdownOpen(false);
+                                  }}
+                                  placeholder="Search doctor, email, code..."
+                                  style={{
+                                    width: '100%',
+                                    height: '30px',
+                                    padding: '0 8px 0 26px',
+                                    borderRadius: '7px',
+                                    border: '1px solid #cbd5e1',
+                                    fontSize: '12px',
+                                    color: '#0f172a',
+                                    boxSizing: 'border-box',
+                                    outline: 'none',
+                                  }}
+                                />
+                              </div>
+                              <div style={{ maxHeight: '260px', overflowY: 'auto' }}>
+                                {filteredDocs.length === 0 ? (
+                                  <div style={{ padding: '12px', fontSize: '12px', color: '#64748b', textAlign: 'center' }}>
+                                    No matching staff found.
+                                  </div>
+                                ) : (
+                                  filteredDocs.map((doc) => {
+                                    const isSel = String(doc.id) === String(assignDoctorId);
+                                    return (
+                                      <button
+                                        key={doc.id}
+                                        type="button"
+                                        onClick={() => {
+                                          handleAssignDoctorChange(String(doc.id));
+                                          setAssignDoctorDropdownOpen(false);
+                                          setAssignDoctorSearch('');
+                                        }}
+                                        style={{
+                                          width: '100%',
+                                          textAlign: 'left',
+                                          padding: '8px 10px',
+                                          border: 'none',
+                                          borderBottom: '1px solid #f1f5f9',
+                                          background: isSel ? '#eff6ff' : '#ffffff',
+                                          color: '#0f172a',
+                                          cursor: 'pointer',
+                                          display: 'grid',
+                                          gap: '2px',
+                                        }}
+                                      >
+                                        <div style={{ fontSize: '12px', fontWeight: 700, color: isSel ? '#1d4ed8' : '#0f172a' }}>
+                                          {doc.full_name}
+                                          <span style={{ marginLeft: '6px', fontSize: '10.5px', color: '#0f4c5c', fontWeight: 700 }}>
+                                            {doc.doctor_code}
+                                          </span>
+                                        </div>
+                                        <div style={{ fontSize: '11px', color: '#64748b', wordBreak: 'break-all' }}>
+                                          {doc.username}
+                                          {doc.department ? ` • ${doc.department}` : ''}
+                                        </div>
+                                      </button>
+                                    );
+                                  })
+                                )}
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
 
                 <button
                   type="button"

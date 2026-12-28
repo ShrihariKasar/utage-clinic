@@ -1141,13 +1141,31 @@ function AssignedDoctorFormsPanel({
     if (key.includes('reg no') || key.includes('reg. no') || key.includes('registration') || key === 'patient id' || key === 'uhid') {
       return patient?.patient_code || '';
     }
-    if (key.includes('language')) {
+    if (
+      key === 'language' ||
+      key === 'language spoken' ||
+      key === 'languages spoken' ||
+      key === 'preferred language' ||
+      key === 'mother tongue' ||
+      key === 'home language'
+    ) {
       return patient?.preferred_language || '';
     }
     if (key === 'address' || key === 'residence' || key === 'city') {
       return patient?.address || patient?.city || '';
     }
-    if (key.includes('phone') || key.includes('mobile') || key.includes('contact')) {
+    if (
+      key.includes('phone') ||
+      key.includes('mobile') ||
+      key === 'contact' ||
+      key === 'contact no' ||
+      key === 'contact no.' ||
+      key === 'contact number' ||
+      key === 'contact details' ||
+      key === 'contact info' ||
+      key === 'telephone' ||
+      key === 'tel'
+    ) {
       return patient?.phone || '';
     }
     if (key === 'email' || key === 'e-mail') {
@@ -1156,7 +1174,16 @@ function AssignedDoctorFormsPanel({
     if (key === 'dob' || key.includes('date of birth')) {
       return patient?.date_of_birth || '';
     }
-    if (key.includes('parent') || key.includes('guardian')) {
+    if (
+      key === 'parent' ||
+      key === 'parent name' ||
+      key === 'parents name' ||
+      key === 'guardian' ||
+      key === 'guardian name' ||
+      key === 'parent / guardian' ||
+      key === 'parent/guardian' ||
+      key === 'parent / guardian name'
+    ) {
       return patient?.guardian_name || '';
     }
     if (key.includes('chief complaint')) {
