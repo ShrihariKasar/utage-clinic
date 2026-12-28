@@ -24,11 +24,19 @@ body,
   margin: 0;
   padding: 0;
   min-height: 100vh;
+  max-width: 100%;
+  overflow-x: clip;
   font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI',
     sans-serif;
   color: var(--text-primary);
   background-color: var(--bg-canvas);
   -webkit-font-smoothing: antialiased;
+}
+
+img,
+video,
+canvas {
+  max-width: 100%;
 }
 
 button,
@@ -623,5 +631,65 @@ textarea {
 
   .clinic-grid {
     grid-template-columns: 1fr;
+  }
+
+  /* Universal mobile guardrails: keep all cards & pages inside viewport on small and big phones */
+  main,
+  .dash-overview-wrap,
+  .dash-main-grid,
+  .visitpad-main,
+  .sa-main {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  main div,
+  main section,
+  main article,
+  main form,
+  .dash-overview-wrap div,
+  .sa-main div,
+  .visitpad-main div {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  main input:not([type="checkbox"]):not([type="radio"]),
+  main select,
+  main textarea,
+  .sa-main input:not([type="checkbox"]):not([type="radio"]),
+  .sa-main select,
+  .sa-main textarea {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+/* Extra breathing room on compact / small-screen phones (e.g. 320px–390px) */
+@media (max-width: 390px) {
+  .dash-shell,
+  .sa-shell {
+    grid-template-columns: 48px minmax(0, 1fr) !important;
+  }
+
+  .dash-sidebar,
+  .sa-left-aside {
+    padding: 10px 4px !important;
+  }
+
+  .sa-main,
+  .dash-overview-wrap,
+  .visitpad-main {
+    padding: 10px 8px 20px !important;
+  }
+
+  .dash-header-dropdown,
+  .dash-grid-popover,
+  .sa-alerts-dropdown,
+  .sa-grid-popover {
+    left: 54px !important;
+    right: 8px !important;
+    max-width: calc(100vw - 62px) !important;
   }
 }

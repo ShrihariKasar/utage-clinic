@@ -754,7 +754,7 @@ export default function PatientAccountPage({
             background: '#f8fafc',
             borderBottom: '1px solid #e2e8f0',
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))',
             gap: '12px',
           }}
         >
@@ -1177,7 +1177,7 @@ export default function PatientAccountPage({
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
                   gap: '18px',
                 }}
               >
@@ -1194,7 +1194,7 @@ export default function PatientAccountPage({
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
                   gap: '18px',
                 }}
               >

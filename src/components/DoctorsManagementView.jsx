@@ -260,7 +260,16 @@ export default function DoctorsManagementView({
           No doctors found.
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '12px', minWidth: 0 }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 270px), 1fr))',
+            gap: '12px',
+            width: '100%',
+            minWidth: 0,
+            boxSizing: 'border-box',
+          }}
+        >
           {filtered.map((doc) => {
             const perms = doc.permissions || {};
             const activePerms = PERMISSION_ITEMS.filter((p) =>
@@ -273,19 +282,24 @@ export default function DoctorsManagementView({
                   background: '#ffffff',
                   border: '1px solid #e2e8f0',
                   borderRadius: '12px',
-                  padding: '14px 16px',
-                  display: 'grid',
+                  padding: 'clamp(12px, 3vw, 16px)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
                   gap: '10px',
-                  alignContent: 'space-between',
+                  minWidth: 0,
+                  maxWidth: '100%',
+                  boxSizing: 'border-box',
+                  overflow: 'hidden',
                 }}
               >
-                <div style={{ display: 'grid', gap: '6px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                    <div>
-                      <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0f172a' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '6px', minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', minWidth: 0 }}>
+                    <div style={{ minWidth: 0, flex: '1 1 0' }}>
+                      <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0f172a', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
                         {doc.full_name}
                       </div>
-                      <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                      <div style={{ fontSize: '11.5px', color: '#64748b', wordBreak: 'break-word', overflowWrap: 'anywhere', marginTop: '2px' }}>
                         @{doc.username} • Code: <strong>{doc.doctor_code}</strong>
                       </div>
                     </div>
@@ -297,24 +311,26 @@ export default function DoctorsManagementView({
                         fontWeight: 700,
                         background: doc.is_active ? '#dcfce7' : '#fee2e2',
                         color: doc.is_active ? '#166534' : '#991b1b',
+                        flexShrink: 0,
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       {doc.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </div>
 
-                  <div style={{ fontSize: '12px', color: '#334155', display: 'grid', gap: '2px' }}>
+                  <div style={{ fontSize: '12px', color: '#334155', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '2px', minWidth: 0, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
                     <div><strong>Department:</strong> {doc.department || 'Child Development'}</div>
                     <div><strong>Speciality:</strong> {doc.specialization || 'Pediatric Specialist'}</div>
                     <div><strong>Center:</strong> {doc.clinic?.name || 'Unassigned'}</div>
                     {(doc.phone || doc.email) && (
-                      <div style={{ color: '#64748b', fontSize: '11.5px' }}>
+                      <div style={{ color: '#64748b', fontSize: '11.5px', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
                         {[doc.phone, doc.email].filter(Boolean).join(' • ')}
                       </div>
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '2px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '2px', minWidth: 0 }}>
                     {activePerms.map((p) => (
                       <span
                         key={p.key}
@@ -326,6 +342,8 @@ export default function DoctorsManagementView({
                           color: '#1d4ed8',
                           fontSize: '10.5px',
                           fontWeight: 600,
+                          maxWidth: '100%',
+                          boxSizing: 'border-box',
                         }}
                       >
                         {p.label.split(' ')[0]}
@@ -338,7 +356,10 @@ export default function DoctorsManagementView({
                   type="button"
                   onClick={() => openEditModal(doc)}
                   style={{
-                    height: '33px',
+                    width: '100%',
+                    maxWidth: '100%',
+                    minHeight: '34px',
+                    padding: '6px 10px',
                     borderRadius: '8px',
                     border: '1px solid #cbd5e1',
                     background: '#f8fafc',
@@ -350,10 +371,13 @@ export default function DoctorsManagementView({
                     justifyContent: 'center',
                     gap: '6px',
                     cursor: 'pointer',
+                    boxSizing: 'border-box',
                   }}
                 >
-                  <Edit3 size={13} />
-                  Edit Doctor &amp; Permissions
+                  <Edit3 size={13} style={{ flexShrink: 0 }} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    Edit Doctor &amp; Permissions
+                  </span>
                 </button>
               </div>
             );
