@@ -453,6 +453,43 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   }, [centerScope, clinics, selectedCenter]);
 
   const loadCenterConsultations = useCallback(async () => {
+    if (centerScope === 'all') {
+      if (!clinics.length) return;
+      setLoadingConsults(true);
+      try {
+        const responses = await Promise.all(
+          clinics.map((c) =>
+            fetchConsultations({
+              clinicId: c.id,
+              fromDate: consultFrom,
+              toDate: consultTo,
+              search: consultSearch,
+              pageSize: 50,
+            })
+              .then((res) =>
+                (res?.results || res?.consultations || []).map((item) => ({
+                  ...item,
+                  _centerLabel: c.city || c.name,
+                  _centerFullName: c.name,
+                }))
+              )
+              .catch(() => [])
+          )
+        );
+        const merged = responses.flat().sort((a, b) => {
+          const da = String(a.last_visit || a.scheduled_date || a.visit_date || '');
+          const db = String(b.last_visit || b.scheduled_date || b.visit_date || '');
+          return db.localeCompare(da);
+        });
+        setConsultations(merged);
+      } catch {
+        setConsultations([]);
+      } finally {
+        setLoadingConsults(false);
+      }
+      return;
+    }
+
     if (!selectedCenter?.id) return;
     setLoadingConsults(true);
     try {
@@ -469,16 +506,53 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
     } finally {
       setLoadingConsults(false);
     }
-  }, [selectedCenter, consultFrom, consultTo, consultSearch]);
+  }, [centerScope, clinics, selectedCenter, consultFrom, consultTo, consultSearch]);
 
   const loadCenterTelecomAppointments = useCallback(async () => {
+    const category = activeNav === 'appointments' ? 'appointment' : 'tele_consult';
+    if (centerScope === 'all') {
+      if (!clinics.length) return;
+      setLoadingAppts(true);
+      try {
+        const responses = await Promise.all(
+          clinics.map((c) =>
+            fetchDashboard({
+              clinicId: c.id,
+              date: apptDate || 'all',
+              category,
+              search: apptSearch,
+            })
+              .then((res) =>
+                (res?.appointments || []).map((item) => ({
+                  ...item,
+                  _centerLabel: c.city || c.name,
+                  _centerFullName: c.name,
+                }))
+              )
+              .catch(() => [])
+          )
+        );
+        const merged = responses.flat().sort((a, b) => {
+          const da = `${a.scheduled_date || ''} ${a.scheduled_time || ''}`;
+          const db = `${b.scheduled_date || ''} ${b.scheduled_time || ''}`;
+          return db.localeCompare(da);
+        });
+        setAppointments(merged);
+      } catch {
+        setAppointments([]);
+      } finally {
+        setLoadingAppts(false);
+      }
+      return;
+    }
+
     if (!selectedCenter?.id) return;
     setLoadingAppts(true);
     try {
       const res = await fetchDashboard({
         clinicId: selectedCenter.id,
         date: apptDate || 'all',
-        category: activeNav === 'appointments' ? 'appointment' : 'tele_consult',
+        category,
         search: apptSearch,
       });
       setAppointments(res?.appointments || []);
@@ -487,7 +561,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
     } finally {
       setLoadingAppts(false);
     }
-  }, [selectedCenter, activeNav, apptDate, apptSearch]);
+  }, [centerScope, clinics, selectedCenter, activeNav, apptDate, apptSearch]);
 
   const refreshAdmins = useCallback(async () => {
     try {
@@ -520,9 +594,10 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
     }
   }, []);
 
-  // Reload active view whenever selectedCenter or activeNav changes
+  // Reload active view whenever centerScope, selectedCenter, or activeNav changes
   useEffect(() => {
-    if (!selectedCenter?.id) return;
+    if (centerScope !== 'all' && !selectedCenter?.id) return;
+    if (centerScope === 'all' && !clinics.length) return;
     if (activeNav === 'dashboard') {
       loadCenterDashboard();
     } else if (activeNav === 'consultation') {
@@ -535,6 +610,8 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
       loadFormAssignments();
     }
   }, [
+    centerScope,
+    clinics.length,
     selectedCenter,
     activeNav,
     loadCenterDashboard,
@@ -1489,7 +1566,9 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                     {patientHistoryModal.data.patient.guardian_name && (
                       <span>• Parent/Guardian: {patientHistoryModal.data.patient.guardian_name}</span>
                     )}
-                    {selectedCenter?.name && <span>• Center: {selectedCenter.name}</span>}
+                    {(patientHistoryModal.data.patient.clinic_name || (centerScope === 'single' && selectedCenter?.name)) && (
+                      <span>• Center: {patientHistoryModal.data.patient.clinic_name || selectedCenter?.name}</span>
+                    )}
                   </div>
                 )}
               </div>
@@ -1947,7 +2026,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '14px' }}>
                   {/* 2027 Animated SVG Revenue & Collection Trend */}
                   <motion.div
-                    key={`trend-${selectedCenter?.id}`}
+                    key={`trend-${centerScope === 'all' ? 'all' : selectedCenter?.id}`}
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3 }}
@@ -1981,7 +2060,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
 
                   {/* 2027 Animated Therapy & Service Revenue */}
                   <motion.div
-                    key={`services-${selectedCenter?.id}`}
+                    key={`services-${centerScope === 'all' ? 'all' : selectedCenter?.id}`}
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: 0.06 }}
@@ -2017,7 +2096,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 {/* Row 3: Today's Priority Queue & Top Pending Balance Accounts */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '14px' }}>
                   <motion.div
-                    key={`queue-${selectedCenter?.id}`}
+                    key={`queue-${centerScope === 'all' ? 'all' : selectedCenter?.id}`}
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: 0.1 }}
@@ -2076,7 +2155,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   </motion.div>
 
                   <motion.div
-                    key={`dues-${selectedCenter?.id}`}
+                    key={`dues-${centerScope === 'all' ? 'all' : selectedCenter?.id}`}
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: 0.14 }}
@@ -2184,7 +2263,9 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
         {activeNav === 'consultation' && (
           <div style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
-              <h3 style={sectionTitleStyle}>Consultation: {selectedCenter?.name}</h3>
+              <h3 style={sectionTitleStyle}>
+                Consultation: {centerScope === 'all' ? 'All Centers' : selectedCenter?.name}
+              </h3>
               <div className="mob-one-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <div
                   onClick={(e) => {
@@ -2272,7 +2353,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
               <div style={{ fontSize: '13px', color: '#64748b' }}>Loading consultations...</div>
             ) : consultations.length === 0 ? (
               <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
-                No consultations found for this center in the selected date range.
+                No consultations found {centerScope === 'all' ? 'across any center' : 'for this center'} in the selected date range.
               </div>
             ) : (
               <>
@@ -2281,6 +2362,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   <thead>
                     <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
                       <th style={thStyle}>Date</th>
+                      {centerScope === 'all' && <th style={thStyle}>Center</th>}
                       <th style={thStyle}>Patient</th>
                       <th style={thStyle}>Chief Complaint / Purpose</th>
                       <th style={thStyle}>Doctor</th>
@@ -2290,7 +2372,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   <tbody>
                     {consultations.map((c) => (
                       <tr
-                        key={c.id}
+                        key={`${c._centerLabel || 'c'}-${c.id}`}
                         onClick={() => openPatientHistory(c.id)}
                         title="Click to view full patient history & AI summaries"
                         style={{ borderBottom: '1px solid #f1f5f9', cursor: 'pointer', transition: 'background 0.15s' }}
@@ -2298,6 +2380,13 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                         onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
                       >
                         <td style={tdStyle}>{c.last_visit || c.scheduled_date || c.visit_date || '-'}</td>
+                        {centerScope === 'all' && (
+                          <td style={tdStyle}>
+                            <span style={{ fontSize: '11.5px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: '#f1f5f9', color: '#0f4c5c', whiteSpace: 'nowrap' }}>
+                              {c._centerLabel || '-'}
+                            </span>
+                          </td>
+                        )}
                         <td style={tdStyle}>
                           <div style={{ fontWeight: 700, color: '#0f4c5c' }}>{c.full_name || c.patient_name}</div>
                           <div style={{ fontSize: '11.5px', color: '#64748b' }}>{c.patient_code}</div>
@@ -2332,6 +2421,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                         {c.full_name || c.patient_name}
                       </div>
                       <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                        {centerScope === 'all' && c._centerLabel ? `${c._centerLabel} • ` : ''}
                         {c.patient_code} • {c.last_visit || c.scheduled_date || c.visit_date || '-'} • {c.doctor_name || 'Dr. Rajesh Utage'}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
@@ -2353,7 +2443,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
           <div style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
               <h3 style={sectionTitleStyle}>
-                {activeNav === 'appointments' ? 'Appointments' : 'Tele Consults'}: {selectedCenter?.name}
+                {activeNav === 'appointments' ? 'Appointments' : 'Tele Consults'}: {centerScope === 'all' ? 'All Centers' : selectedCenter?.name}
               </h3>
               <div className="mob-one-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <div
@@ -2423,7 +2513,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             ) : appointments.length === 0 ? (
               <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
                 No {activeNav === 'appointments' ? 'appointments' : 'tele consults'} found
-                {apptDate ? ` for ${apptDate}` : ''} at this center.
+                {apptDate ? ` for ${apptDate}` : ''} {centerScope === 'all' ? 'across all centers' : 'at this center'}.
               </div>
             ) : (
               <>
@@ -2432,6 +2522,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   <thead>
                     <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
                       <th style={thStyle}>Token</th>
+                      {centerScope === 'all' && <th style={thStyle}>Center</th>}
                       <th style={thStyle}>Patient</th>
                       <th style={thStyle}>Time</th>
                       <th style={thStyle}>Purpose</th>
@@ -2442,7 +2533,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                   <tbody>
                     {appointments.map((a) => (
                       <tr
-                        key={a.id}
+                        key={`${a._centerLabel || 'a'}-${a.id}`}
                         onClick={() => openPatientHistory(a.patient)}
                         title="Click to view full patient history & AI summaries"
                         style={{ borderBottom: '1px solid #f1f5f9', cursor: 'pointer', transition: 'background 0.15s' }}
@@ -2452,6 +2543,13 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                         <td style={tdStyle}>
                           <span style={{ fontWeight: 700, color: '#2563eb' }}>#{a.token_number}</span>
                         </td>
+                        {centerScope === 'all' && (
+                          <td style={tdStyle}>
+                            <span style={{ fontSize: '11.5px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: '#f1f5f9', color: '#0f4c5c', whiteSpace: 'nowrap' }}>
+                              {a._centerLabel || '-'}
+                            </span>
+                          </td>
+                        )}
                         <td style={tdStyle}>
                           <div style={{ fontWeight: 700, color: '#0f4c5c' }}>{a.patient_name}</div>
                           <div style={{ fontSize: '11.5px', color: '#64748b' }}>{a.patient_code} • {a.patient_phone}</div>
@@ -2522,6 +2620,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
 
                       {/* UHID • Phone • Time */}
                       <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                        {centerScope === 'all' && a._centerLabel ? `${a._centerLabel} • ` : ''}
                         {a.patient_code} • {a.patient_phone} • {a.scheduled_time?.slice(0, 5) || '-'}
                       </div>
 
@@ -2600,6 +2699,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
             {settingsSubTab === 'doctors' && (
               <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingRight: '4px' }}>
                 <DoctorsManagementView
+                  clinicId={centerScope === 'single' ? selectedCenter?.id : null}
                   clinics={clinics}
                   canChangeCenter={true}
                   onAddDoctor={() => setAddDoctorModalOpen(true)}

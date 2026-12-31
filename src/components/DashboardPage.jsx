@@ -2269,7 +2269,7 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
         diag.includes(q)
       );
     });
-  }, [items, query]);
+  }, [items, query, filterClinicId]);
 
   return (
     <div style={{ display: 'grid', gap: '14px' }}>
