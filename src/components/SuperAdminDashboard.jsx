@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import logoImg from '../logo.png';
 import {
+  Activity,
   Bell,
   Building2,
   Calendar,
@@ -45,6 +46,7 @@ import {
   fetchDoctorFormAssignments,
   fetchFormatTemplates,
   fetchPatientAccount,
+  fetchSuperAdminActivityLogs,
   fetchSuperAdminAlerts,
   saveDoctorFormAssignment,
   updateCenterAdmin,
@@ -86,6 +88,7 @@ const NAV_ITEMS = [
   { key: 'telecom_appointments', label: 'Tele Consults', icon: Video },
   { key: 'prescriptions', label: 'Saved Prescriptions', icon: Pill },
   { key: 'settings', label: 'Settings', icon: Settings },
+  { key: 'logs', label: 'Activity Logs', icon: Activity },
 ];
 
 export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout }) {
@@ -149,6 +152,14 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
   // Telecom Appointments tab state (no date filter by default; latest entries first)
   const [apptDate, setApptDate] = useState('');
   const [apptSearch, setApptSearch] = useState('');
+
+  // Activity Logs tab state
+  const [activityLogs, setActivityLogs] = useState([]);
+  const [activityCounts, setActivityCounts] = useState({ all: 0, auth: 0, patient: 0, appointment: 0, visit: 0, billing: 0, eeg: 0, document: 0, staff: 0, system: 0 });
+  const [loadingLogs, setLoadingLogs] = useState(false);
+  const [logCategory, setLogCategory] = useState('all');
+  const [logSearch, setLogSearch] = useState('');
+  const [logDate, setLogDate] = useState('');
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [alertsData, setAlertsData] = useState({ alerts: [], unread_count: 0, receive_alerts: true });
   const [dismissedAlertIds, setDismissedAlertIds] = useState([]);
@@ -594,10 +605,77 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
     }
   }, []);
 
+  const loadActivityLogs = useCallback(async () => {
+    setLoadingLogs(true);
+    try {
+      const res = await fetchSuperAdminActivityLogs({
+        clinicId: centerScope === 'single' ? selectedCenter?.id : 'all',
+        category: logCategory,
+        search: logSearch,
+        date: logDate,
+        limit: 300,
+      });
+      setActivityLogs(res?.logs || []);
+      if (res?.counts) setActivityCounts(res.counts);
+    } catch {
+      // Fallback to alerts if backend hasn't been restarted with /activity-logs/ yet
+      try {
+        const res = await fetchSuperAdminAlerts();
+        const mapped = (res?.alerts || []).map((a) => ({
+          id: `alert-${a.id}`,
+          timestamp: a.created_at,
+          category: 'system',
+          action: a.alert_type || 'Alert',
+          title: a.title,
+          details: a.message,
+          actor: a.sent_by_name || 'System',
+          clinic_id: a.clinic_id,
+          clinic_name: a.clinic_name || 'All Centers',
+          clinic_city: a.clinic_name || 'All Centers',
+          clinic_code: a.clinic_code || '',
+          patient_id: a.patient_id,
+          patient_name: a.patient_name || '',
+          patient_code: a.patient_code || '',
+        }));
+        setActivityLogs(mapped);
+        setActivityCounts({ all: mapped.length, patient: 0, appointment: 0, visit: 0, billing: 0, eeg: 0, system: mapped.length });
+      } catch {
+        setActivityLogs([]);
+      }
+    } finally {
+      setLoadingLogs(false);
+    }
+  }, [centerScope, selectedCenter?.id, logCategory, logSearch, logDate]);
+
+  const exportLogsCSV = () => {
+    const headers = ['Timestamp', 'Center', 'Branch Code', 'Category', 'Action', 'Title', 'Details', 'Staff / Actor', 'Patient', 'UHID'];
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = activityLogs.map((l) => [
+      l.timestamp ? new Date(l.timestamp).toLocaleString('en-IN') : '',
+      l.clinic_name || l.clinic_city || '',
+      l.clinic_code || '',
+      l.category || '',
+      l.action || '',
+      l.title || '',
+      l.details || '',
+      l.actor || '',
+      l.patient_name || '',
+      l.patient_code || '',
+    ].map(esc).join(','));
+    const csv = [headers.map(esc).join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `KindleCare_Activity_Logs_${centerScope === 'all' ? 'All_Centers' : (selectedCenter?.clinic_code || 'Center')}_${todayISO()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   // Reload active view whenever centerScope, selectedCenter, or activeNav changes
   useEffect(() => {
     if (centerScope !== 'all' && !selectedCenter?.id) return;
-    if (centerScope === 'all' && !clinics.length) return;
+    if (centerScope === 'all' && !clinics.length && activeNav !== 'logs') return;
     if (activeNav === 'dashboard') {
       loadCenterDashboard();
     } else if (activeNav === 'consultation') {
@@ -608,6 +686,8 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
       refreshAdmins();
       loadTemplates();
       loadFormAssignments();
+    } else if (activeNav === 'logs') {
+      loadActivityLogs();
     }
   }, [
     centerScope,
@@ -620,6 +700,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
     refreshAdmins,
     loadTemplates,
     loadFormAssignments,
+    loadActivityLogs,
   ]);
 
   const adminsByClinicId = useMemo(() => {
@@ -1094,7 +1175,7 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 {centerScope === 'all'
                   ? activeNav === 'dashboard'
                     ? 'All Centers - Overall Network Dashboard'
-                    : `All Centers — ${activeNav === 'appointments' ? 'Appointments' : activeNav === 'consultation' ? 'Consultations' : activeNav === 'telecom_appointments' ? 'Tele Consults' : activeNav === 'prescriptions' ? 'Saved Prescriptions' : 'Settings'}`
+                    : `All Centers — ${activeNav === 'appointments' ? 'Appointments' : activeNav === 'consultation' ? 'Consultations' : activeNav === 'telecom_appointments' ? 'Tele Consults' : activeNav === 'prescriptions' ? 'Saved Prescriptions' : activeNav === 'logs' ? 'Activity Logs' : 'Settings'}`
                   : selectedCenter
                   ? selectedCenter.city && !selectedCenter.name.toLowerCase().startsWith(selectedCenter.city.toLowerCase())
                     ? `${selectedCenter.city} — ${selectedCenter.name}`
@@ -3415,6 +3496,273 @@ export default function SuperAdminDashboard({ user, onOpenCenterPortal, onLogout
                 </>
               )}
             </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 5: ACTIVITY LOGS (All Centers & Branches) */}
+        {activeNav === 'logs' && (
+          <div style={cardStyle}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
+              <div>
+                <h3 style={sectionTitleStyle}>
+                  Activity Logs: {centerScope === 'all' ? 'All Centers & Branches' : selectedCenter?.name}
+                </h3>
+                <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                  Live audit trail of registrations, appointments, visits, prescriptions, billing, EEG orders &amp; system alerts.
+                </div>
+              </div>
+              <div className="mob-one-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div
+                  onClick={(e) => {
+                    const inp = e.currentTarget.querySelector('input[type="date"]');
+                    inp?.focus();
+                    inp?.showPicker?.();
+                  }}
+                  title={logDate || 'Filter by Date'}
+                  className="mob-date-trigger"
+                  style={{
+                    position: 'relative',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    height: '34px',
+                    padding: '0 10px',
+                    borderRadius: '8px',
+                    border: `1px solid ${logDate ? '#2563eb' : '#cbd5e1'}`,
+                    background: logDate ? '#eff6ff' : '#ffffff',
+                    fontSize: '12.5px',
+                    color: logDate ? '#1d4ed8' : '#334155',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Calendar size={14} color={logDate ? '#2563eb' : '#475569'} />
+                  <span className="mob-hide-text">{logDate || 'Date'}</span>
+                  <input
+                    type="date"
+                    value={logDate}
+                    onChange={(e) => setLogDate(e.target.value)}
+                    aria-label="Filter logs by Date"
+                    style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }}
+                  />
+                </div>
+                {logDate && (
+                  <button
+                    type="button"
+                    onClick={() => setLogDate('')}
+                    title="Clear date filter"
+                    style={{ ...refreshBtnStyle, color: '#dc2626', borderColor: '#fecaca', padding: '0 8px', flexShrink: 0 }}
+                  >
+                    <X size={13} />
+                    <span className="mob-hide-text">All Dates</span>
+                  </button>
+                )}
+                <div className="mob-search-flex" style={{ position: 'relative' }}>
+                  <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                  <input
+                    value={logSearch}
+                    onChange={(e) => setLogSearch(e.target.value)}
+                    placeholder="Search center, patient, staff..."
+                    style={{ ...filterInputStyle, paddingLeft: '30px', width: '100%', boxSizing: 'border-box' }}
+                  />
+                </div>
+                <button type="button" onClick={loadActivityLogs} title="Refresh Logs" className="mob-icon-btn" style={refreshBtnStyle}>
+                  <RefreshCw size={14} />
+                  <span className="mob-hide-text">Refresh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportLogsCSV}
+                  disabled={activityLogs.length === 0}
+                  title="Export CSV"
+                  className="mob-icon-btn"
+                  style={{
+                    ...refreshBtnStyle,
+                    background: '#0f4c5c',
+                    color: '#ffffff',
+                    borderColor: '#0f4c5c',
+                    opacity: activityLogs.length === 0 ? 0.5 : 1,
+                  }}
+                >
+                  <Download size={14} />
+                  <span className="mob-hide-text">CSV</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Category Filter Pills (one-line scrollable on mobile) */}
+            <div className="sa-settings-tabs" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'nowrap', overflowX: 'auto', paddingBottom: '8px', marginBottom: '10px', borderBottom: '1px solid #f1f5f9' }}>
+              {[
+                { key: 'all', label: `All (${activityCounts.all || 0})`, color: '#1f2d52' },
+                { key: 'auth', label: `Logins (${activityCounts.auth || 0})`, color: '#0f766e' },
+                { key: 'patient', label: `Patients (${activityCounts.patient || 0})`, color: '#0284c7' },
+                { key: 'appointment', label: `Appointments (${activityCounts.appointment || 0})`, color: '#2563eb' },
+                { key: 'visit', label: `Visits / Rx (${activityCounts.visit || 0})`, color: '#059669' },
+                { key: 'billing', label: `Billing (${activityCounts.billing || 0})`, color: '#d97706' },
+                { key: 'eeg', label: `EEG Lab (${activityCounts.eeg || 0})`, color: '#7c3aed' },
+                { key: 'document', label: `Documents (${activityCounts.document || 0})`, color: '#0891b2' },
+                { key: 'staff', label: `Staff / Settings (${activityCounts.staff || 0})`, color: '#475569' },
+                { key: 'system', label: `System (${activityCounts.system || 0})`, color: '#dc2626' },
+              ].map((cat) => {
+                const active = logCategory === cat.key;
+                return (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={() => setLogCategory(cat.key)}
+                    style={{
+                      padding: '5px 12px',
+                      borderRadius: '999px',
+                      border: `1px solid ${active ? cat.color : '#cbd5e1'}`,
+                      background: active ? cat.color : '#ffffff',
+                      color: active ? '#ffffff' : '#334155',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {loadingLogs ? (
+              <div style={{ padding: '24px', textAlign: 'center', fontSize: '13px', color: '#64748b' }}>
+                Loading activity logs across {centerScope === 'all' ? 'all centers' : 'this center'}...
+              </div>
+            ) : activityLogs.length === 0 ? (
+              <div style={{ padding: '28px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+                No activity logs recorded yet {centerScope === 'all' ? 'across any branch' : 'at this branch'}.
+              </div>
+            ) : (
+              <>
+                {/* Desktop Table */}
+                <div className="rx-table-desktop" style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                        <th style={thStyle}>Time</th>
+                        <th style={thStyle}>Center / Branch</th>
+                        <th style={thStyle}>Category</th>
+                        <th style={thStyle}>Activity &amp; Details</th>
+                        <th style={thStyle}>Staff / Actor</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activityLogs.map((log) => {
+                        const catPalette = {
+                          auth: { bg: '#ccfbf1', fg: '#0f766e' },
+                          patient: { bg: '#e0f2fe', fg: '#0369a1' },
+                          appointment: { bg: '#dbeafe', fg: '#1d4ed8' },
+                          visit: { bg: '#dcfce7', fg: '#15803d' },
+                          billing: { bg: '#fef3c7', fg: '#b45309' },
+                          eeg: { bg: '#ede9fe', fg: '#6d28d9' },
+                          document: { bg: '#cffafe', fg: '#0e7490' },
+                          staff: { bg: '#e2e8f0', fg: '#334155' },
+                          settings: { bg: '#e2e8f0', fg: '#334155' },
+                          system: { bg: '#fee2e2', fg: '#b91c1c' },
+                        }[log.category] || { bg: '#f1f5f9', fg: '#334155' };
+                        return (
+                          <tr
+                            key={log.id}
+                            onClick={() => log.patient_id && openPatientHistory(log.patient_id)}
+                            title={log.patient_id ? 'Click to view patient history' : undefined}
+                            style={{
+                              borderBottom: '1px solid #f1f5f9',
+                              cursor: log.patient_id ? 'pointer' : 'default',
+                              transition: 'background 0.15s',
+                            }}
+                            onMouseEnter={(e) => { if (log.patient_id) e.currentTarget.style.background = '#f0fdfa'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+                          >
+                            <td style={{ ...tdStyle, whiteSpace: 'nowrap', color: '#475569', fontSize: '11.5px' }}>
+                              {log.timestamp ? new Date(log.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'}
+                            </td>
+                            <td style={tdStyle}>
+                              <span style={{ fontSize: '11.5px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: '#f1f5f9', color: '#0f4c5c', whiteSpace: 'nowrap' }}>
+                                {log.clinic_city || log.clinic_name || 'Network'}
+                              </span>
+                              {log.clinic_code && (
+                                <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '2px' }}>{log.clinic_code}</div>
+                              )}
+                            </td>
+                            <td style={tdStyle}>
+                              <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '999px', background: catPalette.bg, color: catPalette.fg, whiteSpace: 'nowrap' }}>
+                                {log.action || log.category}
+                              </span>
+                            </td>
+                            <td style={tdStyle}>
+                              <div style={{ fontWeight: 700, color: '#0f172a' }}>{log.title}</div>
+                              {log.details && <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>{log.details}</div>}
+                            </td>
+                            <td style={{ ...tdStyle, color: '#334155', fontWeight: 600, fontSize: '12px' }}>
+                              <div>{log.actor || 'System'}</div>
+                              {log.actor_role && <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 500 }}>{log.actor_role}</div>}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Cards */}
+                <div className="rx-cards-mobile" style={{ display: 'none', paddingTop: '4px' }}>
+                  {activityLogs.map((log) => {
+                    const catPalette = {
+                      auth: { bg: '#ccfbf1', fg: '#0f766e' },
+                      patient: { bg: '#e0f2fe', fg: '#0369a1' },
+                      appointment: { bg: '#dbeafe', fg: '#1d4ed8' },
+                      visit: { bg: '#dcfce7', fg: '#15803d' },
+                      billing: { bg: '#fef3c7', fg: '#b45309' },
+                      eeg: { bg: '#ede9fe', fg: '#6d28d9' },
+                      document: { bg: '#cffafe', fg: '#0e7490' },
+                      staff: { bg: '#e2e8f0', fg: '#334155' },
+                      settings: { bg: '#e2e8f0', fg: '#334155' },
+                      system: { bg: '#fee2e2', fg: '#b91c1c' },
+                    }[log.category] || { bg: '#f1f5f9', fg: '#334155' };
+                    return (
+                      <div
+                        key={log.id}
+                        onClick={() => log.patient_id && openPatientHistory(log.patient_id)}
+                        style={{
+                          background: '#ffffff',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '10px',
+                          padding: '11px 12px',
+                          display: 'grid',
+                          gap: '6px',
+                          cursor: log.patient_id ? 'pointer' : 'default',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: catPalette.bg, color: catPalette.fg }}>
+                            {log.action || log.category}
+                          </span>
+                          <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: '#f1f5f9', color: '#0f4c5c' }}>
+                            {log.clinic_city || log.clinic_name || 'Network'}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', wordBreak: 'break-word' }}>
+                          {log.title}
+                        </div>
+                        {log.details && (
+                          <div style={{ fontSize: '11.5px', color: '#64748b', wordBreak: 'break-word' }}>
+                            {log.details}
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: '#94a3b8', paddingTop: '2px', borderTop: '1px solid #f1f5f9' }}>
+                          <span>By: <strong style={{ color: '#475569' }}>{log.actor || 'System'}</strong></span>
+                          <span>{log.timestamp ? new Date(log.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
         )}

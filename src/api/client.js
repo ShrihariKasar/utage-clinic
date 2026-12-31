@@ -350,4 +350,21 @@ export const notifySuperAdmin = async (payload) => {
   return data;
 };
 
+export const fetchSuperAdminActivityLogs = async ({
+  clinicId = '',
+  category = 'all',
+  search = '',
+  date = '',
+  limit = 250,
+} = {}) => {
+  const params = {};
+  if (clinicId) params.clinic_id = clinicId;
+  if (category && category !== 'all') params.category = category;
+  if (search) params.search = search;
+  if (date) params.date = date;
+  if (limit) params.limit = limit;
+  const { data } = await api.get('/super-admin/activity-logs/', { params });
+  return data;
+};
+
 export default api;
