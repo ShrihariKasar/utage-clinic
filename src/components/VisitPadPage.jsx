@@ -22,8 +22,10 @@ import {
   createEegOrder,
   createVisitRecord,
   deletePatientDocument,
+  deleteVisitTemplateApi,
   fetchEegOrders,
   fetchVisitPad,
+  fetchVisitTemplatesApi,
   sendAppointmentSession,
   updatePatientTags,
   uploadPatientDocument,
@@ -1055,6 +1057,10 @@ export default function VisitPadPage({
           setPendingDeleteTplIdx(null);
           try {
             const list = JSON.parse(localStorage.getItem('uh_visit_templates') || '[]');
+            const target = Array.isArray(list) ? list[idx] : null;
+            if (target?.db_id) {
+              deleteVisitTemplateApi(target.db_id).catch(() => {});
+            }
             const next = Array.isArray(list) ? list.filter((_, i) => i !== idx) : [];
             localStorage.setItem('uh_visit_templates', JSON.stringify(next));
             if (next.length === 0) {
@@ -2343,18 +2349,30 @@ function SavedTemplatesPanel({ onApplyTemplate, onRequestDelete, deleteTrigger, 
       const list = JSON.parse(localStorage.getItem('uh_visit_templates') || '[]');
       if (Array.isArray(list) && list.length > 0) {
         setTemplates(list);
-        return;
-      }
-      const single = localStorage.getItem('uh_visit_template');
-      if (single) {
-        const parsed = JSON.parse(single);
-        setTemplates([{ name: 'Saved Visit Template', ...parsed }]);
-        return;
+      } else {
+        const single = localStorage.getItem('uh_visit_template');
+        if (single) {
+          const parsed = JSON.parse(single);
+          setTemplates([{ name: 'Saved Visit Template', ...parsed }]);
+        } else {
+          setTemplates([]);
+        }
       }
     } catch {
-      // ignore
+      setTemplates([]);
     }
-    setTemplates([]);
+    let active = true;
+    fetchVisitTemplatesApi()
+      .then((serverList) => {
+        if (active && Array.isArray(serverList)) {
+          localStorage.setItem('uh_visit_templates', JSON.stringify(serverList));
+          setTemplates(serverList);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [deleteTrigger]);
 
   return (

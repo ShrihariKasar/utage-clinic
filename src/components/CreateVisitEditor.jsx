@@ -18,6 +18,10 @@ import {
 } from 'lucide-react';
 import { savePrescriptionEntry } from '../utils/savedPrescriptions';
 import {
+  createVisitTemplateApi,
+  fetchVisitTemplatesApi,
+} from '../api/client';
+import {
   getClinicalSuggestions,
   recordClinicalSuggestions,
   seedClinicalSuggestionsFromVisits,
@@ -301,49 +305,51 @@ export default function CreateVisitEditor({
     onNotify?.(`Loaded "${tpl.name || 'Visit Template'}".`);
   };
 
-  const handleLoadTemplate = () => {
-    const list = [];
-    try {
-      const savedList = JSON.parse(localStorage.getItem('uh_visit_templates') || '[]');
-      if (Array.isArray(savedList)) {
-        savedList.forEach((item, idx) => {
-          list.push({
-            id: `saved-${idx}`,
-            name: item.name || `Saved Template #${idx + 1}`,
-            source: item.saved_at ? `Saved ${item.saved_at}` : 'Saved Template',
-            ...item,
-          });
+  const handleLoadTemplate = async () => {
+    const buildList = (savedList) => {
+      const list = [];
+      (Array.isArray(savedList) ? savedList : []).forEach((item, idx) => {
+        list.push({
+          id: item.id || `saved-${idx}`,
+          name: item.name || `Saved Template #${idx + 1}`,
+          source: item.savedAt || item.saved_at ? `Saved ${item.savedAt || item.saved_at}` : 'Saved Template',
+          ...item,
         });
-      }
-      if (list.length === 0) {
-        const single = localStorage.getItem('uh_visit_template');
-        if (single) {
-          const parsed = JSON.parse(single);
-          list.push({
-            id: 'saved-single',
-            name: parsed.name || 'Saved Visit Template',
-            source: 'Saved Template',
-            ...parsed,
-          });
-        }
+      });
+      list.push({
+        id: 'default-pediatric',
+        name: 'Pediatric Neuro-Developmental Template',
+        source: 'Standard Clinical Template',
+        ...PEDIATRIC_TEMPLATE,
+      });
+      return list;
+    };
+
+    try {
+      const localList = JSON.parse(localStorage.getItem('uh_visit_templates') || '[]');
+      setAvailableTemplates(buildList(localList));
+    } catch {
+      setAvailableTemplates(buildList([]));
+    }
+    setTemplatePickerOpen(true);
+
+    try {
+      const serverList = await fetchVisitTemplatesApi();
+      if (Array.isArray(serverList)) {
+        localStorage.setItem('uh_visit_templates', JSON.stringify(serverList));
+        setAvailableTemplates(buildList(serverList));
       }
     } catch {
-      // ignore parse errors
+      // keep local cache if backend endpoint isn't deployed yet
     }
-    list.push({
-      id: 'default-pediatric',
-      name: 'Pediatric Neuro-Developmental Template',
-      source: 'Standard Clinical Template',
-      ...PEDIATRIC_TEMPLATE,
-    });
-    setAvailableTemplates(list);
-    setTemplatePickerOpen(true);
   };
 
   const handleSaveAsTemplate = () => {
     const tplObj = {
       name: diagnosisChips[0] || complaintChips[0] || 'Saved Visit Template',
       saved_at: new Date().toLocaleDateString('en-IN'),
+      savedAt: new Date().toLocaleDateString('en-IN'),
+      clinic_id: patientContext?.clinic_id || '',
       complaints: complaintChips,
       diagnosis: diagnosisChips,
       prescriptions: rxRows.filter((r) => r.medicine.trim()),
@@ -353,11 +359,21 @@ export default function CreateVisitEditor({
     localStorage.setItem('uh_visit_template', JSON.stringify(tplObj));
     try {
       const prevList = JSON.parse(localStorage.getItem('uh_visit_templates') || '[]');
-      const nextList = [tplObj, ...(Array.isArray(prevList) ? prevList : [])].slice(0, 20);
+      const nextList = [tplObj, ...(Array.isArray(prevList) ? prevList : [])].slice(0, 50);
       localStorage.setItem('uh_visit_templates', JSON.stringify(nextList));
     } catch {
       localStorage.setItem('uh_visit_templates', JSON.stringify([tplObj]));
     }
+    createVisitTemplateApi(tplObj)
+      .then((saved) => {
+        if (!saved?.db_id) return;
+        const cur = JSON.parse(localStorage.getItem('uh_visit_templates') || '[]');
+        if (Array.isArray(cur)) {
+          cur[0] = saved;
+          localStorage.setItem('uh_visit_templates', JSON.stringify(cur));
+        }
+      })
+      .catch(() => {});
     onNotify?.('Saved current visit setup as template.');
   };
 

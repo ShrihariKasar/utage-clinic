@@ -46,7 +46,11 @@ import {
 } from '../api/client';
 import AddDoctorWizardModal from './AddDoctorWizardModal';
 import { CenterNotificationModal, DeleteConfirmModal } from './CenterActionModal';
-import { deleteSavedPrescription, getSavedPrescriptions } from '../utils/savedPrescriptions';
+import {
+  deleteSavedPrescription,
+  getSavedPrescriptions,
+  syncSavedPrescriptionsFromServer,
+} from '../utils/savedPrescriptions';
 import AppointmentsTableView from './AppointmentsTableView';
 import ClinicOverviewDashboard from './ClinicOverviewDashboard';
 import ConsultationsTableView from './ConsultationsTableView';
@@ -2249,6 +2253,15 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
 
   useEffect(() => {
     setItems(getSavedPrescriptions());
+    let active = true;
+    syncSavedPrescriptionsFromServer(filterClinicId || null).then((synced) => {
+      if (active && Array.isArray(synced)) {
+        setItems(synced);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [clinic?.id, filterClinicId, refreshKey]);
 
   const filtered = useMemo(() => {

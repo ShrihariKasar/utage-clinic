@@ -366,4 +366,35 @@ export const fetchSuperAdminActivityLogs = async ({
   return data;
 };
 
+export const fetchSavedPrescriptionsApi = async (clinicId = null) => {
+  const params = clinicId ? { clinic_id: clinicId } : {};
+  const { data } = await api.get('/saved-prescriptions/', { params });
+  return data?.prescriptions || [];
+};
+
+export const createSavedPrescriptionApi = async (payload) => {
+  const { data } = await api.post('/saved-prescriptions/', payload);
+  return data;
+};
+
+export const deleteSavedPrescriptionApi = async (dbId) => {
+  const { data } = await api.delete(`/saved-prescriptions/${dbId}/`);
+  return data;
+};
+
+export const fetchVisitTemplatesApi = async () => {
+  const { data } = await api.get('/visit-templates/');
+  return data?.templates || [];
+};
+
+export const createVisitTemplateApi = async (payload) => {
+  const { data } = await api.post('/visit-templates/', payload);
+  return data;
+};
+
+export const deleteVisitTemplateApi = async (dbId) => {
+  const { data } = await api.delete(`/visit-templates/${dbId}/`);
+  return data;
+};
+
 export default api;
