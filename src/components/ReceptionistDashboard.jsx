@@ -2750,6 +2750,67 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   const [paymentMode, setPaymentMode] = useState(() => readRecPrefs().paymentMode || 'Cash');
   const [notes, setNotes] = useState('');
 
+  const quickServicesKey = `uh_saved_quick_services_${clinic?.id || 'default'}`;
+  const loadQuickServices = () => {
+    try {
+      const raw = localStorage.getItem(quickServicesKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+  const [savedQuickServices, setSavedQuickServices] = useState(() => loadQuickServices());
+  const [addingQuickService, setAddingQuickService] = useState(false);
+  const [newQuickName, setNewQuickName] = useState('');
+  const [newQuickPrice, setNewQuickPrice] = useState('');
+
+  const persistQuickServices = (next) => {
+    setSavedQuickServices(next);
+    try {
+      localStorage.setItem(quickServicesKey, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const upsertQuickService = (name, price) => {
+    const cleanName = String(name || '').trim();
+    const cleanPrice = Math.max(0, Number(price || 0));
+    if (!cleanName) return;
+    const filtered = savedQuickServices.filter(
+      (s) => String(s.name || '').trim().toLowerCase() !== cleanName.toLowerCase()
+    );
+    persistQuickServices([{ name: cleanName, price: cleanPrice }, ...filtered].slice(0, 20));
+  };
+
+  const removeQuickService = (name) => {
+    persistQuickServices(
+      savedQuickServices.filter((s) => String(s.name || '').trim().toLowerCase() !== String(name || '').trim().toLowerCase())
+    );
+  };
+
+  const selectQuickService = (item) => {
+    const keepDisc = savedFollowupDiscount > 0 ? savedFollowupDiscount : Number(discount || 0);
+    setServiceName('__custom__');
+    setCustomService(item.name);
+    setUnitPrice(String(item.price));
+    setDiscount(String(savedFollowupDiscount > 0 ? savedFollowupDiscount : 0));
+    setPaidAmount(String(Math.max(0, Number(item.price || 0) - (savedFollowupDiscount > 0 ? keepDisc : 0))));
+  };
+
+  const handleSaveQuickService = () => {
+    const cleanName = newQuickName.trim();
+    const cleanPrice = Math.max(0, Number(newQuickPrice || 0));
+    if (!cleanName) return;
+    upsertQuickService(cleanName, cleanPrice);
+    selectQuickService({ name: cleanName, price: cleanPrice });
+    setNewQuickName('');
+    setNewQuickPrice('');
+    setAddingQuickService(false);
+    onToast(`Saved "${cleanName}" (₹${cleanPrice}) for future bills.`);
+  };
+
   const loadAccount = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -2874,6 +2935,11 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
         ].join('\n');
         const url = buildWhatsAppUrl(patient.phone, msg);
         if (url) window.open(url, '_blank', 'noopener,noreferrer');
+      }
+
+      // Automatically save custom services for future 1-tap reuse
+      if (serviceName === '__custom__' && finalService) {
+        upsertQuickService(finalService, Number(unitPrice || 0));
       }
 
       // Reset Add New Bill form cleanly while preserving remembered payment mode & active ongoing follow-up discount
@@ -3337,30 +3403,115 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
               Add New Bill
             </div>
 
-            {/* 1-Tap Quick Service Pills */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              {SERVICE_PRESETS.slice(0, 6).map((s) => {
-                const active = serviceName === s.name;
+            {/* Custom Saved Quick Services (starts empty — click + Add to save for future use) */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+              {savedQuickServices.map((s) => {
+                const active = serviceName === '__custom__' && customService.trim().toLowerCase() === s.name.trim().toLowerCase();
                 return (
-                  <button
+                  <span
                     key={s.name}
-                    type="button"
-                    onClick={() => handlePresetChange(s.name)}
                     style={{
-                      padding: '4px 10px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '4px 8px 4px 10px',
                       borderRadius: '999px',
                       border: `1px solid ${active ? '#059669' : '#cbd5e1'}`,
                       background: active ? '#ecfdf5' : '#ffffff',
                       color: active ? '#047857' : '#334155',
                       fontSize: '11.5px',
                       fontWeight: active ? 700 : 600,
-                      cursor: 'pointer',
                     }}
                   >
-                    {s.name} • ₹{s.price}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => selectQuickService(s)}
+                      style={{ border: 'none', background: 'transparent', padding: 0, color: 'inherit', fontSize: 'inherit', fontWeight: 'inherit', cursor: 'pointer' }}
+                    >
+                      {s.name} • ₹{s.price}
+                    </button>
+                    <X
+                      size={11}
+                      title={`Remove ${s.name}`}
+                      onClick={() => removeQuickService(s.name)}
+                      style={{ cursor: 'pointer', color: '#94a3b8' }}
+                    />
+                  </span>
                 );
               })}
+
+              {addingQuickService ? (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                  <input
+                    value={newQuickName}
+                    onChange={(e) => setNewQuickName(e.target.value)}
+                    placeholder="Service name"
+                    autoFocus
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSaveQuickService();
+                      }
+                    }}
+                    style={{ ...inputStyle, height: '28px', width: '150px', fontSize: '11.5px', padding: '0 8px' }}
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    value={newQuickPrice}
+                    onChange={(e) => setNewQuickPrice(e.target.value)}
+                    placeholder="₹ Price"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSaveQuickService();
+                      }
+                    }}
+                    style={{ ...inputStyle, height: '28px', width: '78px', fontSize: '11.5px', padding: '0 8px' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveQuickService}
+                    style={{ height: '28px', padding: '0 10px', borderRadius: '7px', border: 'none', background: '#059669', color: '#ffffff', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddingQuickService(false);
+                      setNewQuickName('');
+                      setNewQuickPrice('');
+                    }}
+                    title="Cancel"
+                    style={{ height: '28px', width: '28px', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#64748b', display: 'grid', placeItems: 'center', cursor: 'pointer', padding: 0 }}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAddingQuickService(true)}
+                  style={{
+                    height: '28px',
+                    padding: '0 10px',
+                    borderRadius: '999px',
+                    border: '1px dashed #059669',
+                    background: '#f0fdf4',
+                    color: '#047857',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Plus size={12} />
+                  Add
+                </button>
+              )}
             </div>
 
             <div
