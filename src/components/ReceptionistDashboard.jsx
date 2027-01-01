@@ -23,6 +23,7 @@ import {
 import logoImg from '../logo.png';
 import { useDebounce } from '../hooks/useDebounce';
 import { SavedPrescriptionsLibraryView } from './DashboardPage';
+import { savePrescriptionEntry } from '../utils/savedPrescriptions';
 import {
   addPatientBill,
   createAppointment,
@@ -93,6 +94,8 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [billingPatient, setBillingPatient] = useState(null);
   const [billingMode, setBillingMode] = useState('add'); // 'add' | 'view'
+  const [showCreateRxModal, setShowCreateRxModal] = useState(false);
+  const [rxRefreshKey, setRxRefreshKey] = useState(0);
   const [toast, setToast] = useState('');
 
   const openBillingModal = (pat, mode = 'add') => {
@@ -677,8 +680,36 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
               Loading center records...
             </div>
           ) : activeView === 'prescriptions' ? (
-            <div style={{ padding: '14px' }}>
-              <SavedPrescriptionsLibraryView clinic={clinic} filterClinicId={clinic?.id} />
+            <div style={{ padding: '14px', display: 'grid', gap: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateRxModal(true)}
+                  style={{
+                    height: '36px',
+                    padding: '0 14px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    background: '#7c3aed',
+                    color: '#ffffff',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 12px rgba(124, 58, 237, 0.25)',
+                  }}
+                >
+                  <Plus size={15} />
+                  Create Prescription
+                </button>
+              </div>
+              <SavedPrescriptionsLibraryView
+                clinic={clinic}
+                filterClinicId={clinic?.id}
+                refreshKey={rxRefreshKey}
+              />
             </div>
           ) : activeView === 'tele_consult' ? (
             filteredTeleConsults.length === 0 ? (
@@ -1655,6 +1686,21 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
           onClose={() => setBillingPatient(null)}
           onUpdated={handleBillUpdated}
           onToast={showToast}
+        />
+      )}
+
+      {/* Create Prescription Modal */}
+      {showCreateRxModal && (
+        <ReceptionCreatePrescriptionModal
+          clinic={clinic}
+          patients={patients}
+          doctors={availableDoctors}
+          onClose={() => setShowCreateRxModal(false)}
+          onSaved={(savedEntry) => {
+            setRxRefreshKey((k) => k + 1);
+            setShowCreateRxModal(false);
+            showToast(`Prescription saved for ${savedEntry.patient_name}.`);
+          }}
         />
       )}
     </div>
@@ -3375,3 +3421,302 @@ const inputStyle = {
   fontSize: '13px',
   boxSizing: 'border-box',
 };
+
+function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [], onClose, onSaved }) {
+  const [patientId, setPatientId] = useState(patients[0]?.id ? String(patients[0].id) : '');
+  const [doctorName, setDoctorName] = useState(doctors[0]?.full_name || '');
+  const [complaints, setComplaints] = useState('');
+  const [diagnosis, setDiagnosis] = useState('');
+  const [tests, setTests] = useState('');
+  const [advice, setAdvice] = useState('');
+  const [meds, setMeds] = useState([
+    { medicine: '', dosage: '', frequency: '1-0-1', duration: '7 days', timing: 'After food' },
+  ]);
+  const [error, setError] = useState('');
+
+  const selectedPatient = patients.find((p) => String(p.id) === String(patientId)) || null;
+
+  const updateMed = (idx, key, val) => {
+    setMeds((prev) => prev.map((m, i) => (i === idx ? { ...m, [key]: val } : m)));
+  };
+
+  const addMedRow = () => {
+    setMeds((prev) => [
+      ...prev,
+      { medicine: '', dosage: '', frequency: '1-0-1', duration: '7 days', timing: 'After food' },
+    ]);
+  };
+
+  const removeMedRow = (idx) => {
+    setMeds((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
+  };
+
+  const printRx = (entry) => {
+    const win = window.open('', '_blank', 'width=780,height=840');
+    if (!win) return;
+    const medRows = (entry.prescriptions || [])
+      .map(
+        (m, i) => `
+          <tr>
+            <td style="text-align:center;">${i + 1}</td>
+            <td><strong>${m.medicine || '-'}</strong></td>
+            <td>${m.dosage || '-'}</td>
+            <td>${m.frequency || '-'}</td>
+            <td>${m.duration || '-'}</td>
+            <td>${m.timing || '-'}</td>
+          </tr>`
+      )
+      .join('');
+    win.document.write(`<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Prescription - ${entry.patient_name}</title>
+    <style>
+      body { font-family: Arial, sans-serif; padding: 26px; color: #0f172a; }
+      .head { border-bottom: 2px solid #0f4c5c; padding-bottom: 10px; margin-bottom: 14px; }
+      .title { font-size: 18px; font-weight: 800; color: #1f2d52; }
+      .sub { font-size: 12px; color: #475569; margin-top: 2px; }
+      .meta { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 14px; }
+      table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
+      th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; }
+      th { background: #1f2d52; color: #fff; }
+      .sec { margin-top: 12px; font-size: 12.5px; }
+      .foot { margin-top: 32px; display: flex; justify-content: space-between; font-size: 12px; color: #475569; }
+    </style>
+  </head>
+  <body>
+    <div class="head">
+      <div class="title">${clinic?.name || 'KindleCare Clinic'}</div>
+      <div class="sub">${clinic?.address || ''}</div>
+    </div>
+    <div class="meta">
+      <strong>Patient:</strong> ${entry.patient_name} (${entry.patient_uhid || '-'}) &nbsp;|&nbsp;
+      <strong>Age/Gender:</strong> ${entry.patient_age || '-'} / ${entry.patient_gender || '-'} &nbsp;|&nbsp;
+      <strong>Phone:</strong> ${entry.patient_phone || '-'}<br/>
+      <strong>Doctor:</strong> ${entry.doctor_name || '-'} &nbsp;|&nbsp;
+      <strong>Date:</strong> ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+    </div>
+    ${entry.complaints?.length ? `<div class="sec"><strong>Chief Complaints:</strong> ${entry.complaints.join(', ')}</div>` : ''}
+    ${entry.diagnosis?.length ? `<div class="sec"><strong>Diagnosis:</strong> ${entry.diagnosis.join(', ')}</div>` : ''}
+    ${medRows ? `<table><thead><tr><th>#</th><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Timing</th></tr></thead><tbody>${medRows}</tbody></table>` : ''}
+    ${entry.tests?.length ? `<div class="sec"><strong>Tests / Referrals:</strong> ${entry.tests.join(', ')}</div>` : ''}
+    ${entry.advice ? `<div class="sec"><strong>Advice:</strong> ${entry.advice}</div>` : ''}
+    <div class="foot"><div>Generated by KindleCare</div><div>Doctor Signature: ${entry.doctor_name || '__________________'}</div></div>
+    <script>window.onload = function() { window.print(); };</script>
+  </body>
+</html>`);
+    win.document.close();
+  };
+
+  const handleSave = (shouldPrint = false) => {
+    if (!selectedPatient) {
+      setError('Please select a patient.');
+      return;
+    }
+    const cleanMeds = meds.filter((m) => m.medicine.trim());
+    const cleanComplaints = complaints.split(',').map((s) => s.trim()).filter(Boolean);
+    const cleanDiag = diagnosis.split(',').map((s) => s.trim()).filter(Boolean);
+    const cleanTests = tests.split(',').map((s) => s.trim()).filter(Boolean);
+    if (cleanMeds.length === 0 && cleanDiag.length === 0 && !advice.trim()) {
+      setError('Please enter at least one medicine, diagnosis, or advice.');
+      return;
+    }
+    const fullName = `${selectedPatient.salutation ? `${selectedPatient.salutation} ` : ''}${selectedPatient.full_name}`.trim();
+    const entry = {
+      patient_id: selectedPatient.id,
+      patient_name: fullName,
+      patient_uhid: selectedPatient.patient_code || '',
+      patient_age: selectedPatient.age !== undefined ? `${selectedPatient.age} ${selectedPatient.age_unit || 'Years'}` : '',
+      patient_gender: selectedPatient.gender || '',
+      patient_phone: selectedPatient.phone || '',
+      clinic_id: clinic?.id || '',
+      doctor_name: doctorName.trim() || 'Clinic Doctor',
+      complaints: cleanComplaints,
+      diagnosis: cleanDiag,
+      prescriptions: cleanMeds,
+      tests: cleanTests,
+      advice: advice.trim(),
+    };
+    savePrescriptionEntry(entry);
+    if (shouldPrint) printRx(entry);
+    onSaved(entry);
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(15, 23, 42, 0.58)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
+        zIndex: 85,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          minWidth: 0,
+          maxWidth: '780px',
+          maxHeight: '100%',
+          background: '#ffffff',
+          borderRadius: '14px',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          boxSizing: 'border-box',
+          boxShadow: '0 24px 60px rgba(15, 23, 42, 0.34)',
+        }}
+      >
+        <div
+          style={{
+            padding: '13px 16px',
+            background: 'linear-gradient(90deg, #1f2d52, #5b21b6)',
+            color: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            flexShrink: 0,
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '15px', fontWeight: 800 }}>Create Prescription</div>
+            <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.8)' }}>
+              {clinic?.name || 'Center'} — saved to Prescriptions library
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{ width: '32px', height: '32px', borderRadius: '8px', border: 'none', background: 'rgba(255,255,255,0.16)', color: '#ffffff', display: 'grid', placeItems: 'center', cursor: 'pointer', flexShrink: 0 }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div style={{ padding: '14px 16px', flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', display: 'grid', gap: '12px' }}>
+          {error && (
+            <div style={{ padding: '8px 12px', borderRadius: '8px', background: '#fef2f2', color: '#b91c1c', fontSize: '12.5px', fontWeight: 600 }}>
+              {error}
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
+            <div>
+              <label style={labelStyle}>Patient *</label>
+              <select value={patientId} onChange={(e) => setPatientId(e.target.value)} style={inputStyle}>
+                <option value="">-- Select Patient --</option>
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.salutation ? `${p.salutation} ` : ''}{p.full_name} ({p.patient_code})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={labelStyle}>Doctor / Clinician</label>
+              <select value={doctorName} onChange={(e) => setDoctorName(e.target.value)} style={inputStyle}>
+                <option value="">-- Select Doctor --</option>
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.full_name}>
+                    {d.full_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
+            <div>
+              <label style={labelStyle}>Chief Complaints (comma-separated)</label>
+              <input value={complaints} onChange={(e) => setComplaints(e.target.value)} placeholder="e.g. Speech delay, Poor eye contact" style={inputStyle} />
+            </div>
+            <div>
+              <label style={labelStyle}>Diagnosis (comma-separated)</label>
+              <input value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} placeholder="e.g. Developmental Delay" style={inputStyle} />
+            </div>
+          </div>
+
+          {/* Medicines */}
+          <div style={{ display: 'grid', gap: '8px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '10px 12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f172a' }}>Medicines (Rx)</span>
+              <button
+                type="button"
+                onClick={addMedRow}
+                style={{ height: '28px', padding: '0 10px', borderRadius: '7px', border: '1px solid #c4b5fd', background: '#f5f3ff', color: '#6d28d9', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+              >
+                <Plus size={12} />
+                Add Medicine
+              </button>
+            </div>
+            {meds.map((m, idx) => (
+              <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 120px), 1fr))', gap: '6px', alignItems: 'center', background: '#ffffff', padding: '8px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                <input value={m.medicine} onChange={(e) => updateMed(idx, 'medicine', e.target.value)} placeholder="Medicine name *" style={inputStyle} />
+                <input value={m.dosage} onChange={(e) => updateMed(idx, 'dosage', e.target.value)} placeholder="Dosage (e.g. 5 ml)" style={inputStyle} />
+                <input value={m.frequency} onChange={(e) => updateMed(idx, 'frequency', e.target.value)} placeholder="Freq (1-0-1)" style={inputStyle} />
+                <input value={m.duration} onChange={(e) => updateMed(idx, 'duration', e.target.value)} placeholder="Duration (7 days)" style={inputStyle} />
+                <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                  <input value={m.timing} onChange={(e) => updateMed(idx, 'timing', e.target.value)} placeholder="Timing" style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
+                  {meds.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeMedRow(idx)}
+                      style={{ width: '32px', height: '32px', borderRadius: '7px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', display: 'grid', placeItems: 'center', cursor: 'pointer', flexShrink: 0 }}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
+            <div>
+              <label style={labelStyle}>Tests / Referrals (Optional)</label>
+              <input value={tests} onChange={(e) => setTests(e.target.value)} placeholder="e.g. EEG, BERA, Speech Therapy" style={inputStyle} />
+            </div>
+            <div>
+              <label style={labelStyle}>Advice / Instructions (Optional)</label>
+              <input value={advice} onChange={(e) => setAdvice(e.target.value)} placeholder="e.g. Review after 15 days" style={inputStyle} />
+            </div>
+          </div>
+        </div>
+
+        <div style={{ padding: '10px 16px', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '8px', flexShrink: 0 }}>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{ height: '36px', padding: '0 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSave(false)}
+            style={{ height: '36px', padding: '0 16px', borderRadius: '8px', border: 'none', background: '#7c3aed', color: '#ffffff', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}
+          >
+            Save Prescription
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSave(true)}
+            style={{ height: '36px', padding: '0 16px', borderRadius: '8px', border: 'none', background: '#1f2d52', color: '#ffffff', fontSize: '12.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+          >
+            <Printer size={14} />
+            Save &amp; Print
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

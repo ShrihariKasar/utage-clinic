@@ -2241,7 +2241,7 @@ const toolbarActionBtnStyle = {
   cursor: 'pointer',
 };
 
-export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = null }) {
+export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = null, refreshKey = 0 }) {
   const [items, setItems] = useState(() => getSavedPrescriptions());
   const [query, setQuery] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
@@ -2249,7 +2249,7 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
 
   useEffect(() => {
     setItems(getSavedPrescriptions());
-  }, [clinic?.id, filterClinicId]);
+  }, [clinic?.id, filterClinicId, refreshKey]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
