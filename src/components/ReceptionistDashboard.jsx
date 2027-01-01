@@ -3659,7 +3659,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                 </div>
               )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: serviceName === '__custom__' ? 'repeat(3, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))', gap: '8px', gridColumn: '1 / -1' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: serviceName === '__custom__' ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: '8px', gridColumn: '1 / -1' }}>
                 {serviceName === '__custom__' && (
                   <div>
                     <label style={labelStyle}>Amount (₹) *</label>
@@ -3669,24 +3669,12 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                       value={unitPrice}
                       onChange={(e) => {
                         setUnitPrice(e.target.value);
-                        const uNum = Math.max(0, Number(e.target.value || 0));
-                        const dNum = Math.max(0, Number(discount || 0));
-                        setPaidAmount(String(Math.max(0, uNum - dNum)));
+                        setPaidAmount(e.target.value);
                       }}
                       style={inputStyle}
                     />
                   </div>
                 )}
-                <div>
-                  <label style={labelStyle}>Follow-up / Discount (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={discount}
-                    onChange={(e) => handleDiscountChange(e.target.value)}
-                    style={inputStyle}
-                  />
-                </div>
                 <div>
                   <label style={labelStyle}>Paid Now (₹)</label>
                   <input
@@ -3697,55 +3685,6 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                     style={inputStyle}
                   />
                 </div>
-              </div>
-
-              {/* Ongoing Follow-up Discount Option */}
-              <div
-                style={{
-                  gridColumn: '1 / -1',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '8px',
-                  padding: '8px 10px',
-                  borderRadius: '8px',
-                  background: applyOngoingFollowup && Number(discount || 0) > 0 ? '#ecfdf5' : '#f1f5f9',
-                  border: `1px solid ${applyOngoingFollowup && Number(discount || 0) > 0 ? '#a7f3d0' : '#e2e8f0'}`,
-                }}
-              >
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 600, color: '#0f172a', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={applyOngoingFollowup}
-                    onChange={(e) => setApplyOngoingFollowup(e.target.checked)}
-                  />
-                  <span>
-                    Save {Number(discount || 0) > 0 ? formatCurrency(discount) : 'this'} as ongoing follow-up discount (auto-applies to future bills)
-                  </span>
-                </label>
-                {savedFollowupDiscount > 0 && (
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#047857', background: '#d1fae5', padding: '2px 7px', borderRadius: '999px' }}>
-                      Active: {formatCurrency(savedFollowupDiscount)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleRemoveFollowupDiscount}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        color: '#dc2626',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        padding: 0,
-                      }}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                )}
               </div>
 
               {serviceName === '__custom__' && (
