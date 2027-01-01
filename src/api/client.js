@@ -187,6 +187,11 @@ export const payPatientBill = async (patientId, billId, amount) => {
   return data;
 };
 
+export const deletePatientBill = async (patientId, billId) => {
+  const { data } = await api.delete(`/patients/${patientId}/bills/${billId}/`);
+  return data;
+};
+
 export const sendPatientReminder = async (patientId, payload) => {
   const { data } = await api.post(`/patients/${patientId}/reminders/`, payload);
   return data;

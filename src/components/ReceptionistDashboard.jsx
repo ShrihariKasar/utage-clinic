@@ -23,6 +23,7 @@ import {
   addPatientBill,
   createPatient,
   deletePatient,
+  deletePatientBill,
   fetchCenterPatients,
   fetchPatientAccount,
   payPatientBill,
@@ -70,9 +71,9 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
     setTimeout(() => setToast(''), 3200);
   };
 
-  const loadPatients = useCallback(async () => {
+  const loadPatients = useCallback(async (silent = false) => {
     if (!clinic?.id) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError('');
     try {
       const data = await fetchCenterPatients(clinic.id);
@@ -80,9 +81,11 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
       setAppointments(data.appointments || []);
       setAvailableDoctors(data.doctors || []);
     } catch (err) {
-      setError(err?.response?.data?.detail || 'Failed to load center patients.');
+      if (!silent) {
+        setError(err?.response?.data?.detail || 'Failed to load center patients.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [clinic?.id]);
 
@@ -149,6 +152,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
     if (openBillsAfter) {
       setBillingPatient(newPatient);
     }
+    loadPatients(true);
   };
 
   const handlePatientUpdated = (updatedAccount) => {
@@ -156,7 +160,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
     if (p) {
       setPatients((prev) =>
         prev.map((item) =>
-          item.id === p.id
+          String(item.id) === String(p.id)
             ? {
                 ...item,
                 ...p,
@@ -167,6 +171,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
       showToast(`Updated ${p.full_name} (${p.patient_code}).`);
     }
     setEditingPatient(null);
+    loadPatients(true);
   };
 
   const handleConfirmDelete = async () => {
@@ -203,7 +208,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
     if (pid) {
       setPatients((prev) =>
         prev.map((p) =>
-          p.id === pid
+          String(p.id) === String(pid)
             ? {
                 ...p,
                 total_billed: totalBilled,
@@ -216,7 +221,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
       );
       setAppointments((prev) =>
         prev.map((a) =>
-          a.patient_id === pid
+          String(a.patient_id) === String(pid)
             ? {
                 ...a,
                 total_billed: totalBilled,
@@ -228,7 +233,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         )
       );
       setBillingPatient((prev) =>
-        prev && prev.id === pid
+        prev && String(prev.id) === String(pid)
           ? {
               ...prev,
               total_billed: totalBilled,
@@ -239,6 +244,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
           : prev
       );
     }
+    loadPatients(true);
   };
 
   return (
@@ -1673,6 +1679,8 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [payingBillId, setPayingBillId] = useState(null);
+  const [confirmDeleteBillId, setConfirmDeleteBillId] = useState(null);
+  const [deletingBillId, setDeletingBillId] = useState(null);
   const [showCombinedPreview, setShowCombinedPreview] = useState(false);
   const [error, setError] = useState('');
 
@@ -1735,12 +1743,35 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
       });
       setAccount(updated);
       onUpdated(updated);
+      // Reset Add New Bill form cleanly so next entry starts fresh
+      setServiceName(SERVICE_PRESETS[0].name);
+      setCustomService('');
+      setUnitPrice(String(SERVICE_PRESETS[0].price));
+      setDiscount('0');
+      setPaidAmount(String(SERVICE_PRESETS[0].price));
+      setPaymentMode('Cash');
       setNotes('');
       onToast(`Bill added for ${patient.full_name}.`);
     } catch (err) {
       setError(err?.response?.data?.detail || 'Failed to add bill.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteBill = async (bill) => {
+    setDeletingBillId(bill.id);
+    setError('');
+    try {
+      const updated = await deletePatientBill(patient.id, bill.id);
+      setAccount(updated);
+      onUpdated(updated);
+      setConfirmDeleteBillId(null);
+      onToast(`Deleted bill ${bill.bill_number} (${bill.service_name}).`);
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Failed to delete bill entry.');
+    } finally {
+      setDeletingBillId(null);
     }
   };
 
@@ -2446,6 +2477,69 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
                           <Printer size={13} />
                           Receipt
                         </button>
+
+                        {confirmDeleteBillId === b.id ? (
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <button
+                              type="button"
+                              disabled={deletingBillId === b.id}
+                              onClick={() => handleDeleteBill(b)}
+                              style={{
+                                height: '30px',
+                                padding: '0 9px',
+                                borderRadius: '7px',
+                                border: 'none',
+                                background: '#dc2626',
+                                color: '#ffffff',
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                cursor: deletingBillId === b.id ? 'wait' : 'pointer',
+                              }}
+                            >
+                              {deletingBillId === b.id ? 'Deleting...' : 'Delete'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingBillId === b.id}
+                              onClick={() => setConfirmDeleteBillId(null)}
+                              style={{
+                                height: '30px',
+                                padding: '0 8px',
+                                borderRadius: '7px',
+                                border: '1px solid #cbd5e1',
+                                background: '#ffffff',
+                                color: '#475569',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteBillId(b.id)}
+                            title="Delete bill entry"
+                            aria-label="Delete bill entry"
+                            style={{
+                              width: '30px',
+                              height: '30px',
+                              padding: 0,
+                              borderRadius: '7px',
+                              border: '1px solid #fecaca',
+                              background: '#fef2f2',
+                              color: '#dc2626',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
