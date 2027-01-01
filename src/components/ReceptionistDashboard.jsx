@@ -3861,100 +3861,96 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
           </form>
           )}
 
-          {/* Bills Added in This Session (with Edit, Print & Delete) */}
-          {modalMode === 'add' && sessionBillIds.length > 0 && (() => {
-            const addedNow = bills.filter((b) => sessionBillIds.includes(b.id));
-            if (addedNow.length === 0) return null;
-            return (
-              <div style={{ display: 'grid', gap: '7px' }}>
-                <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a' }}>
-                  Added Bills ({addedNow.length})
-                </div>
-                {addedNow.map((b) => (
-                  <div
-                    key={b.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '10px',
-                      flexWrap: 'wrap',
-                      padding: '9px 12px',
-                      borderRadius: '10px',
-                      border: `1px solid ${editingBill?.id === b.id ? '#93c5fd' : '#e2e8f0'}`,
-                      background: editingBill?.id === b.id ? '#eff6ff' : '#ffffff',
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-                        {b.service_name}
-                        <span style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 600, color: '#64748b' }}>
-                          {b.bill_number || ''} {b.bill_date ? `• ${b.bill_date}` : ''}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: '11.5px', color: '#475569', marginTop: '2px' }}>
-                        Amount: <strong style={{ color: '#0f172a' }}>{formatCurrency(b.net_amount)}</strong>
-                        {' • '}Paid: <strong style={{ color: '#059669' }}>{formatCurrency(b.paid_amount)}</strong>
-                        {b.notes ? ` • ${b.notes}` : ''}
-                      </div>
+          {/* Added Bills for This Patient (with Print, Edit & Delete) */}
+          {modalMode === 'add' && bills.length > 0 && (
+            <div style={{ display: 'grid', gap: '7px' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a' }}>
+                Added Bills ({bills.length})
+              </div>
+              {bills.map((b) => (
+                <div
+                  key={b.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                    padding: '9px 12px',
+                    borderRadius: '10px',
+                    border: `1px solid ${editingBill?.id === b.id ? '#93c5fd' : '#e2e8f0'}`,
+                    background: editingBill?.id === b.id ? '#eff6ff' : '#ffffff',
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+                      {b.service_name}
+                      <span style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 600, color: '#64748b' }}>
+                        {b.bill_number || ''} {b.bill_date ? `• ${b.bill_date}` : ''}
+                      </span>
                     </div>
-
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                      {confirmDeleteBillId === b.id ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={deletingBillId === b.id}
-                            onClick={() => handleDeleteBill(b)}
-                            style={{ height: '28px', padding: '0 9px', borderRadius: '7px', border: 'none', background: '#dc2626', color: '#ffffff', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
-                          >
-                            {deletingBillId === b.id ? 'Deleting...' : 'Confirm'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteBillId(null)}
-                            style={{ height: '28px', padding: '0 8px', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#475569', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
-                          >
-                            No
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handlePrintReceipt(b)}
-                            title="Print receipt"
-                            style={{ height: '28px', padding: '0 9px', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#0f172a', fontSize: '11.5px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
-                          >
-                            <Printer size={12} />
-                            Print
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => startEditBill(b)}
-                            title="Edit bill"
-                            style={{ height: '28px', padding: '0 9px', borderRadius: '7px', border: '1px solid #bfdbfe', background: '#eff6ff', color: '#1d4ed8', fontSize: '11.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
-                          >
-                            <Pencil size={12} />
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteBillId(b.id)}
-                            title="Delete bill"
-                            style={{ height: '28px', padding: '0 9px', borderRadius: '7px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '11.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
-                          >
-                            <Trash2 size={12} />
-                            Delete
-                          </button>
-                        </>
-                      )}
+                    <div style={{ fontSize: '11.5px', color: '#475569', marginTop: '2px' }}>
+                      Amount: <strong style={{ color: '#0f172a' }}>{formatCurrency(b.net_amount)}</strong>
+                      {' • '}Paid: <strong style={{ color: '#059669' }}>{formatCurrency(b.paid_amount)}</strong>
+                      {b.notes ? ` • ${b.notes}` : ''}
                     </div>
                   </div>
-                ))}
-              </div>
-            );
-          })()}
+
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                    {confirmDeleteBillId === b.id ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={deletingBillId === b.id}
+                          onClick={() => handleDeleteBill(b)}
+                          style={{ height: '28px', padding: '0 9px', borderRadius: '7px', border: 'none', background: '#dc2626', color: '#ffffff', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          {deletingBillId === b.id ? 'Deleting...' : 'Confirm'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteBillId(null)}
+                          style={{ height: '28px', padding: '0 8px', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#475569', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
+                        >
+                          No
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handlePrintReceipt(b)}
+                          title="Print receipt"
+                          style={{ height: '28px', padding: '0 9px', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#0f172a', fontSize: '11.5px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
+                        >
+                          <Printer size={12} />
+                          Print
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => startEditBill(b)}
+                          title="Edit bill"
+                          style={{ height: '28px', padding: '0 9px', borderRadius: '7px', border: '1px solid #bfdbfe', background: '#eff6ff', color: '#1d4ed8', fontSize: '11.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
+                        >
+                          <Pencil size={12} />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteBillId(b.id)}
+                          title="Delete bill"
+                          style={{ height: '28px', padding: '0 9px', borderRadius: '7px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '11.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
+                        >
+                          <Trash2 size={12} />
+                          Delete
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Existing Bills List */}
           {modalMode === 'view' && (
