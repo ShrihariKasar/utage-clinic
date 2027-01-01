@@ -25,7 +25,10 @@ import {
 } from '../api/client';
 import {
   getClinicalSuggestions,
+  getMedicinePreset,
   recordClinicalSuggestions,
+  recordMedicinePresets,
+  removeClinicalSuggestion,
   seedClinicalSuggestionsFromVisits,
 } from '../utils/clinicalSuggestions';
 
@@ -151,9 +154,142 @@ export default function CreateVisitEditor({
   const [autoSaveStatus, setAutoSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'local'
   const [lastAutoSavedTime, setLastAutoSavedTime] = useState('');
   const [autoSavedCount, setAutoSavedCount] = useState(0);
+  const [draftNoticeVisible, setDraftNoticeVisible] = useState(false);
+  const draftStorageKey = `uh_visit_draft_${draftRxClientId}`;
+  const draftLoadedRef = useRef(false);
   const lastSavedSigRef = useRef('');
   const autoSaveTimerRef = useRef(null);
   const autoSaveReadyRef = useRef(false);
+
+  // Restore full visit draft once per new visit (complaints, diagnosis, rx, advice, tests, next visit)
+  useEffect(() => {
+    if (editingVisit || draftLoadedRef.current) return;
+    draftLoadedRef.current = true;
+    try {
+      const raw = localStorage.getItem(draftStorageKey);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      const hasAny =
+        (Array.isArray(d?.complaintChips) && d.complaintChips.length > 0) ||
+        (Array.isArray(d?.diagnosisChips) && d.diagnosisChips.length > 0) ||
+        (Array.isArray(d?.rxRows) && d.rxRows.some((r) => String(r?.medicine || '').trim())) ||
+        String(d?.advice || '').trim() ||
+        (Array.isArray(d?.testChips) && d.testChips.length > 0);
+      if (!hasAny) return;
+      if (Array.isArray(d.complaintChips)) setComplaintChips(d.complaintChips);
+      if (Array.isArray(d.diagnosisChips)) setDiagnosisChips(d.diagnosisChips);
+      if (Array.isArray(d.rxRows) && d.rxRows.length > 0) setRxRows(d.rxRows);
+      if (typeof d.advice === 'string') setAdvice(d.advice);
+      if (Array.isArray(d.testChips)) setTestChips(d.testChips);
+      if (d.nextOffsetCount) setNextOffsetCount(String(d.nextOffsetCount));
+      if (d.nextOffsetUnit) setNextOffsetUnit(d.nextOffsetUnit);
+      if (d.nextVisitDate) setNextVisitDate(d.nextVisitDate);
+      setDraftNoticeVisible(true);
+    } catch {
+      // ignore corrupted draft
+    }
+  }, [editingVisit, draftStorageKey]);
+
+  // Persist full visit draft automatically whenever fields change
+  useEffect(() => {
+    if (editingVisit) return;
+    const hasAny =
+      complaintChips.length > 0 ||
+      diagnosisChips.length > 0 ||
+      rxRows.some((r) => String(r?.medicine || '').trim()) ||
+      advice.trim() ||
+      testChips.length > 0 ||
+      nextVisitDate;
+    try {
+      if (!hasAny) {
+        localStorage.removeItem(draftStorageKey);
+        return;
+      }
+      localStorage.setItem(
+        draftStorageKey,
+        JSON.stringify({
+          complaintChips,
+          diagnosisChips,
+          rxRows,
+          advice,
+          testChips,
+          nextOffsetCount,
+          nextOffsetUnit,
+          nextVisitDate,
+        })
+      );
+    } catch {
+      // ignore quota
+    }
+  }, [
+    editingVisit,
+    draftStorageKey,
+    complaintChips,
+    diagnosisChips,
+    rxRows,
+    advice,
+    testChips,
+    nextOffsetCount,
+    nextOffsetUnit,
+    nextVisitDate,
+  ]);
+
+  const handleDiscardDraft = () => {
+    try {
+      localStorage.removeItem(draftStorageKey);
+    } catch {
+      // ignore
+    }
+    setComplaintChips([]);
+    setComplaintInput('');
+    setDiagnosisChips([]);
+    setDiagnosisInput('');
+    setRxRows([{ ...EMPTY_ROW }]);
+    setAdvice('');
+    setTestChips([]);
+    setTestInput('');
+    setNextOffsetCount('');
+    setNextVisitDate('');
+    setAutoSaveStatus('idle');
+    setAutoSavedCount(0);
+    setDraftNoticeVisible(false);
+    onNotify?.('Auto-saved draft discarded.');
+  };
+
+  const handleMedicineNameChange = (idx, rawVal) => {
+    const preset = getMedicinePreset(rawVal);
+    setRxRows((prev) =>
+      prev.map((r, i) => {
+        if (i !== idx) return r;
+        const nextRow = { ...r, medicine: rawVal };
+        if (preset && String(rawVal || '').trim().toLowerCase() !== String(r.medicine || '').trim().toLowerCase()) {
+          nextRow.type = preset.type || nextRow.type;
+          nextRow.generic_name = nextRow.generic_name || preset.generic_name || '';
+          nextRow.dosage = preset.dosage || nextRow.dosage;
+          nextRow.unit = preset.unit || nextRow.unit;
+          nextRow.when = preset.when || nextRow.when;
+          nextRow.frequency = preset.frequency || nextRow.frequency;
+          nextRow.duration = preset.duration || nextRow.duration;
+        }
+        return nextRow;
+      })
+    );
+  };
+
+  const handleChipInputChange = (val, setInput, list, chips, setChips) => {
+    const trimmed = String(val || '').trim();
+    const match = (list || []).find((item) => String(item).trim().toLowerCase() === trimmed.toLowerCase());
+    if (match && !chips.some((c) => c.toLowerCase() === match.toLowerCase())) {
+      setChips((prev) => [...prev, match]);
+      setInput('');
+      return;
+    }
+    setInput(val);
+  };
+
+  const handleRemoveSuggestion = (category, value) => {
+    setSuggestions(removeClinicalSuggestion(category, value));
+  };
 
   const validRxMeds = useMemo(
     () => rxRows.filter((r) => String(r.medicine || '').trim()),
@@ -231,6 +367,7 @@ export default function CreateVisitEditor({
       recordClinicalSuggestions({
         medicines: validRxMeds.map((m) => m.medicine),
       });
+      recordMedicinePresets(validRxMeds);
     }, 750);
 
     return () => {
@@ -522,6 +659,12 @@ export default function CreateVisitEditor({
   };
 
   const handleClearAll = () => {
+    try {
+      localStorage.removeItem(draftStorageKey);
+    } catch {
+      // ignore
+    }
+    setDraftNoticeVisible(false);
     setComplaintChips([]);
     setComplaintInput('');
     setDiagnosisChips([]);
@@ -603,6 +746,12 @@ export default function CreateVisitEditor({
     });
     setSuggestions(updatedSug);
 
+    try {
+      localStorage.removeItem(draftStorageKey);
+    } catch {
+      // ignore
+    }
+    setDraftNoticeVisible(false);
     onSaveVisit(
       {
         chief_complaints: allComplaints.join('\n'),
@@ -665,7 +814,27 @@ export default function CreateVisitEditor({
           </button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+          {!editingVisit && latestVisit && (
+            <button
+              type="button"
+              onClick={() => {
+                applyVisitData(latestVisit);
+                onNotify?.('Repeated last visit into editor.');
+              }}
+              style={{
+                ...topToolLinkStyle,
+                color: '#059669',
+                background: '#ecfdf5',
+                border: '1px solid #a7f3d0',
+                padding: '4px 10px',
+                borderRadius: '6px',
+              }}
+            >
+              <RotateCcw size={13} />
+              Repeat Last Visit
+            </button>
+          )}
           <button type="button" onClick={handleLoadTemplate} style={topToolLinkStyle}>
             <FolderOpen size={14} />
             Load template
@@ -683,6 +852,47 @@ export default function CreateVisitEditor({
 
       {/* Main Editor Form Canvas */}
       <div style={{ flex: 1, padding: '18px 20px 28px', display: 'grid', gap: '16px' }}>
+        {draftNoticeVisible && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              padding: '8px 12px',
+              borderRadius: '8px',
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              color: '#1e40af',
+              fontSize: '12px',
+              fontWeight: 600,
+            }}
+          >
+            <span>Auto-saved visit draft restored — continue where you left off.</span>
+            <button
+              type="button"
+              onClick={handleDiscardDraft}
+              title="Discard auto-saved draft"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                border: '1px solid #93c5fd',
+                background: '#ffffff',
+                color: '#1d4ed8',
+                borderRadius: '6px',
+                padding: '3px 8px',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <X size={12} />
+              Discard
+            </button>
+          </div>
+        )}
+
         {/* Complaints */}
         <div style={fieldRowGrid}>
           <div style={fieldLabelCol}>
@@ -694,27 +904,68 @@ export default function CreateVisitEditor({
             </div>
           </div>
 
-          <div style={chipBoxStyle}>
-            {complaintChips.map((chip) => (
-              <span key={chip} style={yellowChipStyle}>
-                {chip}
-                <X
-                  size={12}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => setComplaintChips((prev) => prev.filter((c) => c !== chip))}
-                />
-              </span>
-            ))}
-            <input
-              value={complaintInput}
-              onChange={(e) => setComplaintInput(e.target.value)}
-              onKeyDown={(e) =>
-                handleChipKeyDown(e, complaintInput, setComplaintInput, complaintChips, setComplaintChips)
-              }
-              list="uh-sug-complaints"
-              placeholder="Complaints..."
-              style={chipInputStyle}
-            />
+          <div style={{ display: 'grid', gap: '5px' }}>
+            <div style={chipBoxStyle}>
+              {complaintChips.map((chip) => (
+                <span key={chip} style={yellowChipStyle}>
+                  {chip}
+                  <X
+                    size={12}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setComplaintChips((prev) => prev.filter((c) => c !== chip))}
+                  />
+                </span>
+              ))}
+              <input
+                value={complaintInput}
+                onChange={(e) =>
+                  handleChipInputChange(e.target.value, setComplaintInput, suggestions.complaints, complaintChips, setComplaintChips)
+                }
+                onKeyDown={(e) =>
+                  handleChipKeyDown(e, complaintInput, setComplaintInput, complaintChips, setComplaintChips)
+                }
+                list="uh-sug-complaints"
+                placeholder="Complaints..."
+                style={chipInputStyle}
+              />
+            </div>
+            {suggestions.complaints?.filter((s) => !complaintChips.some((c) => c.toLowerCase() === s.toLowerCase())).length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                {suggestions.complaints
+                  .filter((s) => !complaintChips.some((c) => c.toLowerCase() === s.toLowerCase()))
+                  .slice(0, 6)
+                  .map((s) => (
+                    <span
+                      key={s}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '2px 7px',
+                        borderRadius: '999px',
+                        background: '#ffffff',
+                        border: '1px solid #d5dde7',
+                        fontSize: '11px',
+                        color: '#475569',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setComplaintChips((prev) => [...prev, s])}
+                        style={{ border: 'none', background: 'transparent', padding: 0, fontSize: '11px', color: '#334155', cursor: 'pointer' }}
+                      >
+                        + {s}
+                      </button>
+                      <X
+                        size={11}
+                        onClick={() => handleRemoveSuggestion('complaints', s)}
+                        title="Remove suggestion"
+                        style={{ cursor: 'pointer', color: '#94a3b8' }}
+                      />
+                    </span>
+                  ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -729,27 +980,68 @@ export default function CreateVisitEditor({
             </div>
           </div>
 
-          <div style={chipBoxStyle}>
-            {diagnosisChips.map((chip) => (
-              <span key={chip} style={yellowChipStyle}>
-                {chip}
-                <X
-                  size={12}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => setDiagnosisChips((prev) => prev.filter((c) => c !== chip))}
-                />
-              </span>
-            ))}
-            <input
-              value={diagnosisInput}
-              onChange={(e) => setDiagnosisInput(e.target.value)}
-              onKeyDown={(e) =>
-                handleChipKeyDown(e, diagnosisInput, setDiagnosisInput, diagnosisChips, setDiagnosisChips)
-              }
-              list="uh-sug-diagnosis"
-              placeholder="Diagnosis..."
-              style={chipInputStyle}
-            />
+          <div style={{ display: 'grid', gap: '5px' }}>
+            <div style={chipBoxStyle}>
+              {diagnosisChips.map((chip) => (
+                <span key={chip} style={yellowChipStyle}>
+                  {chip}
+                  <X
+                    size={12}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setDiagnosisChips((prev) => prev.filter((c) => c !== chip))}
+                  />
+                </span>
+              ))}
+              <input
+                value={diagnosisInput}
+                onChange={(e) =>
+                  handleChipInputChange(e.target.value, setDiagnosisInput, suggestions.diagnosis, diagnosisChips, setDiagnosisChips)
+                }
+                onKeyDown={(e) =>
+                  handleChipKeyDown(e, diagnosisInput, setDiagnosisInput, diagnosisChips, setDiagnosisChips)
+                }
+                list="uh-sug-diagnosis"
+                placeholder="Diagnosis..."
+                style={chipInputStyle}
+              />
+            </div>
+            {suggestions.diagnosis?.filter((s) => !diagnosisChips.some((c) => c.toLowerCase() === s.toLowerCase())).length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                {suggestions.diagnosis
+                  .filter((s) => !diagnosisChips.some((c) => c.toLowerCase() === s.toLowerCase()))
+                  .slice(0, 6)
+                  .map((s) => (
+                    <span
+                      key={s}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '2px 7px',
+                        borderRadius: '999px',
+                        background: '#ffffff',
+                        border: '1px solid #d5dde7',
+                        fontSize: '11px',
+                        color: '#475569',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setDiagnosisChips((prev) => [...prev, s])}
+                        style={{ border: 'none', background: 'transparent', padding: 0, fontSize: '11px', color: '#334155', cursor: 'pointer' }}
+                      >
+                        + {s}
+                      </button>
+                      <X
+                        size={11}
+                        onClick={() => handleRemoveSuggestion('diagnosis', s)}
+                        title="Remove suggestion"
+                        style={{ cursor: 'pointer', color: '#94a3b8' }}
+                      />
+                    </span>
+                  ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -818,11 +1110,7 @@ export default function CreateVisitEditor({
                     <td style={{ ...rxTdStyle, minWidth: '210px' }}>
                       <input
                         value={row.medicine}
-                        onChange={(e) =>
-                          setRxRows((prev) =>
-                            prev.map((r, i) => (i === idx ? { ...r, medicine: e.target.value } : r))
-                          )
-                        }
+                        onChange={(e) => handleMedicineNameChange(idx, e.target.value)}
                         list="uh-sug-medicines"
                         placeholder="Medicine name"
                         style={{ ...tableInputStyle, fontWeight: 600, color: '#1e293b' }}
@@ -1140,23 +1428,39 @@ export default function CreateVisitEditor({
                 <span
                   key={`${m.medicine}-${i}`}
                   style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
                     fontSize: '11px',
                     fontWeight: 600,
                     color: '#0f172a',
                     background: '#ffffff',
                     border: '1px solid #d1fae5',
                     borderRadius: '999px',
-                    padding: '2px 8px',
+                    padding: '2px 7px 2px 8px',
                     maxWidth: '100%',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {m.type ? `${m.type} ` : ''}
-                  {m.medicine}
-                  {m.dosage ? ` • ${m.dosage}` : ''}
-                  {m.duration ? ` • ${m.duration}` : ''}
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {m.type ? `${m.type} ` : ''}
+                    {m.medicine}
+                    {m.dosage ? ` • ${m.dosage}` : ''}
+                    {m.duration ? ` • ${m.duration}` : ''}
+                  </span>
+                  <X
+                    size={11}
+                    title={`Remove ${m.medicine}`}
+                    style={{ cursor: 'pointer', color: '#dc2626', flexShrink: 0 }}
+                    onClick={() =>
+                      setRxRows((prev) => {
+                        const targetIdx = prev.findIndex((r) => r === m);
+                        if (targetIdx < 0) return prev;
+                        const next = prev.filter((_, idx2) => idx2 !== targetIdx);
+                        return next.length > 0 ? next : [{ ...EMPTY_ROW }];
+                      })
+                    }
+                  />
                 </span>
               ))}
             </div>
@@ -1234,27 +1538,68 @@ export default function CreateVisitEditor({
               alignItems: 'center',
             }}
           >
-            <div style={chipBoxStyle}>
-              {testChips.map((chip) => (
-                <span key={chip} style={yellowChipStyle}>
-                  {chip}
-                  <X
-                    size={12}
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => setTestChips((prev) => prev.filter((c) => c !== chip))}
-                  />
-                </span>
-              ))}
-              <input
-                value={testInput}
-                onChange={(e) => setTestInput(e.target.value)}
-                onKeyDown={(e) =>
-                  handleChipKeyDown(e, testInput, setTestInput, testChips, setTestChips)
-                }
-                list="uh-sug-tests"
-                placeholder="Tests Requested..."
-                style={chipInputStyle}
-              />
+            <div style={{ display: 'grid', gap: '5px' }}>
+              <div style={chipBoxStyle}>
+                {testChips.map((chip) => (
+                  <span key={chip} style={yellowChipStyle}>
+                    {chip}
+                    <X
+                      size={12}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => setTestChips((prev) => prev.filter((c) => c !== chip))}
+                    />
+                  </span>
+                ))}
+                <input
+                  value={testInput}
+                  onChange={(e) =>
+                    handleChipInputChange(e.target.value, setTestInput, suggestions.tests, testChips, setTestChips)
+                  }
+                  onKeyDown={(e) =>
+                    handleChipKeyDown(e, testInput, setTestInput, testChips, setTestChips)
+                  }
+                  list="uh-sug-tests"
+                  placeholder="Tests Requested..."
+                  style={chipInputStyle}
+                />
+              </div>
+              {suggestions.tests?.filter((s) => !testChips.some((c) => c.toLowerCase() === s.toLowerCase())).length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                  {suggestions.tests
+                    .filter((s) => !testChips.some((c) => c.toLowerCase() === s.toLowerCase()))
+                    .slice(0, 6)
+                    .map((s) => (
+                      <span
+                        key={s}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '2px 7px',
+                          borderRadius: '999px',
+                          background: '#ffffff',
+                          border: '1px solid #d5dde7',
+                          fontSize: '11px',
+                          color: '#475569',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setTestChips((prev) => [...prev, s])}
+                          style={{ border: 'none', background: 'transparent', padding: 0, fontSize: '11px', color: '#334155', cursor: 'pointer' }}
+                        >
+                          + {s}
+                        </button>
+                        <X
+                          size={11}
+                          onClick={() => handleRemoveSuggestion('tests', s)}
+                          title="Remove suggestion"
+                          style={{ cursor: 'pointer', color: '#94a3b8' }}
+                        />
+                      </span>
+                    ))}
+                </div>
+              )}
             </div>
 
             <div>
@@ -1372,6 +1717,65 @@ export default function CreateVisitEditor({
                   </button>
                 );
               })}
+            </div>
+
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+              {[
+                { label: '7d', count: '7', unit: 'Days' },
+                { label: '15d', count: '15', unit: 'Days' },
+                { label: '1m', count: '1', unit: 'Months' },
+                { label: '2m', count: '2', unit: 'Months' },
+                { label: '3m', count: '3', unit: 'Months' },
+              ].map((preset) => {
+                const isSelected = String(nextOffsetCount) === preset.count && nextOffsetUnit === preset.unit;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setNextOffsetCount(preset.count);
+                      setNextOffsetUnit(preset.unit);
+                      setNextVisitDate(addOffsetToToday(preset.count, preset.unit));
+                    }}
+                    style={{
+                      height: '32px',
+                      padding: '0 9px',
+                      borderRadius: '6px',
+                      border: `1px solid ${isSelected ? '#2563eb' : '#cbd5e1'}`,
+                      background: isSelected ? '#eff6ff' : '#ffffff',
+                      color: isSelected ? '#2563eb' : '#475569',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+              {nextVisitDate && (
+                <button
+                  type="button"
+                  title="Clear next visit date"
+                  onClick={() => {
+                    setNextOffsetCount('');
+                    setNextVisitDate('');
+                  }}
+                  style={{
+                    height: '30px',
+                    width: '30px',
+                    borderRadius: '6px',
+                    border: '1px solid #fecaca',
+                    background: '#fef2f2',
+                    color: '#dc2626',
+                    display: 'grid',
+                    placeItems: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <X size={13} />
+                </button>
+              )}
             </div>
 
             <span style={{ fontSize: '12.5px', color: '#64748b' }}>Or</span>

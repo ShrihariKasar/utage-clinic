@@ -720,12 +720,19 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                 />
                 <input
                   value={search}
+                  autoFocus
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder={activeView === 'patients' ? 'Search name, UHID, phone...' : activeView === 'tele_consult' ? 'Search online consult patient, doctor...' : 'Search patient, doctor, purpose...'}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && effectiveView === 'patients' && filteredPatients.length === 1) {
+                      e.preventDefault();
+                      openBillingModal(filteredPatients[0], 'add');
+                    }
+                  }}
+                  placeholder={effectiveView === 'patients' ? 'Search name, UHID, phone... (Enter = Add Bill)' : effectiveView === 'tele_consult' ? 'Search online consult patient, doctor...' : 'Search patient, doctor, purpose...'}
                   style={{
                     width: '100%',
                     height: '36px',
-                    padding: '0 10px 0 32px',
+                    padding: search ? '0 30px 0 32px' : '0 10px 0 32px',
                     borderRadius: '9px',
                     border: '1px solid #cbd5e1',
                     fontSize: '13px',
@@ -733,6 +740,29 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                     boxSizing: 'border-box',
                   }}
                 />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    title="Clear search"
+                    aria-label="Clear search"
+                    style={{
+                      position: 'absolute',
+                      right: '7px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      border: 'none',
+                      background: 'transparent',
+                      color: '#64748b',
+                      display: 'grid',
+                      placeItems: 'center',
+                      cursor: 'pointer',
+                      padding: 0,
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
 
               {effectiveView === 'patients' ? (
@@ -2701,7 +2731,22 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   const [paidAmount, setPaidAmount] = useState(() =>
     String(Math.max(0, SERVICE_PRESETS[0].price - getFollowupDiscountFromTags(patient?.tags)))
   );
-  const [paymentMode, setPaymentMode] = useState('Cash');
+  const readRecPrefs = () => {
+    try {
+      const raw = localStorage.getItem('uh_reception_prefs_v1');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  };
+  const saveRecPref = (patch) => {
+    try {
+      localStorage.setItem('uh_reception_prefs_v1', JSON.stringify({ ...readRecPrefs(), ...patch }));
+    } catch {
+      // ignore
+    }
+  };
+  const [paymentMode, setPaymentMode] = useState(() => readRecPrefs().paymentMode || 'Cash');
   const [notes, setNotes] = useState('');
 
   const loadAccount = useCallback(async () => {
@@ -2770,8 +2815,8 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   const netCalc = Math.max(0, Number(unitPrice || 0) - Number(discount || 0));
   const dueCalc = Math.max(0, netCalc - Number(paidAmount || 0));
 
-  const handleAddBill = async (e) => {
-    e.preventDefault();
+  const handleAddBill = async (e, postAction = null) => {
+    e?.preventDefault?.();
     const finalService = serviceName === '__custom__' ? customService.trim() : serviceName.trim();
     if (!finalService) {
       setError('Please enter a service name.');
@@ -2799,6 +2844,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
         setSavedFollowupDiscount(0);
       }
 
+      const prevIds = new Set((account?.bills || []).map((b) => b.id));
       const updated = await addPatientBill(patient.id, {
         service_name: finalService,
         unit_price: Number(unitPrice || 0),
@@ -2811,14 +2857,31 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
       }
       setAccount(updated);
       onUpdated(updated);
-      // Reset Add New Bill form cleanly while preserving any active ongoing follow-up discount
+
+      const newBill = (updated?.bills || []).find((b) => !prevIds.has(b.id)) || (updated?.bills || [])[0];
+      if (postAction === 'print' && newBill) {
+        handlePrintReceipt(newBill);
+      } else if (postAction === 'whatsapp' && newBill) {
+        const due = Math.max(0, Number(newBill.net_amount || 0) - Number(newBill.paid_amount || 0));
+        const msg = [
+          `Namaste ${patient.full_name},`,
+          `Receipt from ${clinic?.name || 'KindleCare'}:`,
+          `Service: ${newBill.service_name}`,
+          `Invoice: ${newBill.bill_number || '-'} • Date: ${newBill.bill_date || '-'}`,
+          `Paid: ${formatCurrency(newBill.paid_amount)} (${paymentMode})`,
+          due > 0 ? `Balance Due: ${formatCurrency(due)}` : 'Status: Paid',
+        ].join('\n');
+        const url = buildWhatsAppUrl(patient.phone, msg);
+        if (url) window.open(url, '_blank', 'noopener,noreferrer');
+      }
+
+      // Reset Add New Bill form cleanly while preserving remembered payment mode & active ongoing follow-up discount
       const nextFollowupDisc = applyOngoingFollowup ? discAmt : 0;
       setServiceName(SERVICE_PRESETS[0].name);
       setCustomService('');
       setUnitPrice(String(SERVICE_PRESETS[0].price));
       setDiscount(String(nextFollowupDisc));
       setPaidAmount(String(Math.max(0, SERVICE_PRESETS[0].price - nextFollowupDisc)));
-      setPaymentMode('Cash');
       setNotes('');
       onToast(
         nextFollowupDisc > 0
@@ -3273,6 +3336,32 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
               Add New Bill
             </div>
 
+            {/* 1-Tap Quick Service Pills */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {SERVICE_PRESETS.slice(0, 6).map((s) => {
+                const active = serviceName === s.name;
+                return (
+                  <button
+                    key={s.name}
+                    type="button"
+                    onClick={() => handlePresetChange(s.name)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      border: `1px solid ${active ? '#059669' : '#cbd5e1'}`,
+                      background: active ? '#ecfdf5' : '#ffffff',
+                      color: active ? '#047857' : '#334155',
+                      fontSize: '11.5px',
+                      fontWeight: active ? 700 : 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {s.name} • ₹{s.price}
+                  </button>
+                );
+              })}
+            </div>
+
             <div
               className="sa-inline-form-grid"
               style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}
@@ -3309,7 +3398,10 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                   <div style={{ display: 'flex', gap: '6px' }}>
                     <select
                       value={paymentMode}
-                      onChange={(e) => setPaymentMode(e.target.value)}
+                      onChange={(e) => {
+                        setPaymentMode(e.target.value);
+                        saveRecPref({ paymentMode: e.target.value });
+                      }}
                       style={{ ...inputStyle, width: '122px', flexShrink: 0 }}
                     >
                       <option value="Cash">Cash</option>
@@ -3452,27 +3544,73 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                 Balance Due:{' '}
                 <strong style={{ color: dueCalc > 0 ? '#b45309' : '#059669' }}>{formatCurrency(dueCalc)}</strong>
               </div>
-              <button
-                type="submit"
-                disabled={saving}
-                style={{
-                  height: '36px',
-                  padding: '0 16px',
-                  borderRadius: '9px',
-                  border: 'none',
-                  background: '#10b981',
-                  color: '#ffffff',
-                  fontSize: '12.5px',
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  cursor: saving ? 'wait' : 'pointer',
-                }}
-              >
-                <Plus size={14} />
-                {saving ? 'Adding...' : 'Add Bill'}
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  style={{
+                    height: '36px',
+                    padding: '0 14px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    background: '#10b981',
+                    color: '#ffffff',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    cursor: saving ? 'wait' : 'pointer',
+                  }}
+                >
+                  <Plus size={14} />
+                  {saving ? 'Adding...' : 'Add Bill'}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={(e) => handleAddBill(e, 'print')}
+                  style={{
+                    height: '36px',
+                    padding: '0 12px',
+                    borderRadius: '9px',
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#0f172a',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    cursor: saving ? 'wait' : 'pointer',
+                  }}
+                >
+                  <Printer size={13} />
+                  Add &amp; Print
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={(e) => handleAddBill(e, 'whatsapp')}
+                  style={{
+                    height: '36px',
+                    padding: '0 12px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    background: '#16a34a',
+                    color: '#ffffff',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    cursor: saving ? 'wait' : 'pointer',
+                  }}
+                >
+                  <MessageCircle size={13} />
+                  Add &amp; WA
+                </button>
+              </div>
             </div>
           </form>
           )}
@@ -3924,17 +4062,86 @@ const inputStyle = {
 };
 
 function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [], onClose, onSaved }) {
-  const [patientId, setPatientId] = useState(patients[0]?.id ? String(patients[0].id) : '');
-  const [doctorName, setDoctorName] = useState(doctors[0]?.full_name || '');
-  const [complaints, setComplaints] = useState('');
-  const [diagnosis, setDiagnosis] = useState('');
-  const [tests, setTests] = useState('');
-  const [advice, setAdvice] = useState('');
-  const [meds, setMeds] = useState([
-    { medicine: '', dosage: '', frequency: '1-0-1', duration: '7 days', timing: 'After food' },
-  ]);
+  const rxDraftKey = `uh_rec_rx_draft_${clinic?.id || 'default'}`;
+  const readRecRxPrefs = () => {
+    try {
+      return JSON.parse(localStorage.getItem('uh_reception_prefs_v1') || '{}');
+    } catch {
+      return {};
+    }
+  };
+  const readDraft = () => {
+    try {
+      return JSON.parse(localStorage.getItem(rxDraftKey) || 'null');
+    } catch {
+      return null;
+    }
+  };
+  const initDraft = readDraft();
+  const [hasDraftNotice, setHasDraftNotice] = useState(
+    Boolean(
+      initDraft &&
+        (initDraft.complaints ||
+          initDraft.diagnosis ||
+          initDraft.advice ||
+          initDraft.tests ||
+          (Array.isArray(initDraft.meds) && initDraft.meds.some((m) => String(m?.medicine || '').trim())))
+    )
+  );
+  const [patientId, setPatientId] = useState(initDraft?.patientId || (patients[0]?.id ? String(patients[0].id) : ''));
+  const [doctorName, setDoctorName] = useState(initDraft?.doctorName || readRecRxPrefs().lastDoctorName || doctors[0]?.full_name || '');
+  const [complaints, setComplaints] = useState(initDraft?.complaints || '');
+  const [diagnosis, setDiagnosis] = useState(initDraft?.diagnosis || '');
+  const [tests, setTests] = useState(initDraft?.tests || '');
+  const [advice, setAdvice] = useState(initDraft?.advice || '');
+  const [meds, setMeds] = useState(
+    Array.isArray(initDraft?.meds) && initDraft.meds.length > 0
+      ? initDraft.meds
+      : [{ medicine: '', dosage: '', frequency: '1-0-1', duration: '7 days', timing: 'After food' }]
+  );
   const [error, setError] = useState('');
   const [rxSuggestions] = useState(() => getClinicalSuggestions());
+
+  useEffect(() => {
+    const hasContent =
+      complaints.trim() ||
+      diagnosis.trim() ||
+      tests.trim() ||
+      advice.trim() ||
+      meds.some((m) => String(m?.medicine || '').trim());
+    try {
+      if (!hasContent) {
+        localStorage.removeItem(rxDraftKey);
+        return;
+      }
+      localStorage.setItem(
+        rxDraftKey,
+        JSON.stringify({ patientId, doctorName, complaints, diagnosis, tests, advice, meds })
+      );
+      if (doctorName) {
+        localStorage.setItem(
+          'uh_reception_prefs_v1',
+          JSON.stringify({ ...readRecRxPrefs(), lastDoctorName: doctorName })
+        );
+      }
+    } catch {
+      // ignore
+    }
+  }, [rxDraftKey, patientId, doctorName, complaints, diagnosis, tests, advice, meds]);
+
+  const handleDiscardRxDraft = () => {
+    try {
+      localStorage.removeItem(rxDraftKey);
+    } catch {
+      // ignore
+    }
+    setComplaints('');
+    setDiagnosis('');
+    setTests('');
+    setAdvice('');
+    setMeds([{ medicine: '', dosage: '', frequency: '1-0-1', duration: '7 days', timing: 'After food' }]);
+    setHasDraftNotice(false);
+  };
 
   const selectedPatient = patients.find((p) => String(p.id) === String(patientId)) || null;
 
@@ -4056,6 +4263,11 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
       advice: advice.trim(),
     });
     if (shouldPrint) printRx(entry);
+    try {
+      localStorage.removeItem(rxDraftKey);
+    } catch {
+      // ignore
+    }
     onSaved(entry);
   };
 
@@ -4119,6 +4331,19 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
         </div>
 
         <div style={{ padding: '14px 16px', flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', display: 'grid', gap: '12px' }}>
+          {hasDraftNotice && (
+            <div style={{ padding: '7px 11px', borderRadius: '8px', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af', fontSize: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span>Auto-saved draft restored.</span>
+              <button
+                type="button"
+                onClick={handleDiscardRxDraft}
+                style={{ border: '1px solid #93c5fd', background: '#ffffff', color: '#1d4ed8', borderRadius: '6px', padding: '2px 8px', fontSize: '11px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px', cursor: 'pointer' }}
+              >
+                <X size={11} />
+                Discard
+              </button>
+            </div>
+          )}
           {error && (
             <div style={{ padding: '8px 12px', borderRadius: '8px', background: '#fef2f2', color: '#b91c1c', fontSize: '12.5px', fontWeight: 600 }}>
               {error}

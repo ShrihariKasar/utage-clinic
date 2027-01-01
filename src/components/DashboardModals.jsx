@@ -1078,12 +1078,29 @@ export function ReportsModal({ isOpen, onClose, clinic }) {
 }
 
 export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
+  const readScribePrefs = () => {
+    try {
+      const raw = localStorage.getItem('uh_scribe_prefs_v1');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  };
+  const saveScribePref = (patch) => {
+    try {
+      const next = { ...readScribePrefs(), ...patch };
+      localStorage.setItem('uh_scribe_prefs_v1', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
   const [notes, setNotes] = useState(appointment?.notes || '');
   const [transcript, setTranscript] = useState('');
   const [interimText, setInterimText] = useState('');
   const [aiSummary, setAiSummary] = useState(null);
-  const [speechLang, setSpeechLang] = useState('en-IN');
-  const [summaryLang, setSummaryLang] = useState('en');
+  const [speechLang, setSpeechLang] = useState(() => readScribePrefs().speechLang || 'en-IN');
+  const [summaryLang, setSummaryLang] = useState(() => readScribePrefs().summaryLang || 'en');
   const [isRecording, setIsRecording] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [audioLevels, setAudioLevels] = useState([0.18, 0.25, 0.35, 0.28, 0.2, 0.3, 0.22, 0.16]);
@@ -1094,8 +1111,8 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
 
   // Send Session to Patient / Parents state
   const [recipientType, setRecipientType] = useState('parents');
-  const [shareChannel, setShareChannel] = useState('WhatsApp');
-  const [shareLang, setShareLang] = useState('all');
+  const [shareChannel, setShareChannel] = useState(() => readScribePrefs().shareChannel || 'WhatsApp');
+  const [shareLang, setShareLang] = useState(() => readScribePrefs().shareLang || 'all');
   const [recipientPhone, setRecipientPhone] = useState(appointment?.patient_phone || '');
   const [recipientEmail, setRecipientEmail] = useState(appointment?.patient_email || '');
   const [shareMessage, setShareMessage] = useState('');
@@ -1112,6 +1129,7 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
 
   useEffect(() => {
     speechLangRef.current = speechLang;
+    saveScribePref({ speechLang });
     if (isRecordingRef.current && recognitionRef.current) {
       try {
         recognitionRef.current.lang = speechLang;
@@ -1155,8 +1173,11 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
     setTranscript('');
     setInterimText('');
     setAiSummary(null);
-    setSpeechLang('en-IN');
-    setSummaryLang('en');
+    const prefs = readScribePrefs();
+    setSpeechLang(prefs.speechLang || 'en-IN');
+    setSummaryLang(prefs.summaryLang || 'en');
+    setShareChannel(prefs.shareChannel || 'WhatsApp');
+    setShareLang(prefs.shareLang || 'all');
     setMicError('');
     setSummaryError('');
     setSummarizing(false);
@@ -1540,6 +1561,31 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                     {isRecording ? <MicOff size={15} /> : <Mic size={15} />}
                     {isRecording ? `Stop Mic (${formatTimer(elapsedSeconds)})` : 'Open Microphone'}
                   </motion.button>
+                  {isRecording && (
+                    <motion.button
+                      type="button"
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.97 }}
+                      disabled={summarizing}
+                      onClick={handleGenerateSummary}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '8px 12px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        background: 'linear-gradient(135deg, #059669, #00b894)',
+                        color: '#ffffff',
+                        fontSize: '12.5px',
+                        fontWeight: 700,
+                        cursor: summarizing ? 'wait' : 'pointer',
+                      }}
+                    >
+                      <Sparkles size={13} />
+                      Stop &amp; Summarize
+                    </motion.button>
+                  )}
 
                   {/* Live waveform visualizer */}
                   <div
@@ -1803,6 +1849,26 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                         >
                           {aiSummary.engine || 'ai-scribe'}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => setAiSummary(null)}
+                          title="Dismiss auto-generated summary"
+                          aria-label="Dismiss summary"
+                          style={{
+                            width: '22px',
+                            height: '22px',
+                            borderRadius: '6px',
+                            border: '1px solid #bbf7d0',
+                            background: '#ffffff',
+                            color: '#15803d',
+                            display: 'grid',
+                            placeItems: 'center',
+                            cursor: 'pointer',
+                            padding: 0,
+                          }}
+                        >
+                          <X size={12} />
+                        </button>
                       </div>
                     </div>
 
@@ -1821,7 +1887,10 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                             <button
                               key={tab.key}
                               type="button"
-                              onClick={() => setSummaryLang(tab.key)}
+                              onClick={() => {
+                                setSummaryLang(tab.key);
+                                saveScribePref({ summaryLang: tab.key });
+                              }}
                               style={{
                                 padding: '4px 10px',
                                 borderRadius: '6px',
@@ -2099,7 +2168,10 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                     <label style={{ ...labelStyle, fontSize: '11px' }}>Channel</label>
                     <select
                       value={shareChannel}
-                      onChange={(e) => setShareChannel(e.target.value)}
+                      onChange={(e) => {
+                        setShareChannel(e.target.value);
+                        saveScribePref({ shareChannel: e.target.value });
+                      }}
                       style={{ ...inputStyle, padding: '6px 8px', fontSize: '12px' }}
                     >
                       <option value="WhatsApp">WhatsApp</option>
@@ -2111,7 +2183,10 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                     <label style={{ ...labelStyle, fontSize: '11px' }}>Language</label>
                     <select
                       value={shareLang}
-                      onChange={(e) => setShareLang(e.target.value)}
+                      onChange={(e) => {
+                        setShareLang(e.target.value);
+                        saveScribePref({ shareLang: e.target.value });
+                      }}
                       style={{ ...inputStyle, padding: '6px 8px', fontSize: '12px' }}
                     >
                       <option value="all">All 5 (EN/MR/HI/KN/TE)</option>
