@@ -1,11 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  BarChart3,
+  CalendarPlus,
   CheckCircle2,
+  Clock,
+  Copy,
   Download,
   ExternalLink,
   Eye,
   IndianRupee,
   LogOut,
+  MessageCircle,
   Pencil,
   Phone,
   Pill,
@@ -24,6 +29,17 @@ import logoImg from '../logo.png';
 import { useDebounce } from '../hooks/useDebounce';
 import { SavedPrescriptionsLibraryView } from './DashboardPage';
 import { savePrescriptionEntry } from '../utils/savedPrescriptions';
+import { getClinicalSuggestions, recordClinicalSuggestions } from '../utils/clinicalSuggestions';
+import {
+  BookSlotModal,
+  DailyCollectionView,
+  OPD_STATUS_OPTIONS,
+  OPDQueueBar,
+  RescheduleAppointmentModal,
+  buildWhatsAppUrl,
+  getNextStatusAction,
+  getStatusMeta,
+} from './ReceptionHealthPlixWidgets';
 import {
   addPatientBill,
   createAppointment,
@@ -80,10 +96,17 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const [patients, setPatients] = useState([]);
   const [appointments, setAppointments] = useState([]);
   const [availableDoctors, setAvailableDoctors] = useState([]);
-  const [activeView, setActiveView] = useState('patients'); // 'patients' | 'appointments' | 'tele_consult' | 'prescriptions'
+  const [activeView, setActiveView] = useState('patients'); // 'patients' | 'appointments' | 'tele_consult' | 'prescriptions' | 'collection'
   const [apptTypeFilter, setApptTypeFilter] = useState('all'); // 'all' | 'appointment' | 'consult' | 'tele_consult'
+  const [queueDate, setQueueDate] = useState('');
+  const [queueDoctor, setQueueDoctor] = useState('all');
+  const [queueStatusFilter, setQueueStatusFilter] = useState('all');
+  const [busyApptId, setBusyApptId] = useState(null);
+  const [bookingPatient, setBookingPatient] = useState(null);
+  const [reschedulingAppt, setReschedulingAppt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [rxSuggestions] = useState(() => getClinicalSuggestions());
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 200);
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'due' | 'settled'
@@ -145,10 +168,30 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
     });
   }, [patients, debouncedSearch, filterMode]);
 
+  const matchesQueueStatus = (statusVal, filterKey) => {
+    if (filterKey === 'all') return true;
+    const st = String(statusVal || '').toLowerCase();
+    if (filterKey === 'booked') return st === 'booked' || st === 'pending' || st === 'rescheduled';
+    if (filterKey === 'arrived') return st === 'arrived';
+    if (filterKey === 'on_going') return st === 'on_going' || st === 'in_progress';
+    if (filterKey === 'reviewed') return st === 'reviewed' || st === 'complete';
+    if (filterKey === 'cancelled') return st === 'cancelled';
+    return st === filterKey;
+  };
+
+  const queueScopedAppointments = useMemo(() => {
+    return appointments.filter((a) => {
+      if (queueDate && a.scheduled_date !== queueDate) return false;
+      if (queueDoctor !== 'all' && (a.doctor_name || '') !== queueDoctor) return false;
+      return true;
+    });
+  }, [appointments, queueDate, queueDoctor]);
+
   const filteredAppointments = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
-    return appointments.filter((a) => {
+    return queueScopedAppointments.filter((a) => {
       if (apptTypeFilter !== 'all' && a.category !== apptTypeFilter) return false;
+      if (!matchesQueueStatus(a.status, queueStatusFilter)) return false;
       if (!q) return true;
       return (
         String(a.patient_name || '').toLowerCase().includes(q) ||
@@ -158,12 +201,13 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         String(a.chief_complaint || '').toLowerCase().includes(q)
       );
     });
-  }, [appointments, debouncedSearch, apptTypeFilter]);
+  }, [queueScopedAppointments, debouncedSearch, apptTypeFilter, queueStatusFilter]);
 
   const filteredTeleConsults = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
-    return appointments.filter((a) => {
+    return queueScopedAppointments.filter((a) => {
       if (a.category !== 'tele_consult') return false;
+      if (!matchesQueueStatus(a.status, queueStatusFilter)) return false;
       if (!q) return true;
       return (
         String(a.patient_name || '').toLowerCase().includes(q) ||
@@ -173,7 +217,43 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         String(a.chief_complaint || '').toLowerCase().includes(q)
       );
     });
-  }, [appointments, debouncedSearch]);
+  }, [queueScopedAppointments, debouncedSearch, queueStatusFilter]);
+
+  const handleQueueStatusChange = async (appt, nextStatus) => {
+    setBusyApptId(appt.id);
+    try {
+      await updateAppointmentStatus(appt.id, { status: nextStatus });
+      const meta = getStatusMeta(nextStatus);
+      setAppointments((prev) =>
+        prev.map((item) =>
+          item.id === appt.id
+            ? { ...item, status: nextStatus, status_label: meta.label }
+            : item
+        )
+      );
+      showToast(`${appt.patient_name} marked ${meta.label}.`);
+      loadPatients(true);
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Failed to update status.');
+    } finally {
+      setBusyApptId(null);
+    }
+  };
+
+  const openApptWhatsApp = (a) => {
+    const msg = [
+      `Namaste ${a.patient_name},`,
+      `Your ${a.category_label || 'appointment'} at ${clinic?.name || 'KindleCare'} is confirmed.`,
+      `Doctor: ${a.doctor_name || 'Assigned Doctor'}`,
+      `Date & Time: ${a.scheduled_date} ${a.scheduled_time || ''}`,
+      a.category === 'tele_consult' && a.meeting_link ? `Online Video Link: ${a.meeting_link}` : '',
+      `UHID: ${a.patient_code || '-'}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const url = buildWhatsAppUrl(a.patient_phone, msg);
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  };
 
   const totals = useMemo(() => {
     return patients.reduce(
@@ -572,6 +652,29 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                   <Pill size={14} />
                   Prescriptions
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('collection')}
+                  style={{
+                    height: '34px',
+                    padding: '0 13px',
+                    borderRadius: '9px',
+                    border: activeView === 'collection' ? '1px solid #059669' : '1px solid #cbd5e1',
+                    background: activeView === 'collection' ? '#059669' : '#ffffff',
+                    color: activeView === 'collection' ? '#ffffff' : '#334155',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  <BarChart3 size={14} />
+                  Daily Collection
+                </button>
               </div>
               <div style={{ fontSize: '12px', color: '#64748b' }}>
                 {activeView === 'patients'
@@ -580,11 +683,13 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                   ? `Online video / tele consultations scheduled at ${clinic?.name}`
                   : activeView === 'prescriptions'
                   ? `Saved clinical prescriptions for ${clinic?.name}`
-                  : `Appointments, consultations & tele-consults created by doctors at ${clinic?.name}`}
+                  : activeView === 'collection'
+                  ? `Cash / UPI / Card daily handover report for ${clinic?.name}`
+                  : `Live OPD queue & appointments at ${clinic?.name}`}
               </div>
             </div>
 
-            {activeView !== 'prescriptions' && (
+            {activeView !== 'prescriptions' && activeView !== 'collection' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: '1 1 280px', justifyContent: 'flex-end' }}>
               <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: '320px', minWidth: '160px' }}>
                 <Search
@@ -675,10 +780,29 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
             </div>
           )}
 
-          {loading && activeView !== 'prescriptions' ? (
+          {(activeView === 'appointments' || activeView === 'tele_consult') && (
+            <OPDQueueBar
+              appointments={
+                activeView === 'tele_consult'
+                  ? queueScopedAppointments.filter((a) => a.category === 'tele_consult')
+                  : queueScopedAppointments
+              }
+              doctors={availableDoctors}
+              selectedDate={queueDate}
+              onDateChange={setQueueDate}
+              selectedDoctorName={queueDoctor}
+              onDoctorChange={setQueueDoctor}
+              activeStatusFilter={queueStatusFilter}
+              onStatusFilterChange={setQueueStatusFilter}
+            />
+          )}
+
+          {loading && activeView !== 'prescriptions' && activeView !== 'collection' ? (
             <div style={{ padding: '36px', textAlign: 'center', color: '#64748b', fontSize: '13.5px' }}>
               Loading center records...
             </div>
+          ) : activeView === 'collection' ? (
+            <DailyCollectionView clinic={clinic} patients={patients} />
           ) : activeView === 'prescriptions' ? (
             <div style={{ padding: '14px', display: 'grid', gap: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -767,35 +891,83 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             </td>
                             <td style={{ padding: '11px 14px' }}>
                               {a.meeting_link ? (
-                                <a
-                                  href={a.meeting_link}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    padding: '4px 9px',
-                                    borderRadius: '7px',
-                                    background: '#eff6ff',
-                                    color: '#2563eb',
-                                    fontSize: '11.5px',
-                                    fontWeight: 700,
-                                    textDecoration: 'none',
-                                    whiteSpace: 'nowrap',
-                                  }}
-                                >
-                                  <ExternalLink size={12} />
-                                  Join Room
-                                </a>
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                  <a
+                                    href={a.meeting_link}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '4px',
+                                      padding: '4px 9px',
+                                      borderRadius: '7px',
+                                      background: '#eff6ff',
+                                      color: '#2563eb',
+                                      fontSize: '11.5px',
+                                      fontWeight: 700,
+                                      textDecoration: 'none',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    <ExternalLink size={12} />
+                                    Join
+                                  </a>
+                                  <button
+                                    type="button"
+                                    title="Copy meeting link"
+                                    onClick={() => {
+                                      navigator.clipboard?.writeText(a.meeting_link).catch(() => {});
+                                      showToast('Meeting link copied.');
+                                    }}
+                                    style={{ width: '26px', height: '26px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', color: '#475569', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+                                  >
+                                    <Copy size={11} />
+                                  </button>
+                                </div>
                               ) : (
                                 <span style={{ color: '#94a3b8', fontSize: '12px' }}>No link</span>
                               )}
                             </td>
                             <td style={{ padding: '11px 14px' }}>
-                              <span style={{ padding: '3px 8px', borderRadius: '999px', fontSize: '11px', fontWeight: 700, background: '#f1f5f9', color: '#334155' }}>
-                                {a.status_label || a.status}
-                              </span>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                                <select
+                                  value={getStatusMeta(a.status).key}
+                                  disabled={busyApptId === a.id}
+                                  onChange={(e) => handleQueueStatusChange(a, e.target.value)}
+                                  style={{
+                                    height: '28px',
+                                    padding: '0 6px',
+                                    borderRadius: '7px',
+                                    border: `1px solid ${getStatusMeta(a.status).border}`,
+                                    background: getStatusMeta(a.status).bg,
+                                    color: getStatusMeta(a.status).fg,
+                                    fontSize: '11px',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {OPD_STATUS_OPTIONS.map((opt) => (
+                                    <option key={opt.key} value={opt.key}>{opt.label}</option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => setReschedulingAppt(a)}
+                                  title="Reschedule / Edit link"
+                                  style={{ width: '26px', height: '26px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', color: '#475569', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+                                >
+                                  <Clock size={12} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openApptWhatsApp(a)}
+                                  title="Send link on WhatsApp"
+                                  style={{ width: '26px', height: '26px', borderRadius: '6px', border: '1px solid #bbf7d0', background: '#f0fdf4', color: '#15803d', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+                                >
+                                  <MessageCircle size={12} />
+                                </button>
+                              </div>
                             </td>
                             <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -1048,9 +1220,93 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                               )}
                             </td>
                             <td style={{ padding: '11px 14px', whiteSpace: 'nowrap' }}>
-                              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#0f4c5c' }}>
-                                {a.status_label}
-                              </span>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                                <select
+                                  value={getStatusMeta(a.status).key}
+                                  disabled={busyApptId === a.id}
+                                  onChange={(e) => handleQueueStatusChange(a, e.target.value)}
+                                  aria-label="Update appointment status"
+                                  style={{
+                                    height: '28px',
+                                    padding: '0 6px',
+                                    borderRadius: '7px',
+                                    border: `1px solid ${getStatusMeta(a.status).border}`,
+                                    background: getStatusMeta(a.status).bg,
+                                    color: getStatusMeta(a.status).fg,
+                                    fontSize: '11.5px',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {OPD_STATUS_OPTIONS.map((opt) => (
+                                    <option key={opt.key} value={opt.key}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </select>
+                                {(() => {
+                                  const nxt = getNextStatusAction(a.status);
+                                  if (!nxt) return null;
+                                  return (
+                                    <button
+                                      type="button"
+                                      disabled={busyApptId === a.id}
+                                      onClick={() => handleQueueStatusChange(a, nxt.next)}
+                                      style={{
+                                        height: '28px',
+                                        padding: '0 8px',
+                                        borderRadius: '7px',
+                                        border: 'none',
+                                        background: nxt.bg,
+                                        color: '#ffffff',
+                                        fontSize: '11px',
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      {nxt.label}
+                                    </button>
+                                  );
+                                })()}
+                                <button
+                                  type="button"
+                                  onClick={() => setReschedulingAppt(a)}
+                                  title="Reschedule date / time"
+                                  style={{
+                                    width: '28px',
+                                    height: '28px',
+                                    borderRadius: '7px',
+                                    border: '1px solid #cbd5e1',
+                                    background: '#ffffff',
+                                    color: '#475569',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <Clock size={12} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openApptWhatsApp(a)}
+                                  title="Send WhatsApp reminder"
+                                  style={{
+                                    width: '28px',
+                                    height: '28px',
+                                    borderRadius: '7px',
+                                    border: '1px solid #bbf7d0',
+                                    background: '#f0fdf4',
+                                    color: '#15803d',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <MessageCircle size={12} />
+                                </button>
+                              </div>
                             </td>
                             <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                               <span
@@ -1312,6 +1568,28 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                               <button
                                 type="button"
+                                onClick={() => setBookingPatient(p)}
+                                title="Book Walk-in / Appointment"
+                                style={{
+                                  height: '32px',
+                                  padding: '0 9px',
+                                  borderRadius: '8px',
+                                  border: '1px solid #99f6e4',
+                                  background: '#f0fdfa',
+                                  color: '#0f766e',
+                                  fontSize: '12px',
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <CalendarPlus size={13} />
+                                Book
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => openBillingModal(p, 'add')}
                                 style={{
                                   height: '32px',
@@ -1472,6 +1750,26 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <button
                           type="button"
+                          onClick={() => setBookingPatient(p)}
+                          title="Book Walk-in / Appointment"
+                          aria-label="Book Walk-in"
+                          style={{
+                            height: '36px',
+                            width: '36px',
+                            borderRadius: '9px',
+                            border: '1px solid #99f6e4',
+                            background: '#f0fdfa',
+                            color: '#0f766e',
+                            display: 'grid',
+                            placeItems: 'center',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <CalendarPlus size={14} />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => openBillingModal(p, 'add')}
                           style={{
                             flex: 1,
@@ -1588,7 +1886,18 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         <ReceptionNewPatientModal
           clinic={clinic}
           doctors={availableDoctors}
+          existingPatients={patients}
           initialPatient={editingPatient}
+          onOpenExistingBilling={(p) => {
+            setShowNewPatientModal(false);
+            setEditingPatient(null);
+            openBillingModal(p, 'view');
+          }}
+          onOpenExistingBook={(p) => {
+            setShowNewPatientModal(false);
+            setEditingPatient(null);
+            setBookingPatient(p);
+          }}
           onClose={() => {
             setShowNewPatientModal(false);
             setEditingPatient(null);
@@ -1703,6 +2012,34 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
           }}
         />
       )}
+
+      {/* Quick Walk-in / Book Slot Modal */}
+      {bookingPatient && (
+        <BookSlotModal
+          patient={bookingPatient}
+          clinic={clinic}
+          doctors={availableDoctors}
+          onClose={() => setBookingPatient(null)}
+          onBooked={(msg) => {
+            setBookingPatient(null);
+            showToast(msg);
+            loadPatients(true);
+          }}
+        />
+      )}
+
+      {/* Reschedule / Edit Meeting Link Modal */}
+      {reschedulingAppt && (
+        <RescheduleAppointmentModal
+          appointment={reschedulingAppt}
+          onClose={() => setReschedulingAppt(null)}
+          onSaved={(msg) => {
+            setReschedulingAppt(null);
+            showToast(msg);
+            loadPatients(true);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -1746,7 +2083,17 @@ function KpiCard({ label, value, sub, icon, iconBg, accent }) {
   );
 }
 
-function ReceptionNewPatientModal({ clinic, doctors = [], initialPatient, onClose, onCreated, onUpdated }) {
+function ReceptionNewPatientModal({
+  clinic,
+  doctors = [],
+  existingPatients = [],
+  initialPatient,
+  onOpenExistingBilling,
+  onOpenExistingBook,
+  onClose,
+  onCreated,
+  onUpdated,
+}) {
   const isEdit = Boolean(initialPatient);
   const [salutation, setSalutation] = useState(initialPatient?.salutation || 'Mr.');
   const [fullName, setFullName] = useState(initialPatient?.full_name || '');
@@ -1772,6 +2119,7 @@ function ReceptionNewPatientModal({ clinic, doctors = [], initialPatient, onClos
   const [dpdpConsent, setDpdpConsent] = useState(initialPatient?.dpdp_consent_given ?? true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [rxSuggestions] = useState(() => getClinicalSuggestions());
 
   const handleDobChange = (nextDob) => {
     setDob(nextDob);
@@ -1995,6 +2343,33 @@ function ReceptionNewPatientModal({ clinic, doctors = [], initialPatient, onClos
                 placeholder="10-digit mobile number"
                 style={inputStyle}
               />
+              {!isEdit && (() => {
+                const digits = phone.replace(/\D/g, '');
+                if (digits.length < 7) return null;
+                const dup = existingPatients.find((ep) =>
+                  String(ep.phone || '').replace(/\D/g, '').endsWith(digits.slice(-10))
+                );
+                if (!dup) return null;
+                return (
+                  <div style={{ marginTop: '6px', padding: '7px 9px', borderRadius: '8px', background: '#fffbeb', border: '1px solid #fde68a', fontSize: '11.5px', color: '#92400e', display: 'grid', gap: '5px' }}>
+                    <div>
+                      Duplicate phone found: <strong>{dup.full_name}</strong> ({dup.patient_code})
+                    </div>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      {onOpenExistingBilling && (
+                        <button type="button" onClick={() => onOpenExistingBilling(dup)} style={{ border: '1px solid #f59e0b', background: '#ffffff', color: '#b45309', borderRadius: '6px', padding: '2px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>
+                          Open Billing
+                        </button>
+                      )}
+                      {onOpenExistingBook && (
+                        <button type="button" onClick={() => onOpenExistingBook(dup)} style={{ border: 'none', background: '#059669', color: '#ffffff', borderRadius: '6px', padding: '2px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>
+                          Book Slot
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div>
@@ -2225,6 +2600,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, onClose, onUp
   const [deletingBillId, setDeletingBillId] = useState(null);
   const [showCombinedPreview, setShowCombinedPreview] = useState(false);
   const [error, setError] = useState('');
+  const [rxSuggestions] = useState(() => getClinicalSuggestions());
 
   const [serviceName, setServiceName] = useState(SERVICE_PRESETS[0].name);
   const [customService, setCustomService] = useState('');
@@ -3081,6 +3457,39 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, onClose, onUp
                     <Download size={13} />
                     Download
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const dueAmt = Number(summary.total_due || 0);
+                      const msg = [
+                        `Namaste ${patient.full_name},`,
+                        `Billing summary from ${clinic?.name || 'KindleCare'}:`,
+                        `Total Billed: ${formatCurrency(summary.total_billed)}`,
+                        `Paid: ${formatCurrency(summary.total_paid)}`,
+                        dueAmt > 0 ? `Balance Due: ${formatCurrency(dueAmt)} (kindly clear at your convenience).` : `Status: Settled. Thank you!`,
+                        `UHID: ${patient.patient_code || '-'}`,
+                      ].join('\n');
+                      const url = buildWhatsAppUrl(patient.phone, msg);
+                      if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                    }}
+                    style={{
+                      height: '30px',
+                      padding: '0 10px',
+                      borderRadius: '7px',
+                      border: 'none',
+                      background: '#16a34a',
+                      color: '#ffffff',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <MessageCircle size={13} />
+                    WhatsApp
+                  </button>
                 </div>
               )}
             </div>
@@ -3433,6 +3842,7 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
     { medicine: '', dosage: '', frequency: '1-0-1', duration: '7 days', timing: 'After food' },
   ]);
   const [error, setError] = useState('');
+  const [rxSuggestions] = useState(() => getClinicalSuggestions());
 
   const selectedPatient = patients.find((p) => String(p.id) === String(patientId)) || null;
 
@@ -3539,6 +3949,13 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
       advice: advice.trim(),
     };
     savePrescriptionEntry(entry);
+    recordClinicalSuggestions({
+      complaints: cleanComplaints,
+      diagnosis: cleanDiag,
+      medicines: cleanMeds.map((m) => m.medicine),
+      tests: cleanTests,
+      advice: advice.trim(),
+    });
     if (shouldPrint) printRx(entry);
     onSaved(entry);
   };
@@ -3637,11 +4054,11 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
             <div>
               <label style={labelStyle}>Chief Complaints (comma-separated)</label>
-              <input value={complaints} onChange={(e) => setComplaints(e.target.value)} placeholder="e.g. Speech delay, Poor eye contact" style={inputStyle} />
+              <input list="rx-sug-complaints" value={complaints} onChange={(e) => setComplaints(e.target.value)} placeholder="e.g. Speech delay, Poor eye contact" style={inputStyle} />
             </div>
             <div>
               <label style={labelStyle}>Diagnosis (comma-separated)</label>
-              <input value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} placeholder="e.g. Developmental Delay" style={inputStyle} />
+              <input list="rx-sug-diagnosis" value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} placeholder="e.g. Developmental Delay" style={inputStyle} />
             </div>
           </div>
 
@@ -3660,7 +4077,7 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
             </div>
             {meds.map((m, idx) => (
               <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 120px), 1fr))', gap: '6px', alignItems: 'center', background: '#ffffff', padding: '8px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <input value={m.medicine} onChange={(e) => updateMed(idx, 'medicine', e.target.value)} placeholder="Medicine name *" style={inputStyle} />
+                <input list="rx-sug-medicines" value={m.medicine} onChange={(e) => updateMed(idx, 'medicine', e.target.value)} placeholder="Medicine name *" style={inputStyle} />
                 <input value={m.dosage} onChange={(e) => updateMed(idx, 'dosage', e.target.value)} placeholder="Dosage (e.g. 5 ml)" style={inputStyle} />
                 <input value={m.frequency} onChange={(e) => updateMed(idx, 'frequency', e.target.value)} placeholder="Freq (1-0-1)" style={inputStyle} />
                 <input value={m.duration} onChange={(e) => updateMed(idx, 'duration', e.target.value)} placeholder="Duration (7 days)" style={inputStyle} />
@@ -3683,13 +4100,18 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
             <div>
               <label style={labelStyle}>Tests / Referrals (Optional)</label>
-              <input value={tests} onChange={(e) => setTests(e.target.value)} placeholder="e.g. EEG, BERA, Speech Therapy" style={inputStyle} />
+              <input list="rx-sug-tests" value={tests} onChange={(e) => setTests(e.target.value)} placeholder="e.g. EEG, BERA, Speech Therapy" style={inputStyle} />
             </div>
             <div>
               <label style={labelStyle}>Advice / Instructions (Optional)</label>
-              <input value={advice} onChange={(e) => setAdvice(e.target.value)} placeholder="e.g. Review after 15 days" style={inputStyle} />
+              <input list="rx-sug-advice" value={advice} onChange={(e) => setAdvice(e.target.value)} placeholder="e.g. Review after 15 days" style={inputStyle} />
             </div>
           </div>
+          <datalist id="rx-sug-complaints">{rxSuggestions.complaints.map((v) => <option key={v} value={v} />)}</datalist>
+          <datalist id="rx-sug-diagnosis">{rxSuggestions.diagnosis.map((v) => <option key={v} value={v} />)}</datalist>
+          <datalist id="rx-sug-medicines">{rxSuggestions.medicines.map((v) => <option key={v} value={v} />)}</datalist>
+          <datalist id="rx-sug-tests">{rxSuggestions.tests.map((v) => <option key={v} value={v} />)}</datalist>
+          <datalist id="rx-sug-advice">{rxSuggestions.advice.map((v) => <option key={v} value={v} />)}</datalist>
         </div>
 
         <div style={{ padding: '10px 16px', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '8px', flexShrink: 0 }}>
@@ -3714,6 +4136,35 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
           >
             <Printer size={14} />
             Save &amp; Print
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!selectedPatient) {
+                setError('Please select a patient.');
+                return;
+              }
+              const medsLines = meds
+                .filter((m) => m.medicine.trim())
+                .map((m, i) => `${i + 1}. ${m.medicine} (${m.dosage || ''} ${m.frequency || ''} ${m.duration || ''})`)
+                .join('\n');
+              const msg = [
+                `Namaste ${selectedPatient.full_name},`,
+                `Prescription from ${clinic?.name || 'KindleCare'} (${doctorName || 'Doctor'}):`,
+                diagnosis.trim() ? `Diagnosis: ${diagnosis.trim()}` : '',
+                medsLines ? `Medicines:\n${medsLines}` : '',
+                advice.trim() ? `Advice: ${advice.trim()}` : '',
+              ]
+                .filter(Boolean)
+                .join('\n');
+              handleSave(false);
+              const url = buildWhatsAppUrl(selectedPatient.phone, msg);
+              if (url) window.open(url, '_blank', 'noopener,noreferrer');
+            }}
+            style={{ height: '36px', padding: '0 14px', borderRadius: '8px', border: 'none', background: '#16a34a', color: '#ffffff', fontSize: '12.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+          >
+            <MessageCircle size={14} />
+            Save &amp; WhatsApp
           </button>
         </div>
       </div>
