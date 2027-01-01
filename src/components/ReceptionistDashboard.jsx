@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Download,
+  ExternalLink,
   Eye,
   IndianRupee,
   LogOut,
   Pencil,
   Phone,
+  Pill,
   Plus,
   Printer,
   Receipt,
@@ -15,10 +17,12 @@ import {
   Trash2,
   UserPlus,
   Users,
+  Video,
   X,
 } from 'lucide-react';
 import logoImg from '../logo.png';
 import { useDebounce } from '../hooks/useDebounce';
+import { SavedPrescriptionsLibraryView } from './DashboardPage';
 import {
   addPatientBill,
   createPatient,
@@ -28,7 +32,29 @@ import {
   fetchPatientAccount,
   payPatientBill,
   updatePatientDetails,
+  updatePatientTags,
 } from '../api/client';
+
+const FOLLOWUP_DISCOUNT_PREFIX = 'followup_discount:';
+
+const getFollowupDiscountFromTags = (tags) => {
+  if (!Array.isArray(tags)) return 0;
+  const hit = tags.find((t) => String(t || '').startsWith(FOLLOWUP_DISCOUNT_PREFIX));
+  if (!hit) return 0;
+  const num = Number(String(hit).slice(FOLLOWUP_DISCOUNT_PREFIX.length));
+  return Number.isFinite(num) && num > 0 ? num : 0;
+};
+
+const withFollowupDiscountTag = (tags, amount) => {
+  const base = (Array.isArray(tags) ? tags : []).filter(
+    (t) => !String(t || '').startsWith(FOLLOWUP_DISCOUNT_PREFIX)
+  );
+  const cleanAmt = Math.max(0, Number(amount || 0));
+  if (cleanAmt > 0) {
+    base.push(`${FOLLOWUP_DISCOUNT_PREFIX}${cleanAmt}`);
+  }
+  return base;
+};
 
 const SERVICE_PRESETS = [
   { name: 'Neuro Consultation', price: 900 },
@@ -51,7 +77,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const [patients, setPatients] = useState([]);
   const [appointments, setAppointments] = useState([]);
   const [availableDoctors, setAvailableDoctors] = useState([]);
-  const [activeView, setActiveView] = useState('patients'); // 'patients' | 'appointments'
+  const [activeView, setActiveView] = useState('patients'); // 'patients' | 'appointments' | 'tele_consult' | 'prescriptions'
   const [apptTypeFilter, setApptTypeFilter] = useState('all'); // 'all' | 'appointment' | 'consult' | 'tele_consult'
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -128,6 +154,21 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
       );
     });
   }, [appointments, debouncedSearch, apptTypeFilter]);
+
+  const filteredTeleConsults = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    return appointments.filter((a) => {
+      if (a.category !== 'tele_consult') return false;
+      if (!q) return true;
+      return (
+        String(a.patient_name || '').toLowerCase().includes(q) ||
+        String(a.patient_code || '').toLowerCase().includes(q) ||
+        String(a.patient_phone || '').toLowerCase().includes(q) ||
+        String(a.doctor_name || '').toLowerCase().includes(q) ||
+        String(a.chief_complaint || '').toLowerCase().includes(q)
+      );
+    });
+  }, [appointments, debouncedSearch]);
 
   const totals = useMemo(() => {
     return patients.reduce(
@@ -441,7 +482,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
             }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'nowrap', overflowX: 'auto', paddingBottom: '2px' }}>
                 <button
                   type="button"
                   onClick={() => setActiveView('patients')}
@@ -455,6 +496,8 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                     fontSize: '12.5px',
                     fontWeight: 700,
                     cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
                   }}
                 >
                   Patients List ({filteredPatients.length})
@@ -472,18 +515,71 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                     fontSize: '12.5px',
                     fontWeight: 700,
                     cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
                   }}
                 >
                   Appointments &amp; Consultations ({filteredAppointments.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('tele_consult')}
+                  style={{
+                    height: '34px',
+                    padding: '0 13px',
+                    borderRadius: '9px',
+                    border: activeView === 'tele_consult' ? '1px solid #2563eb' : '1px solid #cbd5e1',
+                    background: activeView === 'tele_consult' ? '#2563eb' : '#ffffff',
+                    color: activeView === 'tele_consult' ? '#ffffff' : '#334155',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Video size={14} />
+                  Online Tele Consultation ({filteredTeleConsults.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('prescriptions')}
+                  style={{
+                    height: '34px',
+                    padding: '0 13px',
+                    borderRadius: '9px',
+                    border: activeView === 'prescriptions' ? '1px solid #7c3aed' : '1px solid #cbd5e1',
+                    background: activeView === 'prescriptions' ? '#7c3aed' : '#ffffff',
+                    color: activeView === 'prescriptions' ? '#ffffff' : '#334155',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Pill size={14} />
+                  Prescriptions
                 </button>
               </div>
               <div style={{ fontSize: '12px', color: '#64748b' }}>
                 {activeView === 'patients'
                   ? `Showing patients registered at ${clinic?.name}`
+                  : activeView === 'tele_consult'
+                  ? `Online video / tele consultations scheduled at ${clinic?.name}`
+                  : activeView === 'prescriptions'
+                  ? `Saved clinical prescriptions for ${clinic?.name}`
                   : `Appointments, consultations & tele-consults created by doctors at ${clinic?.name}`}
               </div>
             </div>
 
+            {activeView !== 'prescriptions' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: '1 1 280px', justifyContent: 'flex-end' }}>
               <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: '320px', minWidth: '160px' }}>
                 <Search
@@ -494,7 +590,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder={activeView === 'patients' ? 'Search name, UHID, phone...' : 'Search patient, doctor, purpose...'}
+                  placeholder={activeView === 'patients' ? 'Search name, UHID, phone...' : activeView === 'tele_consult' ? 'Search online consult patient, doctor...' : 'Search patient, doctor, purpose...'}
                   style={{
                     width: '100%',
                     height: '36px',
@@ -535,7 +631,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                     </button>
                   ))}
                 </div>
-              ) : (
+              ) : activeView === 'appointments' ? (
                 <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '9px', gap: '3px', flexWrap: 'wrap' }}>
                   {[
                     { key: 'all', label: 'All' },
@@ -563,8 +659,9 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                     </button>
                   ))}
                 </div>
-              )}
+              ) : null}
             </div>
+            )}
           </div>
 
           {error && (
@@ -573,10 +670,267 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
             </div>
           )}
 
-          {loading ? (
+          {loading && activeView !== 'prescriptions' ? (
             <div style={{ padding: '36px', textAlign: 'center', color: '#64748b', fontSize: '13.5px' }}>
               Loading center records...
             </div>
+          ) : activeView === 'prescriptions' ? (
+            <div style={{ padding: '14px' }}>
+              <SavedPrescriptionsLibraryView clinic={clinic} filterClinicId={clinic?.id} />
+            </div>
+          ) : activeView === 'tele_consult' ? (
+            filteredTeleConsults.length === 0 ? (
+              <div style={{ padding: '38px 16px', textAlign: 'center', color: '#64748b' }}>
+                <Video size={26} color="#94a3b8" style={{ marginBottom: '8px' }} />
+                <div style={{ fontSize: '14px', fontWeight: 700, color: '#334155' }}>No online tele consultations found</div>
+                <div style={{ fontSize: '12.5px', marginTop: '4px' }}>
+                  Online / tele consultations booked for this center will appear here with Join Room links and billing buttons.
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="rx-table-desktop" style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569', fontSize: '11.5px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                        <th style={{ padding: '10px 14px' }}>Date / Time</th>
+                        <th style={{ padding: '10px 14px' }}>Patient</th>
+                        <th style={{ padding: '10px 14px' }}>Doctor</th>
+                        <th style={{ padding: '10px 14px' }}>Purpose</th>
+                        <th style={{ padding: '10px 14px' }}>Online Link</th>
+                        <th style={{ padding: '10px 14px' }}>Status</th>
+                        <th style={{ padding: '10px 14px', textAlign: 'right' }}>Bills</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredTeleConsults.map((a) => {
+                        const matchedPatient = patients.find((p) => p.id === a.patient_id) || {
+                          id: a.patient_id,
+                          patient_code: a.patient_code,
+                          full_name: a.patient_name,
+                          phone: a.patient_phone,
+                          age: a.patient_age,
+                          age_unit: a.patient_age_unit,
+                          gender: a.patient_gender,
+                          total_billed: a.total_billed,
+                          total_paid: a.total_paid,
+                          total_due: a.total_due,
+                        };
+                        return (
+                          <tr key={a.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '11px 14px', whiteSpace: 'nowrap' }}>
+                              <div style={{ fontWeight: 700, color: '#0f172a' }}>{a.scheduled_date}</div>
+                              <div style={{ fontSize: '11.5px', color: '#64748b' }}>{a.scheduled_time || '--:--'}</div>
+                            </td>
+                            <td style={{ padding: '11px 14px' }}>
+                              <div style={{ fontWeight: 700, color: '#0f172a' }}>{a.patient_name}</div>
+                              <div style={{ fontSize: '11.5px', color: '#64748b' }}>{a.patient_code} • {a.patient_phone}</div>
+                            </td>
+                            <td style={{ padding: '11px 14px', fontSize: '12.5px', color: '#334155', fontWeight: 600 }}>
+                              {a.doctor_name || 'Assigned Doctor'}
+                            </td>
+                            <td style={{ padding: '11px 14px', fontSize: '12.5px', color: '#475569' }}>
+                              {a.chief_complaint || a.purpose_display || 'Online Tele Consultation'}
+                            </td>
+                            <td style={{ padding: '11px 14px' }}>
+                              {a.meeting_link ? (
+                                <a
+                                  href={a.meeting_link}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    padding: '4px 9px',
+                                    borderRadius: '7px',
+                                    background: '#eff6ff',
+                                    color: '#2563eb',
+                                    fontSize: '11.5px',
+                                    fontWeight: 700,
+                                    textDecoration: 'none',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  <ExternalLink size={12} />
+                                  Join Room
+                                </a>
+                              ) : (
+                                <span style={{ color: '#94a3b8', fontSize: '12px' }}>No link</span>
+                              )}
+                            </td>
+                            <td style={{ padding: '11px 14px' }}>
+                              <span style={{ padding: '3px 8px', borderRadius: '999px', fontSize: '11px', fontWeight: 700, background: '#f1f5f9', color: '#334155' }}>
+                                {a.status_label || a.status}
+                              </span>
+                            </td>
+                            <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => openBillingModal(matchedPatient, 'add')}
+                                  style={{
+                                    height: '32px',
+                                    padding: '0 10px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    background: '#059669',
+                                    color: '#ffffff',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <Plus size={13} />
+                                  Add Bill
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openBillingModal(matchedPatient, 'view')}
+                                  style={{
+                                    height: '32px',
+                                    padding: '0 10px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    background: '#1f2d52',
+                                    color: '#ffffff',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <Receipt size={13} />
+                                  View Bills
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="rx-cards-mobile" style={{ display: 'none', padding: '12px', gap: '10px' }}>
+                  {filteredTeleConsults.map((a) => {
+                    const matchedPatient = patients.find((p) => p.id === a.patient_id) || {
+                      id: a.patient_id,
+                      patient_code: a.patient_code,
+                      full_name: a.patient_name,
+                      phone: a.patient_phone,
+                      age: a.patient_age,
+                      age_unit: a.patient_age_unit,
+                      gender: a.patient_gender,
+                      total_billed: a.total_billed,
+                      total_paid: a.total_paid,
+                      total_due: a.total_due,
+                    };
+                    return (
+                      <div
+                        key={a.id}
+                        style={{
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '12px',
+                          padding: '12px',
+                          background: '#ffffff',
+                          display: 'grid',
+                          gap: '8px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                          <div>
+                            <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>{a.patient_name}</div>
+                            <div style={{ fontSize: '11.5px', color: '#64748b' }}>{a.patient_code} • {a.patient_phone}</div>
+                          </div>
+                          <span style={{ padding: '2px 8px', borderRadius: '999px', fontSize: '10.5px', fontWeight: 700, background: '#dbeafe', color: '#1d4ed8' }}>
+                            {a.status_label || a.status}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#334155' }}>
+                          {a.scheduled_date} • {a.scheduled_time || '--:--'} • {a.doctor_name || 'Assigned Doctor'}
+                        </div>
+                        {a.meeting_link && (
+                          <a
+                            href={a.meeting_link}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '5px',
+                              height: '32px',
+                              borderRadius: '8px',
+                              background: '#eff6ff',
+                              border: '1px solid #bfdbfe',
+                              color: '#2563eb',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              textDecoration: 'none',
+                            }}
+                          >
+                            <ExternalLink size={13} />
+                            Join Online Room
+                          </a>
+                        )}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={() => openBillingModal(matchedPatient, 'add')}
+                            style={{
+                              flex: 1,
+                              height: '34px',
+                              borderRadius: '9px',
+                              border: 'none',
+                              background: '#059669',
+                              color: '#ffffff',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '5px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <Plus size={14} />
+                            Add Bill
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openBillingModal(matchedPatient, 'view')}
+                            style={{
+                              flex: 1,
+                              height: '34px',
+                              borderRadius: '9px',
+                              border: 'none',
+                              background: '#1f2d52',
+                              color: '#ffffff',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '5px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <Receipt size={14} />
+                            View Bills
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )
           ) : activeView === 'appointments' ? (
             filteredAppointments.length === 0 ? (
               <div style={{ padding: '38px 16px', textAlign: 'center', color: '#64748b' }}>
@@ -1785,8 +2139,12 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, onClose, onUp
   const [serviceName, setServiceName] = useState(SERVICE_PRESETS[0].name);
   const [customService, setCustomService] = useState('');
   const [unitPrice, setUnitPrice] = useState(String(SERVICE_PRESETS[0].price));
-  const [discount, setDiscount] = useState('0');
-  const [paidAmount, setPaidAmount] = useState(String(SERVICE_PRESETS[0].price));
+  const [discount, setDiscount] = useState(() => String(getFollowupDiscountFromTags(patient?.tags)));
+  const [savedFollowupDiscount, setSavedFollowupDiscount] = useState(() => getFollowupDiscountFromTags(patient?.tags));
+  const [applyOngoingFollowup, setApplyOngoingFollowup] = useState(() => getFollowupDiscountFromTags(patient?.tags) > 0);
+  const [paidAmount, setPaidAmount] = useState(() =>
+    String(Math.max(0, SERVICE_PRESETS[0].price - getFollowupDiscountFromTags(patient?.tags)))
+  );
   const [paymentMode, setPaymentMode] = useState('Cash');
   const [notes, setNotes] = useState('');
 
@@ -1796,6 +2154,14 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, onClose, onUp
     try {
       const data = await fetchPatientAccount(patient.id);
       setAccount(data);
+      const disc = getFollowupDiscountFromTags(data?.patient?.tags || patient?.tags);
+      setSavedFollowupDiscount(disc);
+      if (disc > 0) {
+        setDiscount(String(disc));
+        setApplyOngoingFollowup(true);
+        const curPrice = SERVICE_PRESETS.find((s) => s.name === serviceName)?.price ?? Number(unitPrice || 0);
+        setPaidAmount(String(Math.max(0, curPrice - disc)));
+      }
     } catch (err) {
       setError(err?.response?.data?.detail || 'Failed to load patient bills.');
     } finally {
@@ -1815,9 +2181,33 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, onClose, onUp
     setServiceName(val);
     const preset = SERVICE_PRESETS.find((s) => s.name === val);
     if (preset) {
+      const keepDisc = savedFollowupDiscount > 0 ? savedFollowupDiscount : Number(discount || 0);
       setUnitPrice(String(preset.price));
+      setDiscount(String(savedFollowupDiscount > 0 ? savedFollowupDiscount : 0));
+      setPaidAmount(String(Math.max(0, preset.price - (savedFollowupDiscount > 0 ? keepDisc : 0))));
+    }
+  };
+
+  const handleDiscountChange = (val) => {
+    setDiscount(val);
+    const dNum = Math.max(0, Number(val || 0));
+    const uNum = Math.max(0, Number(unitPrice || 0));
+    setPaidAmount(String(Math.max(0, uNum - dNum)));
+  };
+
+  const handleRemoveFollowupDiscount = async () => {
+    try {
+      const curTags = account?.patient?.tags || patient?.tags || [];
+      const nextTags = withFollowupDiscountTag(curTags, 0);
+      await updatePatientTags(patient.id, nextTags);
+      setSavedFollowupDiscount(0);
+      setApplyOngoingFollowup(false);
       setDiscount('0');
-      setPaidAmount(String(preset.price));
+      setPaidAmount(String(Math.max(0, Number(unitPrice || 0))));
+      setAccount((prev) => (prev?.patient ? { ...prev, patient: { ...prev.patient, tags: nextTags } } : prev));
+      onToast(`Removed ongoing follow-up discount for ${patient.full_name}.`);
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Failed to remove follow-up discount.');
     }
   };
 
@@ -1834,26 +2224,51 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, onClose, onUp
     setSaving(true);
     setError('');
     try {
+      const discAmt = Math.max(0, Number(discount || 0));
       const modeTag = paymentMode ? `Mode: ${paymentMode}` : '';
-      const combinedNotes = [modeTag, notes.trim()].filter(Boolean).join(' • ');
+      const followupTag = applyOngoingFollowup && discAmt > 0 ? `Follow-up Discount: ₹${discAmt}` : '';
+      const combinedNotes = [modeTag, followupTag, notes.trim()].filter(Boolean).join(' • ');
+
+      // Persist or clear ongoing follow-up discount on patient record for all future bills
+      let latestTags = account?.patient?.tags || patient?.tags || [];
+      if (applyOngoingFollowup && discAmt > 0) {
+        if (discAmt !== savedFollowupDiscount) {
+          latestTags = withFollowupDiscountTag(latestTags, discAmt);
+          await updatePatientTags(patient.id, latestTags);
+          setSavedFollowupDiscount(discAmt);
+        }
+      } else if (!applyOngoingFollowup && savedFollowupDiscount > 0) {
+        latestTags = withFollowupDiscountTag(latestTags, 0);
+        await updatePatientTags(patient.id, latestTags);
+        setSavedFollowupDiscount(0);
+      }
+
       const updated = await addPatientBill(patient.id, {
         service_name: finalService,
         unit_price: Number(unitPrice || 0),
-        discount: Number(discount || 0),
+        discount: discAmt,
         paid_amount: Number(paidAmount || 0),
         notes: combinedNotes,
       });
+      if (updated?.patient) {
+        updated.patient = { ...updated.patient, tags: latestTags };
+      }
       setAccount(updated);
       onUpdated(updated);
-      // Reset Add New Bill form cleanly so next entry starts fresh
+      // Reset Add New Bill form cleanly while preserving any active ongoing follow-up discount
+      const nextFollowupDisc = applyOngoingFollowup ? discAmt : 0;
       setServiceName(SERVICE_PRESETS[0].name);
       setCustomService('');
       setUnitPrice(String(SERVICE_PRESETS[0].price));
-      setDiscount('0');
-      setPaidAmount(String(SERVICE_PRESETS[0].price));
+      setDiscount(String(nextFollowupDisc));
+      setPaidAmount(String(Math.max(0, SERVICE_PRESETS[0].price - nextFollowupDisc)));
       setPaymentMode('Cash');
       setNotes('');
-      onToast(`Bill added for ${patient.full_name}.`);
+      onToast(
+        nextFollowupDisc > 0
+          ? `Bill added & ₹${nextFollowupDisc} follow-up discount saved for future visits.`
+          : `Bill added for ${patient.full_name}.`
+      );
     } catch (err) {
       setError(err?.response?.data?.detail || 'Failed to add bill.');
     } finally {
@@ -2356,24 +2771,31 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, onClose, onUp
                 </div>
               )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px', gridColumn: '1 / -1' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: serviceName === '__custom__' ? 'repeat(3, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))', gap: '8px', gridColumn: '1 / -1' }}>
+                {serviceName === '__custom__' && (
+                  <div>
+                    <label style={labelStyle}>Amount (₹) *</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={unitPrice}
+                      onChange={(e) => {
+                        setUnitPrice(e.target.value);
+                        const uNum = Math.max(0, Number(e.target.value || 0));
+                        const dNum = Math.max(0, Number(discount || 0));
+                        setPaidAmount(String(Math.max(0, uNum - dNum)));
+                      }}
+                      style={inputStyle}
+                    />
+                  </div>
+                )}
                 <div>
-                  <label style={labelStyle}>Unit Price (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={unitPrice}
-                    onChange={(e) => setUnitPrice(e.target.value)}
-                    style={inputStyle}
-                  />
-                </div>
-                <div>
-                  <label style={labelStyle}>Discount (₹)</label>
+                  <label style={labelStyle}>Follow-up / Discount (₹)</label>
                   <input
                     type="number"
                     min="0"
                     value={discount}
-                    onChange={(e) => setDiscount(e.target.value)}
+                    onChange={(e) => handleDiscountChange(e.target.value)}
                     style={inputStyle}
                   />
                 </div>
@@ -2387,6 +2809,55 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, onClose, onUp
                     style={inputStyle}
                   />
                 </div>
+              </div>
+
+              {/* Ongoing Follow-up Discount Option */}
+              <div
+                style={{
+                  gridColumn: '1 / -1',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  background: applyOngoingFollowup && Number(discount || 0) > 0 ? '#ecfdf5' : '#f1f5f9',
+                  border: `1px solid ${applyOngoingFollowup && Number(discount || 0) > 0 ? '#a7f3d0' : '#e2e8f0'}`,
+                }}
+              >
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 600, color: '#0f172a', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={applyOngoingFollowup}
+                    onChange={(e) => setApplyOngoingFollowup(e.target.checked)}
+                  />
+                  <span>
+                    Save {Number(discount || 0) > 0 ? formatCurrency(discount) : 'this'} as ongoing follow-up discount (auto-applies to future bills)
+                  </span>
+                </label>
+                {savedFollowupDiscount > 0 && (
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#047857', background: '#d1fae5', padding: '2px 7px', borderRadius: '999px' }}>
+                      Active: {formatCurrency(savedFollowupDiscount)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleRemoveFollowupDiscount}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#dc2626',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
               </div>
 
               {serviceName === '__custom__' && (
