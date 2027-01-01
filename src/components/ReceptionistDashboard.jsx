@@ -55,6 +55,26 @@ import {
   updatePatientTags,
 } from '../api/client';
 
+const HEALTHPLIX_ID_PREFIX = 'healthplix_id:';
+
+const getHealthPlixIdFromTags = (tags) => {
+  if (!Array.isArray(tags)) return '';
+  const hit = tags.find((t) => String(t || '').startsWith(HEALTHPLIX_ID_PREFIX));
+  if (!hit) return '';
+  return String(hit).slice(HEALTHPLIX_ID_PREFIX.length).trim();
+};
+
+const withHealthPlixIdTag = (tags, value) => {
+  const base = (Array.isArray(tags) ? tags : []).filter(
+    (t) => !String(t || '').startsWith(HEALTHPLIX_ID_PREFIX)
+  );
+  const clean = String(value || '').trim();
+  if (clean) {
+    base.push(`${HEALTHPLIX_ID_PREFIX}${clean}`);
+  }
+  return base;
+};
+
 const FOLLOWUP_DISCOUNT_PREFIX = 'followup_discount:';
 
 const getFollowupDiscountFromTags = (tags) => {
@@ -98,6 +118,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const canSeeDailyCollection = Boolean(user?.permissions?.show_daily_collection);
   const canSeeSettledDue = Boolean(user?.permissions?.show_settled_due);
   const canSeePrescriptions = Boolean(user?.permissions?.show_prescriptions);
+  const canSeeViewBills = Boolean(user?.permissions?.show_view_bills);
 
   const [patients, setPatients] = useState([]);
   const [appointments, setAppointments] = useState([]);
@@ -178,6 +199,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
       return (
         String(p.full_name || '').toLowerCase().includes(q) ||
         String(p.patient_code || '').toLowerCase().includes(q) ||
+        getHealthPlixIdFromTags(p.tags).toLowerCase().includes(q) ||
         String(p.phone || '').toLowerCase().includes(q) ||
         String(p.guardian_name || '').toLowerCase().includes(q)
       );
@@ -729,7 +751,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                       openBillingModal(filteredPatients[0], 'add');
                     }
                   }}
-                  placeholder={effectiveView === 'patients' ? 'Search name, UHID, phone... (Enter = Add Bill)' : effectiveView === 'tele_consult' ? 'Search online consult patient, doctor...' : 'Search patient, doctor, purpose...'}
+                  placeholder={effectiveView === 'patients' ? 'Search name, UHID, HealthPlix ID, phone...' : effectiveView === 'tele_consult' ? 'Search online consult patient, doctor...' : 'Search patient, doctor, purpose...'}
                   style={{
                     width: '100%',
                     height: '36px',
@@ -1046,6 +1068,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                   <Plus size={13} />
                                   Add Bill
                                 </button>
+                                {canSeeViewBills && (
                                 <button
                                   type="button"
                                   onClick={() => openBillingModal(matchedPatient, 'view')}
@@ -1067,6 +1090,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                   <Receipt size={13} />
                                   View Bills
                                 </button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -1161,6 +1185,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             <Plus size={14} />
                             Add Bill
                           </button>
+                          {canSeeViewBills && (
                           <button
                             type="button"
                             onClick={() => openBillingModal(matchedPatient, 'view')}
@@ -1183,6 +1208,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             <Receipt size={14} />
                             View Bills
                           </button>
+                          )}
                         </div>
                       </div>
                     );
@@ -1402,6 +1428,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                   <Plus size={13} />
                                   Add Bill
                                 </button>
+                                {canSeeViewBills && (
                                 <button
                                   type="button"
                                   onClick={() => openBillingModal(matchedPatient, 'view')}
@@ -1423,6 +1450,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                   <Receipt size={13} />
                                   View Bills
                                 </button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -1513,6 +1541,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             <Plus size={14} />
                             Add Bill
                           </button>
+                          {canSeeViewBills && (
                           <button
                             type="button"
                             onClick={() => openBillingModal(matchedPatient, 'view')}
@@ -1535,6 +1564,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             <Receipt size={14} />
                             View Bills
                           </button>
+                          )}
                         </div>
                       </div>
                     );
@@ -1557,6 +1587,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                   <thead>
                     <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569', fontSize: '11.5px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
                       <th style={{ padding: '10px 14px' }}>UHID</th>
+                      <th style={{ padding: '10px 14px' }}>HealthPlix ID</th>
                       <th style={{ padding: '10px 14px' }}>Patient Name</th>
                       <th style={{ padding: '10px 14px' }}>Age / Gender</th>
                       <th style={{ padding: '10px 14px' }}>Phone</th>
@@ -1573,6 +1604,9 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                         <tr key={p.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                           <td style={{ padding: '11px 14px', fontWeight: 700, color: '#0f4c5c', whiteSpace: 'nowrap' }}>
                             {p.patient_code}
+                          </td>
+                          <td style={{ padding: '11px 14px', fontWeight: 600, color: getHealthPlixIdFromTags(p.tags) ? '#1d4ed8' : '#94a3b8', whiteSpace: 'nowrap' }}>
+                            {getHealthPlixIdFromTags(p.tags) || '--'}
                           </td>
                           <td style={{ padding: '11px 14px' }}>
                             <div style={{ fontWeight: 700, color: '#0f172a' }}>
@@ -1691,6 +1725,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                 <Pill size={13} />
                                 View Rx
                               </button>
+                              {canSeeViewBills && (
                               <button
                                 type="button"
                                 onClick={() => openBillingModal(p, 'view')}
@@ -1712,6 +1747,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                 <Receipt size={13} />
                                 View Bills
                               </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => setEditingPatient(p)}
@@ -1779,6 +1815,11 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', wordBreak: 'break-word' }}>
                             <span style={{ color: '#0f4c5c', marginRight: '6px' }}>[{p.patient_code}]</span>
+                            {getHealthPlixIdFromTags(p.tags) && (
+                              <span style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 700, marginRight: '6px' }}>
+                                [HP: {getHealthPlixIdFromTags(p.tags)}]
+                              </span>
+                            )}
                             {p.salutation ? `${p.salutation} ` : ''}
                             {p.full_name}
                           </div>
@@ -1900,6 +1941,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                           <Pill size={14} />
                           Rx
                         </button>
+                        {canSeeViewBills && (
                         <button
                           type="button"
                           onClick={() => openBillingModal(p, 'view')}
@@ -1922,6 +1964,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                           <Receipt size={14} />
                           View ({p.bill_count || 0})
                         </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setEditingPatient(p)}
@@ -2001,7 +2044,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
           onOpenExistingBilling={(p) => {
             setShowNewPatientModal(false);
             setEditingPatient(null);
-            openBillingModal(p, 'view');
+            openBillingModal(p, canSeeViewBills ? 'view' : 'add');
           }}
           onOpenExistingBook={(p) => {
             setShowNewPatientModal(false);
@@ -2103,6 +2146,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
           initialMode={billingMode}
           clinic={clinic}
           showSummary={canSeeKpi}
+          showViewBills={canSeeViewBills}
           onClose={() => setBillingPatient(null)}
           onUpdated={handleBillUpdated}
           onToast={showToast}
@@ -2230,6 +2274,7 @@ function ReceptionNewPatientModal({
   const [address, setAddress] = useState(initialPatient?.address || '');
   const [pinCode, setPinCode] = useState(initialPatient?.pin_code || '');
   const [email, setEmail] = useState(initialPatient?.email || '');
+  const [healthPlixId, setHealthPlixId] = useState(() => getHealthPlixIdFromTags(initialPatient?.tags));
   const matchedInitialDoc = initialPatient?.latest_appointment?.doctor_name
     ? doctors.find((d) => d.full_name === initialPatient.latest_appointment.doctor_name)
     : null;
@@ -2301,6 +2346,15 @@ function ReceptionNewPatientModal({
       };
       if (isEdit) {
         const updatedAccount = await updatePatientDetails(initialPatient.id, payload);
+        const prevHp = getHealthPlixIdFromTags(initialPatient?.tags);
+        const nextHp = healthPlixId.trim();
+        if (nextHp !== prevHp) {
+          const nextTags = withHealthPlixIdTag(updatedAccount?.patient?.tags || initialPatient?.tags, nextHp);
+          await updatePatientTags(initialPatient.id, nextTags);
+          if (updatedAccount?.patient) {
+            updatedAccount.patient = { ...updatedAccount.patient, tags: nextTags };
+          }
+        }
         if (doctorId) {
           const pickedId = Number(doctorId);
           const existingAppt = initialPatient?.latest_appointment;
@@ -2341,6 +2395,17 @@ function ReceptionNewPatientModal({
         onUpdated(updatedAccount);
       } else {
         const created = await createPatient(payload);
+        const createdPatient = created?.patient || created;
+        const cleanHp = healthPlixId.trim();
+        if (cleanHp && createdPatient?.id) {
+          const nextTags = withHealthPlixIdTag(createdPatient?.tags, cleanHp);
+          await updatePatientTags(createdPatient.id, nextTags);
+          if (created?.patient) {
+            created.patient = { ...created.patient, tags: nextTags };
+          } else {
+            created.tags = nextTags;
+          }
+        }
         onCreated(created, openBillsAfter);
       }
     } catch (err) {
@@ -2536,6 +2601,16 @@ function ReceptionNewPatientModal({
             </div>
 
             <div>
+              <label style={labelStyle}>HealthPlix ID (Optional)</label>
+              <input
+                value={healthPlixId}
+                onChange={(e) => setHealthPlixId(e.target.value)}
+                placeholder="e.g. 40434"
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
               <label style={labelStyle}>Parent / Guardian Name</label>
               <input
                 value={guardianName}
@@ -2711,8 +2786,8 @@ function ReceptionNewPatientModal({
   );
 }
 
-function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary = false, onClose, onUpdated, onToast }) {
-  const [modalMode, setModalMode] = useState(initialMode);
+function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary = false, showViewBills = false, onClose, onUpdated, onToast }) {
+  const [modalMode, setModalMode] = useState(showViewBills ? initialMode : 'add');
   const [account, setAccount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -3338,6 +3413,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
           )}
 
           {/* Separate Add Bill / View Bills Tabs */}
+          {showViewBills && (
           <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px' }}>
             <button
               type="button"
@@ -3384,6 +3460,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
               View Bills ({bills.length})
             </button>
           </div>
+          )}
 
           {/* Add New Bill Form */}
           {modalMode === 'add' && (

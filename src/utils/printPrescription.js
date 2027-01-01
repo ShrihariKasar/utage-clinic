@@ -114,7 +114,11 @@ export function openUtagePrescriptionPrint({ entry, patient = null }) {
 
   const ageGender = formatShortAgeGender(patient, entry);
   const phone = String(patient?.phone || entry?.patient_phone || '').trim();
-  const uhid = String(patient?.patient_code || entry?.patient_uhid || '--').trim();
+  const hpTag = Array.isArray(patient?.tags)
+    ? patient.tags.find((t) => String(t || '').startsWith('healthplix_id:'))
+    : '';
+  const healthPlixId = hpTag ? String(hpTag).slice('healthplix_id:'.length).trim() : '';
+  const uhid = healthPlixId || String(patient?.patient_code || entry?.patient_uhid || '--').trim();
   const dateStr = formatDisplayDate(entry?.saved_at);
   const refBy = String(entry?.referred_to || patient?.referred_by || '').trim();
   const address = String(patient?.address || patient?.city || '').trim();

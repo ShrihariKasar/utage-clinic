@@ -43,6 +43,7 @@ export default function ReceptionistsManagementView({
   const [allowDailyCollection, setAllowDailyCollection] = useState(false);
   const [allowSettledDue, setAllowSettledDue] = useState(false);
   const [allowPrescriptions, setAllowPrescriptions] = useState(false);
+  const [allowViewBills, setAllowViewBills] = useState(false);
   const [creating, setCreating] = useState(false);
 
   const [resetId, setResetId] = useState(null);
@@ -120,6 +121,7 @@ export default function ReceptionistsManagementView({
           show_daily_collection: allowDailyCollection,
           show_settled_due: allowSettledDue,
           show_prescriptions: allowPrescriptions,
+          show_view_bills: allowViewBills,
         },
       });
       setReceptionists((prev) => [...prev, created]);
@@ -131,6 +133,7 @@ export default function ReceptionistsManagementView({
       setAllowDailyCollection(false);
       setAllowSettledDue(false);
       setAllowPrescriptions(false);
+      setAllowViewBills(false);
       setShowCreateForm(false);
       showToast(`Assigned ${created.full_name} to ${created.clinic?.city || created.clinic?.name || 'center'}.`);
     } catch (err) {
@@ -433,6 +436,10 @@ export default function ReceptionistsManagementView({
                   <input type="checkbox" checked={allowPrescriptions} onChange={(e) => setAllowPrescriptions(e.target.checked)} />
                   <span>Prescriptions Tab</span>
                 </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={allowViewBills} onChange={(e) => setAllowViewBills(e.target.checked)} />
+                  <span>View Bills Button</span>
+                </label>
               </div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
@@ -590,6 +597,7 @@ export default function ReceptionistsManagementView({
                     { key: 'show_daily_collection', label: 'Daily Collection' },
                     { key: 'show_settled_due', label: 'Due / Settled Status' },
                     { key: 'show_prescriptions', label: 'Prescriptions Tab' },
+                    { key: 'show_view_bills', label: 'View Bills Button' },
                   ].map((perm) => {
                     const enabled = Boolean(rec.permissions?.[perm.key]);
                     return (
