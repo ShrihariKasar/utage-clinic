@@ -2840,6 +2840,17 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   const [paymentMode, setPaymentMode] = useState(() => readRecPrefs().paymentMode || 'Cash');
   const [notes, setNotes] = useState('');
 
+  const hiddenServicesKey = `uh_hidden_quick_services_${clinic?.id || 'default'}`;
+  const loadHiddenServices = () => {
+    try {
+      const raw = localStorage.getItem(hiddenServicesKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.map((x) => String(x || '').trim().toLowerCase()) : [];
+    } catch {
+      return [];
+    }
+  };
+
   const persistQuickServices = (next) => {
     setSavedQuickServices(next);
     try {
@@ -2849,22 +2860,76 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     }
   };
 
-  const upsertQuickService = (name, price) => {
+  const upsertQuickService = (name, price, unhide = true) => {
     const cleanName = String(name || '').trim();
     const cleanPrice = Math.max(0, Number(price || 0));
-    if (!cleanName) return;
-    const filtered = savedQuickServices.filter(
+    if (!cleanName) return savedQuickServices;
+    if (unhide) {
+      try {
+        const nextHidden = loadHiddenServices().filter((h) => h !== cleanName.toLowerCase());
+        localStorage.setItem(hiddenServicesKey, JSON.stringify(nextHidden));
+      } catch {
+        // ignore
+      }
+    }
+    const currentList = loadQuickServices();
+    const baseList = currentList.length >= savedQuickServices.length ? currentList : savedQuickServices;
+    const filtered = baseList.filter(
       (s) => String(s.name || '').trim().toLowerCase() !== cleanName.toLowerCase()
     );
-    persistQuickServices([{ name: cleanName, price: cleanPrice }, ...filtered].slice(0, 20));
+    const nextOut = [{ name: cleanName, price: cleanPrice }, ...filtered].slice(0, 30);
+    setSavedQuickServices(nextOut);
+    try {
+      localStorage.setItem(quickServicesKey, JSON.stringify(nextOut));
+    } catch {
+      // ignore
+    }
+    return nextOut;
+  };
+
+  const mergeServicesFromBills = (billsList = []) => {
+    if (!Array.isArray(billsList) || billsList.length === 0) return;
+    const hidden = new Set(loadHiddenServices());
+    setSavedQuickServices((prev) => {
+      const map = new Map();
+      for (const s of prev) {
+        const k = String(s?.name || '').trim().toLowerCase();
+        if (k && !hidden.has(k)) map.set(k, s);
+      }
+      let changed = false;
+      for (const b of billsList) {
+        const nm = String(b?.service_name || '').trim();
+        const k = nm.toLowerCase();
+        if (!k || hidden.has(k)) continue;
+        if (!map.has(k)) {
+          map.set(k, { name: nm, price: Math.max(0, Number(b?.unit_price ?? b?.net_amount ?? 0)) });
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      const merged = Array.from(map.values()).slice(0, 30);
+      try {
+        localStorage.setItem(quickServicesKey, JSON.stringify(merged));
+      } catch {
+        // ignore
+      }
+      return merged;
+    });
   };
 
   const removeQuickService = (name) => {
+    const target = String(name || '').trim().toLowerCase();
+    try {
+      const nextHidden = Array.from(new Set([...loadHiddenServices(), target]));
+      localStorage.setItem(hiddenServicesKey, JSON.stringify(nextHidden));
+    } catch {
+      // ignore
+    }
     const next = savedQuickServices.filter(
-      (s) => String(s.name || '').trim().toLowerCase() !== String(name || '').trim().toLowerCase()
+      (s) => String(s.name || '').trim().toLowerCase() !== target
     );
     persistQuickServices(next);
-    if (String(serviceName || '').trim().toLowerCase() === String(name || '').trim().toLowerCase()) {
+    if (String(serviceName || '').trim().toLowerCase() === target) {
       const fallback = next[0];
       setServiceName(fallback?.name || '__custom__');
       setCustomService('');
@@ -2875,8 +2940,8 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
 
   const selectQuickService = (item) => {
     const keepDisc = savedFollowupDiscount > 0 ? savedFollowupDiscount : Number(discount || 0);
-    setServiceName('__custom__');
-    setCustomService(item.name);
+    setServiceName(item.name);
+    setCustomService('');
     setUnitPrice(String(item.price));
     setDiscount(String(savedFollowupDiscount > 0 ? savedFollowupDiscount : 0));
     setPaidAmount(String(Math.max(0, Number(item.price || 0) - (savedFollowupDiscount > 0 ? keepDisc : 0))));
@@ -2886,7 +2951,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     const cleanName = newQuickName.trim();
     const cleanPrice = Math.max(0, Number(newQuickPrice || 0));
     if (!cleanName) return;
-    upsertQuickService(cleanName, cleanPrice);
+    upsertQuickService(cleanName, cleanPrice, true);
     selectQuickService({ name: cleanName, price: cleanPrice });
     setNewQuickName('');
     setNewQuickPrice('');
@@ -2900,6 +2965,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     try {
       const data = await fetchPatientAccount(patient.id);
       setAccount(data);
+      mergeServicesFromBills(data?.bills || []);
       const disc = getFollowupDiscountFromTags(data?.patient?.tags || patient?.tags);
       setSavedFollowupDiscount(disc);
       if (disc > 0) {
@@ -3040,14 +3106,15 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
         if (url) window.open(url, '_blank', 'noopener,noreferrer');
       }
 
-      // Automatically save custom services for future 1-tap reuse
-      if (serviceName === '__custom__' && finalService) {
-        upsertQuickService(finalService, Number(unitPrice || 0));
+      // Automatically save custom services for future 1-tap reuse (using fresh list)
+      let latestServices = savedQuickServices;
+      if (finalService) {
+        latestServices = upsertQuickService(finalService, Number(unitPrice || 0), true);
       }
 
       // Reset Add New Bill form cleanly while preserving remembered payment mode & active ongoing follow-up discount
       const nextFollowupDisc = applyOngoingFollowup ? discAmt : 0;
-      const firstSaved = savedQuickServices[0];
+      const firstSaved = latestServices[0];
       setServiceName(firstSaved?.name || '__custom__');
       setCustomService('');
       setUnitPrice(firstSaved?.price !== undefined ? String(firstSaved.price) : '');
