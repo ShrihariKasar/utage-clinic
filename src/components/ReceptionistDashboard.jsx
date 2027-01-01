@@ -2071,6 +2071,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
           patient={billingPatient}
           initialMode={billingMode}
           clinic={clinic}
+          showSummary={canSeeKpi}
           onClose={() => setBillingPatient(null)}
           onUpdated={handleBillUpdated}
           onToast={showToast}
@@ -2679,7 +2680,7 @@ function ReceptionNewPatientModal({
   );
 }
 
-function PatientBillsModal({ patient, initialMode = 'add', clinic, onClose, onUpdated, onToast }) {
+function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary = false, onClose, onUpdated, onToast }) {
   const [modalMode, setModalMode] = useState(initialMode);
   const [account, setAccount] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -3176,7 +3177,8 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, onClose, onUp
 
         {/* Body */}
         <div style={{ padding: '14px 16px', overflowY: 'auto', display: 'grid', gap: '14px' }}>
-          {/* Billing Summary */}
+          {/* Billing Summary (hidden by default; follows KPI Summary Cards permission) */}
+          {showSummary && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
             <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#eff6ff', border: '1px solid #bfdbfe' }}>
               <div style={{ fontSize: '11px', fontWeight: 600, color: '#1d4ed8' }}>Total Billed</div>
@@ -3197,6 +3199,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, onClose, onUp
               </div>
             </div>
           </div>
+          )}
 
           {error && (
             <div style={{ padding: '9px 12px', borderRadius: '8px', background: '#fef2f2', color: '#b91c1c', fontSize: '12.5px', fontWeight: 600 }}>
