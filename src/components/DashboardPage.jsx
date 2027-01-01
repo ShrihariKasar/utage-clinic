@@ -51,6 +51,7 @@ import {
   getSavedPrescriptions,
   syncSavedPrescriptionsFromServer,
 } from '../utils/savedPrescriptions';
+import { openUtagePrescriptionPrint } from '../utils/printPrescription';
 import AppointmentsTableView from './AppointmentsTableView';
 import ClinicOverviewDashboard from './ClinicOverviewDashboard';
 import ConsultationsTableView from './ConsultationsTableView';
@@ -2709,7 +2710,7 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', paddingTop: '6px' }}>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => openUtagePrescriptionPrint({ entry: viewingRx, clinic })}
                 style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#1e293b', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
               >
                 Print
