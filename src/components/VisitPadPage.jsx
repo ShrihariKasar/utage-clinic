@@ -11,6 +11,7 @@ import {
   History,
   Mail,
   Mic,
+  Pencil,
   Phone,
   Pill,
   Printer,
@@ -30,6 +31,7 @@ import {
 import CreateVisitEditor from './CreateVisitEditor';
 import { CenterNotificationModal, DeleteConfirmModal } from './CenterActionModal';
 import { deleteSavedPrescription, getSavedPrescriptions } from '../utils/savedPrescriptions';
+import { seedClinicalSuggestionsFromVisits } from '../utils/clinicalSuggestions';
 
 function formatVisitDate(isoDate) {
   if (!isoDate) return '--';
@@ -73,6 +75,7 @@ export default function VisitPadPage({
   const [showAllDates, setShowAllDates] = useState(false);
   const [activeRail, setActiveRail] = useState('Case History');
   const [creatingVisit, setCreatingVisit] = useState(false);
+  const [editingVisit, setEditingVisit] = useState(null);
   const [templateToApply, setTemplateToApply] = useState(null);
   const [pendingDeleteTplIdx, setPendingDeleteTplIdx] = useState(null);
   const [tagInputOpen, setTagInputOpen] = useState(false);
@@ -97,6 +100,9 @@ export default function VisitPadPage({
       setData(res);
       setFormResponses(res.latest_form_responses || {});
       setPatientDocs(Array.isArray(res.patient?.documents) ? res.patient.documents : []);
+      if (Array.isArray(res.past_visits)) {
+        seedClinicalSuggestionsFromVisits(res.past_visits);
+      }
       if (res.past_visits?.length > 0) {
         setSelectedVisitId((prev) =>
           res.past_visits.some((v) => v.id === prev) ? prev : res.past_visits[0].id
@@ -159,22 +165,30 @@ export default function VisitPadPage({
   const handleSaveNewVisit = async (payload, endConsultation) => {
     setSavingVisit(true);
     try {
+      const isEditing = Boolean(editingVisit?.id);
       const res = await createVisitRecord(appointment.id, {
         ...payload,
+        ...(isEditing ? { visit_id: editingVisit.id } : {}),
         form_responses: formResponses,
       });
       setData(res);
       setFormResponses(res.latest_form_responses || formResponses);
-      if (res.past_visits?.length > 0) {
+      if (Array.isArray(res.past_visits)) {
+        seedClinicalSuggestionsFromVisits(res.past_visits);
+      }
+      if (isEditing) {
+        setSelectedVisitId(editingVisit.id);
+      } else if (res.past_visits?.length > 0) {
         setSelectedVisitId(res.past_visits[0].id);
       }
+      setEditingVisit(null);
       onVisitSaved?.();
       if (endConsultation) {
         setCreatingVisit(false);
-        showToast('Consultation ended & visit saved.');
+        showToast(isEditing ? 'Saved visit updated successfully.' : 'Consultation ended & visit saved.');
       } else {
         setCreatingVisit(false);
-        showToast('Visit & Rx saved successfully.');
+        showToast(isEditing ? 'Saved visit updated successfully.' : 'Visit & Rx saved successfully.');
       }
     } catch (err) {
       showToast(err?.response?.data?.detail || 'Failed to save visit record.');
@@ -516,10 +530,12 @@ export default function VisitPadPage({
         {creatingVisit ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
             <CreateVisitEditor
-              visitNumber={visitSummary.visit_number}
+              visitNumber={editingVisit ? editingVisit.visit_number : visitSummary.visit_number}
+              editingVisit={editingVisit}
+              pastVisits={pastVisits}
               latestVisit={pastVisits[0] || null}
-              aiSummary={data?.appointment?.ai_summary || null}
-              aiNotes={data?.appointment?.notes || ''}
+              aiSummary={editingVisit ? null : (data?.appointment?.ai_summary || null)}
+              aiNotes={editingVisit ? '' : (data?.appointment?.notes || '')}
               initialTemplate={templateToApply}
               patientContext={{
                 patient_id: patient?.id || '',
@@ -537,6 +553,7 @@ export default function VisitPadPage({
               savingForms={savingForms}
               onViewPast={() => {
                 setTemplateToApply(null);
+                setEditingVisit(null);
                 setCreatingVisit(false);
               }}
               onSaveVisit={handleSaveNewVisit}
@@ -858,7 +875,19 @@ export default function VisitPadPage({
                         {formatVisitDate(activeVisit.visit_date)} By : {activeVisit.doctor_name}
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTemplateToApply(null);
+                            setEditingVisit(activeVisit);
+                            setCreatingVisit(true);
+                          }}
+                          style={{ ...sheetActionBtnStyle, color: '#0f4c5c', fontWeight: 700 }}
+                        >
+                          <Pencil size={14} />
+                          Edit
+                        </button>
                         <button
                           type="button"
                           onClick={() => window.print()}

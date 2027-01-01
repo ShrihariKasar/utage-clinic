@@ -17,6 +17,11 @@ import {
   X,
 } from 'lucide-react';
 import { savePrescriptionEntry } from '../utils/savedPrescriptions';
+import {
+  getClinicalSuggestions,
+  recordClinicalSuggestions,
+  seedClinicalSuggestionsFromVisits,
+} from '../utils/clinicalSuggestions';
 
 const EMPTY_ROW = {
   type: 'TAB.',
@@ -85,6 +90,8 @@ function addOffsetToToday(count, unit) {
 
 export default function CreateVisitEditor({
   visitNumber,
+  editingVisit = null,
+  pastVisits = [],
   latestVisit,
   aiSummary = null,
   aiNotes = '',
@@ -125,6 +132,58 @@ export default function CreateVisitEditor({
   const [language, setLanguage] = useState('English');
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [availableTemplates, setAvailableTemplates] = useState([]);
+  const [suggestions, setSuggestions] = useState(() => getClinicalSuggestions());
+
+  useEffect(() => {
+    if (Array.isArray(pastVisits) && pastVisits.length > 0) {
+      setSuggestions(seedClinicalSuggestionsFromVisits(pastVisits));
+    } else {
+      setSuggestions(getClinicalSuggestions());
+    }
+  }, [pastVisits]);
+
+  useEffect(() => {
+    if (!editingVisit) return;
+    setComplaintChips(
+      (editingVisit.chief_complaints || '')
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    );
+    setDiagnosisChips(
+      (editingVisit.diagnosis || '')
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    );
+    setRxRows(
+      editingVisit.prescriptions?.length
+        ? editingVisit.prescriptions.map((m) => ({
+            type: m.type || 'TAB.',
+            medicine: m.medicine || '',
+            generic_name: m.generic_name || '',
+            dosage: m.dosage || '1-0-0',
+            unit: m.unit || 'tab',
+            when: m.when || 'After Food',
+            frequency: m.frequency || 'daily',
+            duration: m.duration || '30 days',
+            qty: m.qty || '',
+            notes: m.notes || '',
+          }))
+        : [{ ...EMPTY_ROW }]
+    );
+    setAdvice(editingVisit.advice || '');
+    setTestChips(
+      (editingVisit.tests_requested || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    );
+    setNextVisitDate(editingVisit.next_visit_date || '');
+    if (editingVisit.referred_to) {
+      setRefDoctorName(String(editingVisit.referred_to).replace(/^Dr\.\s*/i, '').split(',')[0].trim());
+    }
+  }, [editingVisit]);
 
   const applyVisitData = (visit) => {
     if (!visit) return;
@@ -398,6 +457,16 @@ export default function CreateVisitEditor({
       });
     }
 
+    const updatedSug = recordClinicalSuggestions({
+      complaints: allComplaints,
+      diagnosis: allDiagnosis,
+      medicines: validMeds.map((m) => m.medicine).filter(Boolean),
+      advice: advice.trim(),
+      tests: allTests,
+      referrals: referredParts,
+    });
+    setSuggestions(updatedSug);
+
     onSaveVisit(
       {
         chief_complaints: allComplaints.join('\n'),
@@ -440,7 +509,9 @@ export default function CreateVisitEditor({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '13px' }}>
-          <span style={{ fontWeight: 700, color: '#1e293b' }}>{ordinal(visitNumber)} Visit</span>
+          <span style={{ fontWeight: 700, color: editingVisit ? '#0f4c5c' : '#1e293b' }}>
+            {editingVisit ? `Editing ${ordinal(visitNumber)} Visit` : `${ordinal(visitNumber)} Visit`}
+          </span>
           <button
             type="button"
             onClick={onViewPast}
@@ -504,6 +575,7 @@ export default function CreateVisitEditor({
               onKeyDown={(e) =>
                 handleChipKeyDown(e, complaintInput, setComplaintInput, complaintChips, setComplaintChips)
               }
+              list="uh-sug-complaints"
               placeholder="Complaints..."
               style={chipInputStyle}
             />
@@ -538,6 +610,7 @@ export default function CreateVisitEditor({
               onKeyDown={(e) =>
                 handleChipKeyDown(e, diagnosisInput, setDiagnosisInput, diagnosisChips, setDiagnosisChips)
               }
+              list="uh-sug-diagnosis"
               placeholder="Diagnosis..."
               style={chipInputStyle}
             />
@@ -614,6 +687,7 @@ export default function CreateVisitEditor({
                             prev.map((r, i) => (i === idx ? { ...r, medicine: e.target.value } : r))
                           )
                         }
+                        list="uh-sug-medicines"
                         placeholder="Medicine name"
                         style={{ ...tableInputStyle, fontWeight: 600, color: '#1e293b' }}
                       />
@@ -756,6 +830,7 @@ export default function CreateVisitEditor({
                             handleAddMedicineInline(newMedicineText);
                           }
                         }}
+                        list="uh-sug-medicines"
                         placeholder="Add Medicine"
                         style={{ ...tableInputStyle, maxWidth: '240px' }}
                       />
@@ -865,6 +940,28 @@ export default function CreateVisitEditor({
               resize: 'vertical',
             }}
           />
+          {suggestions.advice.length > 0 && (
+            <div style={{ gridColumn: '2 / -1', display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: '-4px' }}>
+              {suggestions.advice.slice(0, 6).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setAdvice((prev) => (prev.trim() ? `${prev.trim()}\n${item}` : item))}
+                  style={{
+                    border: '1px solid #cbd5e1',
+                    background: '#f8fafc',
+                    color: '#475569',
+                    fontSize: '11px',
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  + {item.length > 42 ? `${item.slice(0, 42)}…` : item}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Tests Requested * + By When */}
@@ -903,6 +1000,7 @@ export default function CreateVisitEditor({
                 onKeyDown={(e) =>
                   handleChipKeyDown(e, testInput, setTestInput, testChips, setTestChips)
                 }
+                list="uh-sug-tests"
                 placeholder="Tests Requested..."
                 style={chipInputStyle}
               />
@@ -1103,6 +1201,7 @@ export default function CreateVisitEditor({
                 <input
                   value={refDoctorName}
                   onChange={(e) => setRefDoctorName(e.target.value)}
+                  list="uh-sug-referrals"
                   placeholder="Doctor Name"
                   style={{ border: 'none', padding: '0 10px', width: '135px', fontSize: '13px', outline: 'none' }}
                 />
@@ -1444,6 +1543,22 @@ export default function CreateVisitEditor({
           </div>
         </div>
       )}
+      {/* Auto-suggestions from previously entered values across KindleCare */}
+      <datalist id="uh-sug-complaints">
+        {suggestions.complaints.map((v) => <option key={v} value={v} />)}
+      </datalist>
+      <datalist id="uh-sug-diagnosis">
+        {suggestions.diagnosis.map((v) => <option key={v} value={v} />)}
+      </datalist>
+      <datalist id="uh-sug-medicines">
+        {suggestions.medicines.map((v) => <option key={v} value={v} />)}
+      </datalist>
+      <datalist id="uh-sug-tests">
+        {suggestions.tests.map((v) => <option key={v} value={v} />)}
+      </datalist>
+      <datalist id="uh-sug-referrals">
+        {suggestions.referrals.map((v) => <option key={v} value={v} />)}
+      </datalist>
     </motion.div>
   );
 }
