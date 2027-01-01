@@ -366,8 +366,10 @@ export const fetchSuperAdminActivityLogs = async ({
   return data;
 };
 
-export const fetchSavedPrescriptionsApi = async (clinicId = null) => {
-  const params = clinicId ? { clinic_id: clinicId } : {};
+export const fetchSavedPrescriptionsApi = async (clinicId = null, patientId = null) => {
+  const params = {};
+  if (clinicId) params.clinic_id = clinicId;
+  if (patientId) params.patient_id = patientId;
   const { data } = await api.get('/saved-prescriptions/', { params });
   return data?.prescriptions || [];
 };

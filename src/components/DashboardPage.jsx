@@ -2393,9 +2393,33 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
                         {item.patient_uhid || '--'}
                       </td>
                       <td style={{ padding: '13px 16px', fontWeight: 700, color: '#0f172a' }}>
-                        {item.patient_name || 'Patient'}{' '}
-                        {ageGender && (
-                          <span style={{ fontWeight: 600, color: '#334155' }}>{ageGender}</span>
+                        <div>
+                          {item.patient_name || 'Patient'}{' '}
+                          {ageGender && (
+                            <span style={{ fontWeight: 600, color: '#334155' }}>{ageGender}</span>
+                          )}
+                          {item.source === 'doctor_visit' && (
+                            <span
+                              style={{
+                                marginLeft: '6px',
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                padding: '2px 6px',
+                                borderRadius: '999px',
+                                background: '#eff6ff',
+                                color: '#1d4ed8',
+                                border: '1px solid #bfdbfe',
+                                verticalAlign: 'middle',
+                              }}
+                            >
+                              Doctor Rx
+                            </span>
+                          )}
+                        </div>
+                        {item.doctor_name && (
+                          <div style={{ fontSize: '11.5px', fontWeight: 500, color: '#64748b', marginTop: '2px' }}>
+                            Dr. {String(item.doctor_name).replace(/^Dr\.?\s*/i, '')}
+                          </div>
                         )}
                       </td>
                       <td style={{ padding: '13px 16px', color: '#334155' }}>
@@ -2422,22 +2446,24 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
                           >
                             Show Prescription
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setPendingDeleteId(item.id)}
-                            style={{
-                              padding: '6px 10px',
-                              borderRadius: '6px',
-                              border: '1px solid #fecaca',
-                              background: '#fef2f2',
-                              color: '#dc2626',
-                              fontSize: '12px',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            Delete
-                          </button>
+                          {item.db_id && (
+                            <button
+                              type="button"
+                              onClick={() => setPendingDeleteId(item.id)}
+                              style={{
+                                padding: '6px 10px',
+                                borderRadius: '6px',
+                                border: '1px solid #fecaca',
+                                background: '#fef2f2',
+                                color: '#dc2626',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Delete
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -2471,9 +2497,26 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
                     <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a' }}>
                       {item.patient_name || 'Patient'}{' '}
                       {ageGender && <span style={{ fontWeight: 600, color: '#334155' }}>{ageGender}</span>}
+                      {item.source === 'doctor_visit' && (
+                        <span
+                          style={{
+                            marginLeft: '6px',
+                            fontSize: '10px',
+                            fontWeight: 700,
+                            padding: '1px 6px',
+                            borderRadius: '999px',
+                            background: '#eff6ff',
+                            color: '#1d4ed8',
+                            border: '1px solid #bfdbfe',
+                          }}
+                        >
+                          Doctor Rx
+                        </span>
+                      )}
                     </div>
                     <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
                       {item.patient_uhid || '--'} • {item.patient_phone || '--'} • {item.saved_at || '--'}
+                      {item.doctor_name ? ` • Dr. ${String(item.doctor_name).replace(/^Dr\.?\s*/i, '')}` : ''}
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -2493,22 +2536,24 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
                     >
                       Show Prescription
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setPendingDeleteId(item.id)}
-                      style={{
-                        padding: '6px 10px',
-                        borderRadius: '6px',
-                        border: '1px solid #fecaca',
-                        background: '#fef2f2',
-                        color: '#dc2626',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Delete
-                    </button>
+                    {item.db_id && (
+                      <button
+                        type="button"
+                        onClick={() => setPendingDeleteId(item.id)}
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: '6px',
+                          border: '1px solid #fecaca',
+                          background: '#fef2f2',
+                          color: '#dc2626',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Delete
+                      </button>
+                    )}
                   </div>
                 </div>
               );

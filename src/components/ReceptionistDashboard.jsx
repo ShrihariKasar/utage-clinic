@@ -28,7 +28,7 @@ import {
 import logoImg from '../logo.png';
 import { useDebounce } from '../hooks/useDebounce';
 import { SavedPrescriptionsLibraryView } from './DashboardPage';
-import { savePrescriptionEntry } from '../utils/savedPrescriptions';
+import { savePrescriptionEntry, syncSavedPrescriptionsFromServer } from '../utils/savedPrescriptions';
 import { getClinicalSuggestions, recordClinicalSuggestions } from '../utils/clinicalSuggestions';
 import {
   BookSlotModal,
@@ -93,6 +93,11 @@ const formatCurrency = (val) => {
 };
 
 export default function ReceptionistDashboard({ user, clinic, onLogout }) {
+  const canSeeKpi = Boolean(user?.permissions?.show_kpi_cards);
+  const canSeeDailyCollection = Boolean(user?.permissions?.show_daily_collection);
+  const canSeeSettledDue = Boolean(user?.permissions?.show_settled_due);
+  const canSeePrescriptions = Boolean(user?.permissions?.show_prescriptions);
+
   const [patients, setPatients] = useState([]);
   const [appointments, setAppointments] = useState([]);
   const [availableDoctors, setAvailableDoctors] = useState([]);
@@ -118,8 +123,18 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const [billingPatient, setBillingPatient] = useState(null);
   const [billingMode, setBillingMode] = useState('add'); // 'add' | 'view'
   const [showCreateRxModal, setShowCreateRxModal] = useState(false);
+  const [rxPatient, setRxPatient] = useState(null);
   const [rxRefreshKey, setRxRefreshKey] = useState(0);
   const [toast, setToast] = useState('');
+
+  const effectiveView =
+    activeView === 'collection' && !canSeeDailyCollection
+      ? 'patients'
+      : activeView === 'prescriptions' && !canSeePrescriptions
+      ? 'patients'
+      : activeView;
+
+  const effectiveFilterMode = canSeeSettledDue ? filterMode : 'all';
 
   const openBillingModal = (pat, mode = 'add') => {
     setBillingMode(mode);
@@ -156,8 +171,8 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const filteredPatients = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
     return patients.filter((p) => {
-      if (filterMode === 'due' && Number(p.total_due || 0) <= 0) return false;
-      if (filterMode === 'settled' && Number(p.total_due || 0) > 0) return false;
+      if (effectiveFilterMode === 'due' && Number(p.total_due || 0) <= 0) return false;
+      if (effectiveFilterMode === 'settled' && Number(p.total_due || 0) > 0) return false;
       if (!q) return true;
       return (
         String(p.full_name || '').toLowerCase().includes(q) ||
@@ -166,7 +181,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         String(p.guardian_name || '').toLowerCase().includes(q)
       );
     });
-  }, [patients, debouncedSearch, filterMode]);
+  }, [patients, debouncedSearch, effectiveFilterMode]);
 
   const matchesQueueStatus = (statusVal, filterKey) => {
     if (filterKey === 'all') return true;
@@ -492,9 +507,9 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
       <main
         style={{
           width: '100%',
-          maxWidth: '1280px',
+          maxWidth: '100%',
           margin: '0 auto',
-          padding: '16px',
+          padding: '14px clamp(10px, 1.5vw, 22px)',
           boxSizing: 'border-box',
           display: 'grid',
           gap: '14px',
@@ -503,7 +518,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         }}
       >
         {/* Summary KPI Strip (hidden by default; controlled by Admin/Super Admin permission) */}
-        {Boolean(user?.permissions?.show_kpi_cards) && (
+        {canSeeKpi && (
         <div
           style={{
             display: 'grid',
@@ -631,6 +646,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                   <Video size={14} />
                   Online Tele Consultation ({filteredTeleConsults.length})
                 </button>
+                {canSeePrescriptions && (
                 <button
                   type="button"
                   onClick={() => setActiveView('prescriptions')}
@@ -638,9 +654,9 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                     height: '34px',
                     padding: '0 13px',
                     borderRadius: '9px',
-                    border: activeView === 'prescriptions' ? '1px solid #7c3aed' : '1px solid #cbd5e1',
-                    background: activeView === 'prescriptions' ? '#7c3aed' : '#ffffff',
-                    color: activeView === 'prescriptions' ? '#ffffff' : '#334155',
+                    border: effectiveView === 'prescriptions' ? '1px solid #7c3aed' : '1px solid #cbd5e1',
+                    background: effectiveView === 'prescriptions' ? '#7c3aed' : '#ffffff',
+                    color: effectiveView === 'prescriptions' ? '#ffffff' : '#334155',
                     fontSize: '12.5px',
                     fontWeight: 700,
                     display: 'inline-flex',
@@ -654,6 +670,8 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                   <Pill size={14} />
                   Prescriptions
                 </button>
+                )}
+                {canSeeDailyCollection && (
                 <button
                   type="button"
                   onClick={() => setActiveView('collection')}
@@ -661,9 +679,9 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                     height: '34px',
                     padding: '0 13px',
                     borderRadius: '9px',
-                    border: activeView === 'collection' ? '1px solid #059669' : '1px solid #cbd5e1',
-                    background: activeView === 'collection' ? '#059669' : '#ffffff',
-                    color: activeView === 'collection' ? '#ffffff' : '#334155',
+                    border: effectiveView === 'collection' ? '1px solid #059669' : '1px solid #cbd5e1',
+                    background: effectiveView === 'collection' ? '#059669' : '#ffffff',
+                    color: effectiveView === 'collection' ? '#ffffff' : '#334155',
                     fontSize: '12.5px',
                     fontWeight: 700,
                     display: 'inline-flex',
@@ -677,21 +695,22 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                   <BarChart3 size={14} />
                   Daily Collection
                 </button>
+                )}
               </div>
               <div style={{ fontSize: '12px', color: '#64748b' }}>
-                {activeView === 'patients'
+                {effectiveView === 'patients'
                   ? `Showing patients registered at ${clinic?.name}`
-                  : activeView === 'tele_consult'
+                  : effectiveView === 'tele_consult'
                   ? `Online video / tele consultations scheduled at ${clinic?.name}`
-                  : activeView === 'prescriptions'
-                  ? `Saved clinical prescriptions for ${clinic?.name}`
-                  : activeView === 'collection'
+                  : effectiveView === 'prescriptions'
+                  ? `Saved & doctor-added clinical prescriptions for ${clinic?.name}`
+                  : effectiveView === 'collection'
                   ? `Cash / UPI / Card daily handover report for ${clinic?.name}`
                   : `Live OPD queue & appointments at ${clinic?.name}`}
               </div>
             </div>
 
-            {activeView !== 'prescriptions' && activeView !== 'collection' && (
+            {effectiveView !== 'prescriptions' && effectiveView !== 'collection' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: '1 1 280px', justifyContent: 'flex-end' }}>
               <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: '320px', minWidth: '160px' }}>
                 <Search
@@ -716,7 +735,8 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                 />
               </div>
 
-              {activeView === 'patients' ? (
+              {effectiveView === 'patients' ? (
+                canSeeSettledDue ? (
                 <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '9px', gap: '3px' }}>
                   {[
                     { key: 'all', label: 'All' },
@@ -732,8 +752,8 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                         padding: '0 10px',
                         borderRadius: '7px',
                         border: 'none',
-                        background: filterMode === tab.key ? '#1f2d52' : 'transparent',
-                        color: filterMode === tab.key ? '#ffffff' : '#475569',
+                        background: effectiveFilterMode === tab.key ? '#1f2d52' : 'transparent',
+                        color: effectiveFilterMode === tab.key ? '#ffffff' : '#475569',
                         fontSize: '12px',
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -743,7 +763,8 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                     </button>
                   ))}
                 </div>
-              ) : activeView === 'appointments' ? (
+                ) : null
+              ) : effectiveView === 'appointments' ? (
                 <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '9px', gap: '3px', flexWrap: 'wrap' }}>
                   {[
                     { key: 'all', label: 'All' },
@@ -799,13 +820,13 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
             />
           )}
 
-          {loading && activeView !== 'prescriptions' && activeView !== 'collection' ? (
+          {loading && effectiveView !== 'prescriptions' && effectiveView !== 'collection' ? (
             <div style={{ padding: '36px', textAlign: 'center', color: '#64748b', fontSize: '13.5px' }}>
               Loading center records...
             </div>
-          ) : activeView === 'collection' ? (
+          ) : effectiveView === 'collection' && canSeeDailyCollection ? (
             <DailyCollectionView clinic={clinic} patients={patients} />
-          ) : activeView === 'prescriptions' ? (
+          ) : effectiveView === 'prescriptions' && canSeePrescriptions ? (
             <div style={{ padding: '14px', display: 'grid', gap: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                 <button
@@ -1157,7 +1178,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                         <th style={{ padding: '10px 14px' }}>Doctor</th>
                         <th style={{ padding: '10px 14px' }}>Type / Purpose</th>
                         <th style={{ padding: '10px 14px' }}>Status</th>
-                        <th style={{ padding: '10px 14px', textAlign: 'right' }}>Due</th>
+                        {canSeeSettledDue && <th style={{ padding: '10px 14px', textAlign: 'right' }}>Due</th>}
                         <th style={{ padding: '10px 14px', textAlign: 'right' }}>Bills</th>
                       </tr>
                     </thead>
@@ -1310,6 +1331,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                 </button>
                               </div>
                             </td>
+                            {canSeeSettledDue && (
                             <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                               <span
                                 style={{
@@ -1325,6 +1347,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                 {due > 0 ? formatCurrency(due) : 'Settled'}
                               </span>
                             </td>
+                            )}
                             <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                                 <button
@@ -1415,6 +1438,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                               {a.scheduled_date} {a.scheduled_time} • {a.doctor_name || 'Center Doctor'}
                             </div>
                           </div>
+                          {canSeeSettledDue && (
                           <span
                             style={{
                               padding: '2px 8px',
@@ -1429,6 +1453,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                           >
                             {due > 0 ? `Due ${formatCurrency(due)}` : 'Settled'}
                           </span>
+                          )}
                         </div>
                         <div style={{ fontSize: '12px', color: '#334155' }}>
                           <strong>{a.category_label}</strong> • {a.status_label}
@@ -1506,7 +1531,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                       <th style={{ padding: '10px 14px' }}>Phone</th>
                       <th style={{ padding: '10px 14px', textAlign: 'right' }}>Billed</th>
                       <th style={{ padding: '10px 14px', textAlign: 'right' }}>Paid</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Due</th>
+                      {canSeeSettledDue && <th style={{ padding: '10px 14px', textAlign: 'right' }}>Due</th>}
                       <th style={{ padding: '10px 14px', textAlign: 'right' }}>Actions</th>
                     </tr>
                   </thead>
@@ -1551,6 +1576,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                           <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 700, color: '#059669', whiteSpace: 'nowrap' }}>
                             {formatCurrency(p.total_paid)}
                           </td>
+                          {canSeeSettledDue && (
                           <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                             <span
                               style={{
@@ -1566,6 +1592,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                               {due > 0 ? formatCurrency(due) : 'Settled'}
                             </span>
                           </td>
+                          )}
                           <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                               <button
@@ -1610,6 +1637,28 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                               >
                                 <Plus size={13} />
                                 Add Bill
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setRxPatient(p)}
+                                title="View prescriptions added by doctors"
+                                style={{
+                                  height: '32px',
+                                  padding: '0 10px',
+                                  borderRadius: '8px',
+                                  border: '1px solid #ddd6fe',
+                                  background: '#f5f3ff',
+                                  color: '#6d28d9',
+                                  fontSize: '12px',
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Pill size={13} />
+                                View Rx
                               </button>
                               <button
                                 type="button"
@@ -1706,6 +1755,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             {p.age} {p.age_unit || 'Years'} • {p.gender} • {p.phone}
                           </div>
                         </div>
+                        {canSeeSettledDue && (
                         <span
                           style={{
                             padding: '2px 8px',
@@ -1720,12 +1770,13 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                         >
                           {due > 0 ? `Due ${formatCurrency(due)}` : 'Settled'}
                         </span>
+                        )}
                       </div>
 
                       <div
                         style={{
                           display: 'grid',
-                          gridTemplateColumns: 'repeat(3, 1fr)',
+                          gridTemplateColumns: canSeeSettledDue ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)',
                           gap: '6px',
                           background: '#f8fafc',
                           padding: '7px 8px',
@@ -1741,12 +1792,14 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                           <div style={{ color: '#64748b', fontSize: '10.5px' }}>Paid</div>
                           <div style={{ fontWeight: 700, color: '#059669' }}>{formatCurrency(p.total_paid)}</div>
                         </div>
+                        {canSeeSettledDue && (
                         <div>
                           <div style={{ color: '#64748b', fontSize: '10.5px' }}>Due</div>
                           <div style={{ fontWeight: 700, color: due > 0 ? '#b45309' : '#15803d' }}>
                             {formatCurrency(due)}
                           </div>
                         </div>
+                        )}
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1791,6 +1844,30 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                         >
                           <Plus size={14} />
                           Add Bill
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRxPatient(p)}
+                          title="View prescriptions"
+                          style={{
+                            height: '36px',
+                            padding: '0 10px',
+                            borderRadius: '9px',
+                            border: '1px solid #ddd6fe',
+                            background: '#f5f3ff',
+                            color: '#6d28d9',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '4px',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Pill size={14} />
+                          Rx
                         </button>
                         <button
                           type="button"
@@ -1997,6 +2074,16 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
           onClose={() => setBillingPatient(null)}
           onUpdated={handleBillUpdated}
           onToast={showToast}
+        />
+      )}
+
+      {/* Patient Doctor Prescriptions Viewer Modal */}
+      {rxPatient && (
+        <PatientPrescriptionsModal
+          patient={rxPatient}
+          clinic={clinic}
+          refreshKey={rxRefreshKey}
+          onClose={() => setRxPatient(null)}
         />
       )}
 
@@ -4175,6 +4262,357 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
             <MessageCircle size={14} />
             Save &amp; WhatsApp
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PatientPrescriptionsModal({ patient, clinic, refreshKey = 0, onClose }) {
+  const [rxList, setRxList] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    const loadPatientRx = async () => {
+      try {
+        const list = await syncSavedPrescriptionsFromServer(clinic?.id || null);
+        if (!active) return;
+        const pid = patient?.id ? String(patient.id) : '';
+        const uhid = String(patient?.patient_code || '').trim().toLowerCase();
+        const pname = String(patient?.full_name || '').trim().toLowerCase();
+        const matched = (Array.isArray(list) ? list : []).filter((item) => {
+          const itemPid = item?.patient_id ? String(item.patient_id) : '';
+          const itemUhid = String(item?.patient_uhid || '').trim().toLowerCase();
+          const itemName = String(item?.patient_name || '').trim().toLowerCase();
+          if (pid && itemPid && itemPid === pid) return true;
+          if (uhid && itemUhid && itemUhid === uhid) return true;
+          if (!itemPid && !itemUhid && pname && itemName === pname) return true;
+          return false;
+        });
+        setRxList(matched);
+      } catch {
+        if (active) setRxList([]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadPatientRx();
+    return () => {
+      active = false;
+    };
+  }, [patient?.id, patient?.patient_code, patient?.full_name, clinic?.id, refreshKey]);
+
+  const handlePrintRx = (entry) => {
+    const win = window.open('', '_blank', 'width=850,height=900');
+    if (!win) return;
+    const medRows = (entry.prescriptions || [])
+      .filter((m) => String(m?.medicine || '').trim())
+      .map(
+        (m, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${m.type || 'TAB.'}</td>
+            <td><strong>${m.medicine || ''}</strong>${m.generic ? `<div style="font-size:11px;color:#64748b;">${m.generic}</div>` : ''}</td>
+            <td>${m.dosage || ''}</td>
+            <td>${m.unit || ''}</td>
+            <td>${m.when || ''}</td>
+            <td>${m.frequency || ''}</td>
+            <td>${m.duration || ''}</td>
+            <td>${m.notes || ''}</td>
+          </tr>`
+      )
+      .join('');
+    const html = `<!doctype html><html><head><title>Prescription - ${patient?.full_name || ''}</title>
+      <style>
+        body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; }
+        .hdr { border-bottom: 2px solid #0f4c5c; padding-bottom: 10px; margin-bottom: 14px; display:flex; justify-content:space-between; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+        th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+        th { background: #f1f5f9; }
+      </style></head><body>
+      <div class="hdr">
+        <div>
+          <h2 style="margin:0;color:#0f4c5c;">${clinic?.name || 'KindleCare'}</h2>
+          <div style="font-size:12px;color:#475569;">${entry.doctor_name ? `Dr. ${String(entry.doctor_name).replace(/^Dr\.?\s*/i, '')}` : 'Doctor'}</div>
+        </div>
+        <div style="text-align:right;font-size:12px;">
+          <div><strong>Date:</strong> ${entry.saved_at || '--'}</div>
+          <div><strong>UHID:</strong> ${patient?.patient_code || entry.patient_uhid || '--'}</div>
+        </div>
+      </div>
+      <div style="font-size:13px;margin-bottom:10px;">
+        <strong>Patient:</strong> ${patient?.salutation ? `${patient.salutation} ` : ''}${patient?.full_name || entry.patient_name}
+        &nbsp;|&nbsp; <strong>Age/Sex:</strong> ${patient?.age || entry.patient_age || '--'} ${patient?.age_unit || 'Y'} / ${patient?.gender || entry.patient_gender || '--'}
+        &nbsp;|&nbsp; <strong>Phone:</strong> ${patient?.phone || entry.patient_phone || '--'}
+      </div>
+      ${(entry.complaints || []).length ? `<p style="font-size:12.5px;"><strong>Complaints:</strong> ${entry.complaints.join(', ')}</p>` : ''}
+      ${(entry.diagnosis || []).length ? `<p style="font-size:12.5px;"><strong>Diagnosis:</strong> ${entry.diagnosis.join(', ')}</p>` : ''}
+      <h4 style="margin:12px 0 4px;">Rx (Medicines)</h4>
+      <table><thead><tr><th>#</th><th>Type</th><th>Medicine</th><th>Dosage</th><th>Unit</th><th>When</th><th>Frequency</th><th>Duration</th><th>Notes</th></tr></thead>
+      <tbody>${medRows || '<tr><td colspan="9">No medicines listed</td></tr>'}</tbody></table>
+      ${(entry.tests || []).length ? `<p style="font-size:12.5px;margin-top:12px;"><strong>Tests Requested:</strong> ${entry.tests.join(', ')}</p>` : ''}
+      ${entry.advice ? `<p style="font-size:12.5px;margin-top:8px;"><strong>Advice:</strong> ${entry.advice}</p>` : ''}
+      <script>window.onload=function(){window.print();}</script>
+    </body></html>`;
+    win.document.write(html);
+    win.document.close();
+  };
+
+  const handleWhatsAppRx = (entry) => {
+    const medsLines = (entry.prescriptions || [])
+      .filter((m) => String(m?.medicine || '').trim())
+      .map((m, i) => `${i + 1}. ${m.medicine} (${[m.dosage, m.frequency, m.duration].filter(Boolean).join(' ')})`)
+      .join('\n');
+    const msg = [
+      `Namaste ${patient?.full_name || entry.patient_name},`,
+      `Prescription from ${clinic?.name || 'KindleCare'}${entry.doctor_name ? ` (Dr. ${String(entry.doctor_name).replace(/^Dr\.?\s*/i, '')})` : ''}:`,
+      entry.saved_at ? `Date: ${entry.saved_at}` : '',
+      (entry.diagnosis || []).length ? `Diagnosis: ${entry.diagnosis.join(', ')}` : '',
+      medsLines ? `Medicines:\n${medsLines}` : '',
+      entry.advice ? `Advice: ${entry.advice}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const url = buildWhatsAppUrl(patient?.phone || entry.patient_phone, msg);
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(15, 23, 42, 0.56)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 'max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
+        zIndex: 85,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '860px',
+          maxHeight: '100%',
+          background: '#ffffff',
+          borderRadius: '14px',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          boxShadow: '0 24px 60px rgba(15, 23, 42, 0.32)',
+        }}
+      >
+        {/* Header */}
+        <div
+          style={{
+            padding: '13px 16px',
+            background: 'linear-gradient(90deg, #4c1d95, #6d28d9)',
+            color: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            flexShrink: 0,
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '15.5px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <Pill size={16} />
+              <span>
+                Prescriptions — {patient?.salutation ? `${patient.salutation} ` : ''}
+                {patient?.full_name}
+              </span>
+              <span style={{ fontSize: '12px', color: '#ddd6fe', fontWeight: 700 }}>
+                {patient?.patient_code}
+              </span>
+            </div>
+            <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.82)', marginTop: '2px' }}>
+              {patient?.age} {patient?.age_unit || 'Years'} • {patient?.gender} • {patient?.phone}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              border: 'none',
+              background: 'rgba(255,255,255,0.18)',
+              color: '#ffffff',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div style={{ padding: '14px 16px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', display: 'grid', gap: '12px', flex: 1 }}>
+          {loading ? (
+            <div style={{ padding: '28px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+              Loading prescriptions for {patient?.full_name}...
+            </div>
+          ) : rxList.length === 0 ? (
+            <div style={{ padding: '32px 16px', textAlign: 'center', color: '#64748b' }}>
+              <Pill size={26} color="#94a3b8" style={{ marginBottom: '8px' }} />
+              <div style={{ fontSize: '14px', fontWeight: 700, color: '#334155' }}>
+                No prescriptions added yet for this patient
+              </div>
+              <div style={{ fontSize: '12px', marginTop: '4px' }}>
+                Prescriptions saved by doctors in the Visit Pad will automatically appear here.
+              </div>
+            </div>
+          ) : (
+            rxList.map((entry, idx) => (
+              <div
+                key={entry.id || idx}
+                style={{
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  padding: '12px 14px',
+                  background: '#f8fafc',
+                  display: 'grid',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>
+                      {entry.saved_at || '--'}
+                    </span>
+                    {entry.doctor_name && (
+                      <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>
+                        • Dr. {String(entry.doctor_name).replace(/^Dr\.?\s*/i, '')}
+                      </span>
+                    )}
+                    {entry.source === 'doctor_visit' && (
+                      <span
+                        style={{
+                          fontSize: '10.5px',
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: '999px',
+                          background: '#eff6ff',
+                          color: '#1d4ed8',
+                          border: '1px solid #bfdbfe',
+                        }}
+                      >
+                        Doctor Rx
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <button
+                      type="button"
+                      onClick={() => handlePrintRx(entry)}
+                      style={{
+                        height: '30px',
+                        padding: '0 10px',
+                        borderRadius: '7px',
+                        border: '1px solid #cbd5e1',
+                        background: '#ffffff',
+                        color: '#0f172a',
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Printer size={13} />
+                      Print
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleWhatsAppRx(entry)}
+                      style={{
+                        height: '30px',
+                        padding: '0 10px',
+                        borderRadius: '7px',
+                        border: 'none',
+                        background: '#16a34a',
+                        color: '#ffffff',
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <MessageCircle size={13} />
+                      WhatsApp
+                    </button>
+                  </div>
+                </div>
+
+                {(entry.complaints || []).length > 0 && (
+                  <div style={{ fontSize: '12px', color: '#334155' }}>
+                    <strong>Complaints:</strong> {entry.complaints.join(', ')}
+                  </div>
+                )}
+                {(entry.diagnosis || []).length > 0 && (
+                  <div style={{ fontSize: '12px', color: '#334155' }}>
+                    <strong>Diagnosis:</strong> {entry.diagnosis.join(', ')}
+                  </div>
+                )}
+
+                <div style={{ overflowX: 'auto', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                    <thead>
+                      <tr style={{ background: '#f1f5f9', textAlign: 'left', color: '#475569' }}>
+                        <th style={{ padding: '6px 8px' }}>#</th>
+                        <th style={{ padding: '6px 8px' }}>Type</th>
+                        <th style={{ padding: '6px 8px' }}>Medicine</th>
+                        <th style={{ padding: '6px 8px' }}>Dosage</th>
+                        <th style={{ padding: '6px 8px' }}>Frequency</th>
+                        <th style={{ padding: '6px 8px' }}>Duration</th>
+                        <th style={{ padding: '6px 8px' }}>When</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(entry.prescriptions || [])
+                        .filter((m) => String(m?.medicine || '').trim())
+                        .map((m, mi) => (
+                          <tr key={mi} style={{ borderTop: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '6px 8px' }}>{mi + 1}</td>
+                            <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{m.type || 'TAB.'}</td>
+                            <td style={{ padding: '6px 8px', fontWeight: 700, color: '#0f172a' }}>{m.medicine}</td>
+                            <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{[m.dosage, m.unit].filter(Boolean).join(' ')}</td>
+                            <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{m.frequency || '--'}</td>
+                            <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{m.duration || '--'}</td>
+                            <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{m.when || '--'}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {(entry.tests || []).length > 0 && (
+                  <div style={{ fontSize: '12px', color: '#334155' }}>
+                    <strong>Tests:</strong> {entry.tests.join(', ')}
+                  </div>
+                )}
+                {entry.advice && (
+                  <div style={{ fontSize: '12px', color: '#334155' }}>
+                    <strong>Advice:</strong> {entry.advice}
+                  </div>
+                )}
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

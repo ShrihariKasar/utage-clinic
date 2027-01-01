@@ -40,6 +40,9 @@ export default function ReceptionistsManagementView({
   const [phone, setPhone] = useState('');
   const [clinicId, setClinicId] = useState(defaultClinicId ? String(defaultClinicId) : '');
   const [allowKpiCards, setAllowKpiCards] = useState(false);
+  const [allowDailyCollection, setAllowDailyCollection] = useState(false);
+  const [allowSettledDue, setAllowSettledDue] = useState(false);
+  const [allowPrescriptions, setAllowPrescriptions] = useState(false);
   const [creating, setCreating] = useState(false);
 
   const [resetId, setResetId] = useState(null);
@@ -112,7 +115,12 @@ export default function ReceptionistsManagementView({
         password: password.trim(),
         phone: phone.trim(),
         clinic_id: Number(targetClinicId),
-        permissions: { show_kpi_cards: allowKpiCards },
+        permissions: {
+          show_kpi_cards: allowKpiCards,
+          show_daily_collection: allowDailyCollection,
+          show_settled_due: allowSettledDue,
+          show_prescriptions: allowPrescriptions,
+        },
       });
       setReceptionists((prev) => [...prev, created]);
       setFullName('');
@@ -120,6 +128,9 @@ export default function ReceptionistsManagementView({
       setPhone('');
       setPassword('Reception@2026!');
       setAllowKpiCards(false);
+      setAllowDailyCollection(false);
+      setAllowSettledDue(false);
+      setAllowPrescriptions(false);
       setShowCreateForm(false);
       showToast(`Assigned ${created.full_name} to ${created.clinic?.city || created.clinic?.name || 'center'}.`);
     } catch (err) {
@@ -129,20 +140,20 @@ export default function ReceptionistsManagementView({
     }
   };
 
-  const handleToggleKpiPermission = async (rec) => {
+  const handleTogglePermission = async (rec, permKey, label) => {
     setBusyId(rec.id);
     setError('');
-    const current = Boolean(rec.permissions?.show_kpi_cards);
+    const current = Boolean(rec.permissions?.[permKey]);
     try {
       const updated = await updateReceptionist(rec.id, {
-        permissions: { ...(rec.permissions || {}), show_kpi_cards: !current },
+        permissions: { ...(rec.permissions || {}), [permKey]: !current },
       });
       setReceptionists((prev) => prev.map((r) => (r.id === rec.id ? updated : r)));
       showToast(
-        `KPI summary cards ${!current ? 'enabled' : 'hidden'} for ${updated.full_name}.`
+        `${label} ${!current ? 'enabled' : 'hidden'} for ${updated.full_name}.`
       );
     } catch (err) {
-      setError(err?.response?.data?.detail || 'Failed to update KPI card permission.');
+      setError(err?.response?.data?.detail || `Failed to update ${label} permission.`);
     } finally {
       setBusyId(null);
     }
@@ -394,26 +405,35 @@ export default function ReceptionistsManagementView({
                   </select>
                 </div>
               )}
-              <label
+              <div
                 style={{
                   gridColumn: '1 / -1',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: '#334155',
-                  cursor: 'pointer',
-                  paddingTop: '2px',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                  gap: '6px 12px',
+                  paddingTop: '4px',
                 }}
               >
-                <input
-                  type="checkbox"
-                  checked={allowKpiCards}
-                  onChange={(e) => setAllowKpiCards(e.target.checked)}
-                />
-                <span>Show KPI Summary Cards (Center Patients, Total Billed, Collected, Pending Due)</span>
-              </label>
+                <div style={{ gridColumn: '1 / -1', fontSize: '11.5px', fontWeight: 700, color: '#475569' }}>
+                  Visible Sections (all hidden by default):
+                </div>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={allowKpiCards} onChange={(e) => setAllowKpiCards(e.target.checked)} />
+                  <span>KPI Summary Cards</span>
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={allowDailyCollection} onChange={(e) => setAllowDailyCollection(e.target.checked)} />
+                  <span>Daily Collection</span>
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={allowSettledDue} onChange={(e) => setAllowSettledDue(e.target.checked)} />
+                  <span>Due / Settled Status</span>
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={allowPrescriptions} onChange={(e) => setAllowPrescriptions(e.target.checked)} />
+                  <span>Prescriptions Tab</span>
+                </label>
+              </div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
               <button
@@ -564,32 +584,56 @@ export default function ReceptionistsManagementView({
                   )}
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '6px 9px', borderRadius: '8px', background: rec.permissions?.show_kpi_cards ? '#ecfdf5' : '#f8fafc', border: `1px solid ${rec.permissions?.show_kpi_cards ? '#a7f3d0' : '#e2e8f0'}` }}>
-                  <span style={{ fontSize: '11.5px', fontWeight: 600, color: rec.permissions?.show_kpi_cards ? '#047857' : '#475569' }}>
-                    KPI Summary Cards
-                  </span>
-                  <button
-                    type="button"
-                    disabled={busyId === rec.id}
-                    onClick={() => handleToggleKpiPermission(rec)}
-                    style={{
-                      height: '24px',
-                      padding: '0 8px',
-                      borderRadius: '999px',
-                      border: 'none',
-                      background: rec.permissions?.show_kpi_cards ? '#059669' : '#94a3b8',
-                      color: '#ffffff',
-                      fontSize: '10.5px',
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      cursor: busyId === rec.id ? 'wait' : 'pointer',
-                    }}
-                  >
-                    {rec.permissions?.show_kpi_cards ? <Eye size={11} /> : <EyeOff size={11} />}
-                    {rec.permissions?.show_kpi_cards ? 'Shown' : 'Hidden'}
-                  </button>
+                <div style={{ display: 'grid', gap: '5px' }}>
+                  {[
+                    { key: 'show_kpi_cards', label: 'KPI Summary Cards' },
+                    { key: 'show_daily_collection', label: 'Daily Collection' },
+                    { key: 'show_settled_due', label: 'Due / Settled Status' },
+                    { key: 'show_prescriptions', label: 'Prescriptions Tab' },
+                  ].map((perm) => {
+                    const enabled = Boolean(rec.permissions?.[perm.key]);
+                    return (
+                      <div
+                        key={perm.key}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          padding: '5px 9px',
+                          borderRadius: '8px',
+                          background: enabled ? '#ecfdf5' : '#f8fafc',
+                          border: `1px solid ${enabled ? '#a7f3d0' : '#e2e8f0'}`,
+                        }}
+                      >
+                        <span style={{ fontSize: '11.5px', fontWeight: 600, color: enabled ? '#047857' : '#475569' }}>
+                          {perm.label}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyId === rec.id}
+                          onClick={() => handleTogglePermission(rec, perm.key, perm.label)}
+                          style={{
+                            height: '22px',
+                            padding: '0 8px',
+                            borderRadius: '999px',
+                            border: 'none',
+                            background: enabled ? '#059669' : '#94a3b8',
+                            color: '#ffffff',
+                            fontSize: '10.5px',
+                            fontWeight: 700,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            cursor: busyId === rec.id ? 'wait' : 'pointer',
+                          }}
+                        >
+                          {enabled ? <Eye size={11} /> : <EyeOff size={11} />}
+                          {enabled ? 'Shown' : 'Hidden'}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
