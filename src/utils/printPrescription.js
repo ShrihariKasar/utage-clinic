@@ -1,9 +1,17 @@
-// Exact Utage Child Development Center A4 Prescription Print Helper
-// Supports both:
-//  1. Pre-Printed Letterhead mode (default): reserves exact top/bottom blank space so text never overlaps physical paper.
-//  2. Full Letterhead mode: renders the matching Utage header, subtle centered watermark & branch footer for blank A4 / PDF.
+// Official Utage Child Development Centre A4 Prescription Print Helper
+// Default mode ('official') reproduces docs/prescription.pdf exactly:
+//   - Official extracted Utage header banner (logo + center + Dr Prashant R Utage)
+//   - Shaded patient meta box (UHID, Date, Ref. by, Address)
+//   - Complaints, Diagnosis, classic Rx symbol
+//   - 3-column Medicine / Dose / Freq.-Duration table with italic Timing sub-line
+//   - Advice, Next Visit (with weekday), right-aligned doctor signature
+// Secondary mode ('full') renders the full A4 multi-branch letterhead footer.
 
-const PREFS_KEY = 'uh_rx_print_prefs_v1';
+import rxHeaderImg from '../assets/utage_rx_header.png';
+import rxSymbolImg from '../assets/utage_rx_symbol.png';
+import rxSignatureImg from '../assets/utage_rx_signature.png';
+
+const PREFS_KEY = 'uh_rx_print_prefs_v2';
 
 function readPrintPrefs() {
   try {
@@ -11,6 +19,16 @@ function readPrintPrefs() {
     return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
+  }
+}
+
+function toAbsoluteUrl(assetUrl) {
+  if (!assetUrl) return '';
+  if (/^(data:|https?:)/i.test(assetUrl)) return assetUrl;
+  try {
+    return new URL(assetUrl, window.location.href).href;
+  } catch {
+    return assetUrl;
   }
 }
 
@@ -22,64 +40,129 @@ function escapeHtml(val) {
     .replace(/"/g, '&quot;');
 }
 
-function formatAgeGender(patient, entry) {
+function formatShortAgeGender(patient, entry) {
   const ageVal = patient?.age ?? entry?.patient_age ?? '';
-  const ageUnit = patient?.age_unit || (ageVal ? 'Years' : '');
-  const ageStr = ageVal ? `${ageVal} ${ageUnit}`.trim() : '--';
-  const genderStr = patient?.gender || entry?.patient_gender || '--';
-  return `${ageStr} / ${genderStr}`;
+  const unitRaw = String(patient?.age_unit || 'y').toLowerCase();
+  const unitShort = unitRaw.startsWith('month') ? 'm' : unitRaw.startsWith('day') ? 'd' : 'y';
+  const ageStr = ageVal ? `${ageVal}${unitShort}` : '';
+  const genderStr = patient?.gender || entry?.patient_gender || '';
+  const parts = [ageStr, genderStr].filter(Boolean);
+  return parts.length ? `(${parts.join(', ')})` : '';
+}
+
+function formatDoseDisplay(dosage, unit) {
+  const d = String(dosage || '').trim();
+  const u = String(unit || '').trim();
+  if (!d) return '';
+  const pretty = d.replace(/\s*-\s*/g, ' — ');
+  return `<strong>${escapeHtml(pretty)}</strong>${u ? ` ( ${escapeHtml(u)} )` : ''}`;
+}
+
+function buildTimingLine(m) {
+  if (m.timing && String(m.timing).trim()) return String(m.timing).trim();
+  const rawDose = String(m.dosage || '').trim();
+  const unit = String(m.unit || '').trim();
+  const parts = rawDose.split(/\s*-\s*/);
+  if (parts.length === 3) {
+    const labels = ['Morning', 'Afternoon', 'Dinner'];
+    const entries = [];
+    parts.forEach((p, idx) => {
+      if (p && p !== '0' && p !== '0.0') {
+        entries.push(`${p}${unit ? ` ${unit}` : ''} - ${labels[idx]}`);
+      }
+    });
+    if (entries.length) {
+      const whenExtra = m.when ? ` (${m.when})` : '';
+      return `${entries.join(', ')}${whenExtra}`;
+    }
+  }
+  return m.when ? String(m.when).trim() : '';
+}
+
+function formatDateWithWeekday(dateStr) {
+  const raw = String(dateStr || '').trim();
+  if (!raw) return '';
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  const dayName = parsed.toLocaleDateString('en-IN', { weekday: 'long' });
+  const formatted = parsed.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).replace(/ /g, '-');
+  return `${formatted} - ${dayName}`;
+}
+
+function formatDisplayDate(dateStr) {
+  const raw = String(dateStr || '').trim();
+  if (!raw) {
+    return new Date()
+      .toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+      .replace(/ /g, '-');
+  }
+  return raw.replace(/ /g, '-');
 }
 
 export function openUtagePrescriptionPrint({ entry, patient = null, clinic = null, mode = null }) {
   const prefs = readPrintPrefs();
-  const initialMode = mode || prefs.mode || 'preprinted'; // 'preprinted' | 'full'
-  const initialTopMm = Number(prefs.topMm) > 0 ? Number(prefs.topMm) : 38;
-  const initialBottomMm = Number(prefs.bottomMm) > 0 ? Number(prefs.bottomMm) : 48;
+  const initialMode = mode || prefs.mode || 'official'; // 'official' | 'full'
 
-  const fullName = `${patient?.salutation ? `${patient.salutation} ` : ''}${
-    patient?.full_name || entry?.patient_name || 'Patient'
-  }`.trim();
-  const ageGender = formatAgeGender(patient, entry);
-  const phone = patient?.phone || entry?.patient_phone || '--';
-  const uhid = patient?.patient_code || entry?.patient_uhid || '--';
-  const dateStr =
-    entry?.saved_at ||
-    new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const headerUrl = toAbsoluteUrl(rxHeaderImg);
+  const symbolUrl = toAbsoluteUrl(rxSymbolImg);
+  const signatureUrl = toAbsoluteUrl(rxSignatureImg);
+
+  const salutation = patient?.salutation ? `${patient.salutation}.` : '';
+  const rawName = String(patient?.full_name || entry?.patient_name || 'Patient').trim();
+  const displayName = salutation && !rawName.toUpperCase().startsWith(patient.salutation.toUpperCase())
+    ? `${salutation}${rawName}`.toUpperCase()
+    : rawName.toUpperCase();
+
+  const ageGender = formatShortAgeGender(patient, entry);
+  const phone = String(patient?.phone || entry?.patient_phone || '').trim();
+  const uhid = String(patient?.patient_code || entry?.patient_uhid || '--').trim();
+  const dateStr = formatDisplayDate(entry?.saved_at);
+  const refBy = String(entry?.referred_to || patient?.referred_by || '').trim();
+  const address = String(patient?.address || patient?.city || '').trim();
+
   const doctorRaw = String(entry?.doctor_name || '').trim();
-  const doctorDisplay = doctorRaw
-    ? `Dr. ${doctorRaw.replace(/^Dr\.?\s*/i, '')}`
-    : '';
+  const isPrashant = !doctorRaw || /prashant/i.test(doctorRaw);
+  const doctorLabel = doctorRaw
+    ? `Dr ${doctorRaw.replace(/^Dr\.?\s*/i, '')}`
+    : 'Dr Prashant R.Utage';
 
   const complaints = Array.isArray(entry?.complaints) ? entry.complaints.filter(Boolean) : [];
   const diagnosis = Array.isArray(entry?.diagnosis) ? entry.diagnosis.filter(Boolean) : [];
   const tests = Array.isArray(entry?.tests) ? entry.tests.filter(Boolean) : [];
   const advice = String(entry?.advice || '').trim();
+  const nextVisitRaw = entry?.next_visit_date || '';
+  const nextVisitDisplay = nextVisitRaw ? formatDateWithWeekday(nextVisitRaw) : '';
 
   const meds = (Array.isArray(entry?.prescriptions) ? entry.prescriptions : []).filter((m) =>
     String(m?.medicine || '').trim()
   );
 
-  const medRowsHtml = meds.length
+  const officialMedRows = meds.length
     ? meds
-        .map(
-          (m, idx) => `
-          <tr>
-            <td class="col-idx">${idx + 1}</td>
-            <td class="col-type">${escapeHtml(m.type || 'TAB.')}</td>
-            <td class="col-med">
-              <span class="med-name">${escapeHtml(String(m.medicine || '').toUpperCase())}</span>
-              ${m.generic_name || m.generic ? `<div class="med-gen">${escapeHtml(m.generic_name || m.generic)}</div>` : ''}
-            </td>
-            <td class="col-dos">${escapeHtml(m.dosage || '')}</td>
-            <td class="col-unit">${escapeHtml(m.unit || '')}</td>
-            <td class="col-when">${escapeHtml(m.when || m.timing || '')}</td>
-            <td class="col-freq">${escapeHtml(m.frequency || '')}</td>
-            <td class="col-dur">${escapeHtml(m.duration || '')}</td>
-            <td class="col-notes">${escapeHtml(m.notes || '')}</td>
-          </tr>`
-        )
+        .map((m, idx) => {
+          const typePrefix = m.type ? `${String(m.type).trim()} ` : '';
+          const medTitle = `${typePrefix}${String(m.medicine || '').trim()}`.toUpperCase();
+          const timing = buildTimingLine(m);
+          const freqDur = [m.frequency, m.duration].filter(Boolean).join(' - ');
+          return `
+            <tr class="${idx % 2 === 1 ? 'alt-row' : ''}">
+              <td class="c-idx">${idx + 1}</td>
+              <td class="c-med">
+                <div class="med-title">${escapeHtml(medTitle)}</div>
+                ${m.generic_name || m.generic ? `<div class="med-gen">${escapeHtml(m.generic_name || m.generic)}</div>` : ''}
+                ${timing ? `<div class="med-timing">Timing : ${escapeHtml(timing)}</div>` : ''}
+                ${m.notes ? `<div class="med-note">Note : ${escapeHtml(m.notes)}</div>` : ''}
+              </td>
+              <td class="c-dose">${formatDoseDisplay(m.dosage, m.unit)}</td>
+              <td class="c-freq">${escapeHtml(freqDur || '--')}</td>
+            </tr>`;
+        })
         .join('')
-    : '<tr><td colspan="9" style="padding:12px 6px;color:#64748b;text-align:center;">No medicines prescribed</td></tr>';
+    : '<tr><td colspan="4" style="padding:14px;color:#64748b;text-align:center;">No medicines prescribed</td></tr>';
 
   const centerSubLabel = escapeHtml(clinic?.city || '');
 
@@ -87,7 +170,7 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Prescription - ${escapeHtml(fullName)}</title>
+  <title>Prescription - ${escapeHtml(displayName)}</title>
   <style>
     @page {
       size: A4 portrait;
@@ -104,7 +187,7 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       print-color-adjust: exact;
     }
 
-    /* Screen-only control bar */
+    /* Screen-only toolbar */
     .no-print {
       position: sticky;
       top: 0;
@@ -147,26 +230,6 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       color: #ffffff;
       padding: 6px 16px;
     }
-    .gap-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      background: #1e293b;
-      border: 1px solid #475569;
-      border-radius: 7px;
-      padding: 2px 6px;
-      font-size: 11.5px;
-    }
-    .gap-pill button {
-      border: none;
-      background: #334155;
-      color: #fff;
-      width: 22px;
-      height: 22px;
-      border-radius: 5px;
-      font-weight: 800;
-      cursor: pointer;
-    }
 
     /* A4 Sheet */
     .sheet {
@@ -181,7 +244,151 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       flex-direction: column;
     }
 
-    /* Full Letterhead Header (hidden in preprinted mode) */
+    /* MODE TOGGLE VISIBILITY */
+    .sheet.mode-official .full-only { display: none !important; }
+    .sheet.mode-full .official-only { display: none !important; }
+
+    /* ========== OFFICIAL prescription.pdf FORMAT ========== */
+    .off-wrap {
+      padding: 10mm 14mm 10mm;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .off-header-img {
+      width: 100%;
+      height: auto;
+      display: block;
+      margin-bottom: 2mm;
+    }
+
+    .meta-box {
+      background: #efefef;
+      border-bottom: 1.4px solid #7f8c8d;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      font-size: 10.5pt;
+      line-height: 1.5;
+    }
+    .meta-box table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .meta-box td.lbl {
+      width: 98px;
+      font-weight: 700;
+      color: #000000;
+      padding: 1px 0;
+      vertical-align: top;
+    }
+    .meta-box td.sep {
+      width: 14px;
+      text-align: center;
+      font-weight: 700;
+      color: #000000;
+    }
+    .meta-box td.val {
+      color: #000000;
+      padding: 1px 0;
+    }
+    .meta-box .val-bold {
+      font-weight: 700;
+    }
+
+    .off-clin {
+      font-size: 9.8pt;
+      color: #000000;
+      margin: 3px 0;
+      line-height: 1.4;
+    }
+    .off-clin strong {
+      font-style: italic;
+    }
+
+    .rx-sym-wrap {
+      margin: 6px 0 8px;
+    }
+    .rx-sym-img {
+      height: 22px;
+      width: auto;
+      display: block;
+    }
+
+    table.off-rx-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9.6pt;
+    }
+    table.off-rx-table thead th {
+      background: linear-gradient(180deg, #dcdcdc 0%, #c6c6c6 100%);
+      color: #000000;
+      font-weight: 700;
+      font-size: 10pt;
+      padding: 6px 8px;
+      text-align: left;
+      border-top: 1px solid #b5b5b5;
+      border-bottom: 1px solid #9e9e9e;
+    }
+    table.off-rx-table tbody td {
+      padding: 7px 8px;
+      vertical-align: top;
+      border-bottom: 0.9px solid #a8a8a8;
+      color: #000000;
+    }
+    table.off-rx-table tbody tr.alt-row td {
+      background: #f5f5f5;
+    }
+    .c-idx { width: 26px; text-align: center; font-size: 9.5pt; }
+    .c-med { width: 52%; }
+    .c-dose { width: 22%; white-space: nowrap; }
+    .c-freq { width: 26%; white-space: nowrap; }
+    .med-title { font-weight: 700; font-size: 9.5pt; letter-spacing: 0.01em; }
+    .med-gen { font-size: 8pt; color: #475569; margin-top: 1px; }
+    .med-timing { font-style: italic; font-size: 8.9pt; color: #111827; margin-top: 3px; }
+    .med-note { font-size: 8.4pt; color: #334155; margin-top: 2px; }
+
+    .off-advice {
+      margin-top: 14px;
+      font-size: 9.6pt;
+      line-height: 1.5;
+      color: #000000;
+    }
+    .off-advice strong {
+      font-style: italic;
+    }
+
+    .sig-row {
+      margin-top: 22px;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .sig-box {
+      text-align: center;
+      min-width: 170px;
+    }
+    .sig-img {
+      height: 52px;
+      width: auto;
+      display: block;
+      margin: 0 auto 2px;
+    }
+    .sig-name {
+      font-size: 10.5pt;
+      font-weight: 700;
+      color: #000000;
+      margin-top: 2px;
+    }
+
+    .off-footer {
+      margin-top: auto;
+      padding-top: 10px;
+      text-align: center;
+      font-size: 8pt;
+      color: #475569;
+      border-top: 0.5px solid #e2e8f0;
+    }
+
+    /* ========== FULL A4 BRANCH LETTERHEAD MODE ========== */
     .lh-header {
       padding: 7mm 12mm 3mm;
       display: flex;
@@ -207,15 +414,8 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       line-height: 1.15;
       text-align: center;
     }
-    .lh-since {
-      font-size: 6.5pt;
-      color: #64748b;
-      letter-spacing: 0.04em;
-    }
-    .lh-right {
-      text-align: right;
-      flex: 1;
-    }
+    .lh-since { font-size: 6.5pt; color: #64748b; }
+    .lh-right { text-align: right; flex: 1; }
     .lh-brand {
       font-family: Georgia, 'Times New Roman', serif;
       font-size: 32pt;
@@ -233,8 +433,6 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       letter-spacing: 0.05em;
       margin-top: 2px;
     }
-
-    /* Faint centered watermark (hidden in preprinted mode) */
     .lh-watermark {
       position: absolute;
       left: 50%;
@@ -245,110 +443,12 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       pointer-events: none;
       z-index: 0;
     }
-
-    /* Preprinted mode hides letterhead graphics so physical paper shines through cleanly */
-    .sheet.mode-preprinted .lh-header,
-    .sheet.mode-preprinted .lh-watermark,
-    .sheet.mode-preprinted .lh-footer {
-      display: none !important;
-    }
-    .sheet.mode-preprinted .rx-body {
-      padding-top: var(--top-mm, 38mm);
-      padding-bottom: var(--bottom-mm, 48mm);
-    }
-    .sheet.mode-full .rx-body {
-      padding-top: 5mm;
-      padding-bottom: 4mm;
-    }
-
-    /* Content Area */
-    .rx-body {
+    .full-body {
       position: relative;
       z-index: 2;
-      padding-left: 14mm;
-      padding-right: 14mm;
+      padding: 6mm 14mm 4mm;
       flex: 1;
     }
-
-    .patient-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      font-size: 9.8pt;
-      line-height: 1.4;
-      color: #111827;
-      padding-bottom: 3px;
-    }
-    .patient-meta {
-      flex: 1;
-    }
-    .patient-date {
-      text-align: right;
-      white-space: nowrap;
-      font-size: 9.2pt;
-      color: #1e293b;
-    }
-    .doc-line {
-      font-size: 9pt;
-      color: #334155;
-      margin-top: 1px;
-    }
-    .clinical-line {
-      font-size: 9.5pt;
-      color: #111827;
-      margin-top: 6px;
-      line-height: 1.4;
-    }
-    .rx-heading {
-      font-size: 11pt;
-      font-weight: 700;
-      color: #0f172a;
-      margin: 10px 0 4px;
-    }
-
-    table.rx-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 9pt;
-    }
-    table.rx-table thead th {
-      text-align: left;
-      font-weight: 700;
-      color: #111827;
-      padding: 5px 5px 6px;
-      border-bottom: 1.2px solid #94a3b8;
-      white-space: nowrap;
-    }
-    table.rx-table tbody td {
-      padding: 6px 5px;
-      vertical-align: top;
-      border-bottom: 0.6px solid #e2e8f0;
-      color: #1e293b;
-    }
-    table.rx-table tbody tr:last-child td {
-      border-bottom: 1px solid #cbd5e1;
-    }
-    .col-idx { width: 22px; text-align: center; }
-    .col-type { width: 42px; white-space: nowrap; }
-    .col-med { width: auto; }
-    .med-name { font-weight: 700; color: #0f172a; letter-spacing: 0.01em; }
-    .med-gen { font-size: 7.5pt; color: #64748b; margin-top: 1px; }
-    .col-dos { width: 52px; white-space: nowrap; }
-    .col-unit { width: 38px; white-space: nowrap; }
-    .col-when { width: 68px; white-space: nowrap; }
-    .col-freq { width: 60px; white-space: nowrap; }
-    .col-dur { width: 58px; white-space: nowrap; }
-    .col-notes { width: 72px; }
-
-    .extra-sec {
-      font-size: 9.2pt;
-      color: #1e293b;
-      margin-top: 10px;
-      line-height: 1.45;
-    }
-
-    /* Full Letterhead Footer */
     .lh-footer {
       position: relative;
       z-index: 2;
@@ -365,22 +465,9 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       padding-top: 4px;
       margin-bottom: 5px;
     }
-    .br-item {
-      border-left: 1px solid #94a3b8;
-      padding-left: 5px;
-      line-height: 1.3;
-    }
-    .br-item:first-child,
-    .br-item:nth-child(5) {
-      border-left: none;
-      padding-left: 0;
-    }
-    .br-title {
-      font-weight: 700;
-      color: #1f4f82;
-      font-size: 6.8pt;
-      text-transform: uppercase;
-    }
+    .br-item { border-left: 1px solid #94a3b8; padding-left: 5px; line-height: 1.3; }
+    .br-item:first-child, .br-item:nth-child(5) { border-left: none; padding-left: 0; }
+    .br-title { font-weight: 700; color: #1f4f82; font-size: 6.8pt; text-transform: uppercase; }
     .addr-strip {
       border-top: 1.6px solid #c2410c;
       padding-top: 4px;
@@ -390,28 +477,13 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       font-size: 7pt;
       line-height: 1.32;
     }
-    .addr-col + .addr-col {
-      border-left: 1px solid #c2410c;
-      padding-left: 8px;
-    }
-    .addr-city {
-      font-weight: 800;
-      color: #1f4f82;
-    }
+    .addr-col + .addr-col { border-left: 1px solid #c2410c; padding-left: 8px; }
+    .addr-city { font-weight: 800; color: #1f4f82; }
 
     @media print {
-      html, body {
-        background: #ffffff;
-      }
-      .no-print {
-        display: none !important;
-      }
-      .sheet {
-        margin: 0;
-        box-shadow: none;
-        width: 210mm;
-        height: 297mm;
-      }
+      html, body { background: #ffffff; }
+      .no-print { display: none !important; }
+      .sheet { margin: 0; box-shadow: none; width: 210mm; height: 297mm; }
     }
   </style>
 </head>
@@ -419,29 +491,75 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
   <div class="no-print">
     <div class="toolbar-group">
       <strong style="margin-right:4px;">Print Format:</strong>
-      <button id="btnPre" type="button" class="t-btn">Pre-Printed Letterhead (No Overlap)</button>
-      <button id="btnFull" type="button" class="t-btn">Blank Paper (Full Letterhead)</button>
-      <span id="gapControls" class="toolbar-group" style="margin-left:4px;">
-        <span class="gap-pill">
-          Top: <button type="button" id="topMinus">−</button>
-          <span id="topVal">${initialTopMm}mm</span>
-          <button type="button" id="topPlus">+</button>
-        </span>
-        <span class="gap-pill">
-          Bottom: <button type="button" id="botMinus">−</button>
-          <span id="botVal">${initialBottomMm}mm</span>
-          <button type="button" id="botPlus">+</button>
-        </span>
-      </span>
+      <button id="btnOff" type="button" class="t-btn">Official Prescription (PDF Format)</button>
+      <button id="btnFull" type="button" class="t-btn">Full Letterhead (All Branches)</button>
     </div>
     <div class="toolbar-group">
       <button type="button" class="t-btn primary" onclick="window.print()">Print Now</button>
     </div>
   </div>
 
-  <div id="sheet" class="sheet mode-${initialMode}" style="--top-mm:${initialTopMm}mm; --bottom-mm:${initialBottomMm}mm;">
-    <!-- Full Letterhead Header -->
-    <div class="lh-header">
+  <div id="sheet" class="sheet mode-${initialMode}">
+    <!-- ===== OFFICIAL prescription.pdf FORMAT ===== -->
+    <div class="off-wrap official-only">
+      <img src="${headerUrl}" alt="Utage child Development Centre" class="off-header-img" />
+
+      <div class="meta-box">
+        <table>
+          <tr>
+            <td class="lbl">${escapeHtml(uhid)}</td>
+            <td class="sep">:</td>
+            <td class="val val-bold">${escapeHtml(displayName)}${ageGender ? ` ${escapeHtml(ageGender)}` : ''}${phone ? ` - ${escapeHtml(phone)}` : ''}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Date</td>
+            <td class="sep">:</td>
+            <td class="val val-bold">${escapeHtml(dateStr)}</td>
+          </tr>
+          ${refBy ? `<tr><td class="lbl">Ref. by</td><td class="sep">:</td><td class="val">${escapeHtml(refBy.toUpperCase())}</td></tr>` : ''}
+          ${address ? `<tr><td class="lbl">Address</td><td class="sep">:</td><td class="val">${escapeHtml(address.toUpperCase())}</td></tr>` : ''}
+        </table>
+      </div>
+
+      ${complaints.length ? `<div class="off-clin"><strong>Complaints:</strong> ${escapeHtml(complaints.join(', ').toUpperCase())}</div>` : ''}
+      ${diagnosis.length ? `<div class="off-clin"><strong>Diagnosis:</strong> ${escapeHtml(diagnosis.join(', ').toUpperCase())}</div>` : ''}
+
+      <div class="rx-sym-wrap">
+        <img src="${symbolUrl}" alt="Rx" class="rx-sym-img" />
+      </div>
+
+      <table class="off-rx-table">
+        <thead>
+          <tr>
+            <th class="c-idx"></th>
+            <th class="c-med">Medicine</th>
+            <th class="c-dose">Dose</th>
+            <th class="c-freq">Freq. - Duration</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${officialMedRows}
+        </tbody>
+      </table>
+
+      ${tests.length ? `<div class="off-advice"><strong>Tests Requested:</strong> ${escapeHtml(tests.join(', '))}</div>` : ''}
+      ${advice ? `<div class="off-advice"><strong>Advice:</strong> ${escapeHtml(advice).replace(/\n/g, '<br/>')}</div>` : ''}
+      ${nextVisitDisplay ? `<div class="off-advice" style="margin-top:6px;"><strong>Next Visit :</strong> ${escapeHtml(nextVisitDisplay)}</div>` : ''}
+
+      <div class="sig-row">
+        <div class="sig-box">
+          ${isPrashant ? `<img src="${signatureUrl}" alt="Signature" class="sig-img" />` : '<div style="height:40px;"></div>'}
+          <div class="sig-name">${escapeHtml(doctorLabel)}</div>
+        </div>
+      </div>
+
+      <div class="off-footer">
+        Powered by KindleCare EMR • ${escapeHtml(clinic?.name || 'Utage child Development Centre')}
+      </div>
+    </div>
+
+    <!-- ===== FULL BRANCH LETTERHEAD MODE ===== -->
+    <div class="lh-header full-only">
       <div class="lh-left">
         <svg width="58" height="58" viewBox="0 0 120 120" aria-hidden="true">
           <circle cx="60" cy="60" r="54" fill="#ffffff" stroke="#1e293b" stroke-width="2.5"/>
@@ -460,8 +578,7 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       </div>
     </div>
 
-    <!-- Centered faint watermark -->
-    <svg class="lh-watermark" viewBox="0 0 220 260" aria-hidden="true">
+    <svg class="lh-watermark full-only" viewBox="0 0 220 260" aria-hidden="true">
       <g fill="#d97706" opacity="0.55">
         <circle cx="110" cy="42" r="22"/>
         <path d="M110 8 L114 20 L106 20 Z M110 76 L114 64 L106 64 Z M76 42 L88 46 L88 38 Z M144 42 L132 46 L132 38 Z M86 18 L96 26 L90 32 Z M134 18 L124 26 L130 32 Z M86 66 L96 58 L90 52 Z M134 66 L124 58 L130 52 Z"/>
@@ -471,50 +588,44 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       <path d="M62 110 Q110 148 158 110" fill="none" stroke="#c2410c" stroke-width="6" stroke-linecap="round"/>
     </svg>
 
-    <!-- Main Prescription Content -->
-    <div class="rx-body">
-      <div class="patient-row">
-        <div class="patient-meta">
-          <strong>Patient:</strong> ${escapeHtml(fullName)}
-          &nbsp;|&nbsp; <strong>Age/Sex:</strong> ${escapeHtml(ageGender)}
-          &nbsp;|&nbsp; <strong>Phone:</strong> ${escapeHtml(phone)}
-        </div>
-        <div class="patient-date">
-          <strong>Date:</strong> ${escapeHtml(dateStr)}${uhid && uhid !== '--' ? ` &nbsp;|&nbsp; <strong>UHID:</strong> ${escapeHtml(uhid)}` : ''}
+    <div class="full-body full-only">
+      <div class="meta-box">
+        <table>
+          <tr>
+            <td class="lbl">${escapeHtml(uhid)}</td>
+            <td class="sep">:</td>
+            <td class="val val-bold">${escapeHtml(displayName)}${ageGender ? ` ${escapeHtml(ageGender)}` : ''}${phone ? ` - ${escapeHtml(phone)}` : ''}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Date</td>
+            <td class="sep">:</td>
+            <td class="val val-bold">${escapeHtml(dateStr)}</td>
+          </tr>
+          ${refBy ? `<tr><td class="lbl">Ref. by</td><td class="sep">:</td><td class="val">${escapeHtml(refBy.toUpperCase())}</td></tr>` : ''}
+          ${address ? `<tr><td class="lbl">Address</td><td class="sep">:</td><td class="val">${escapeHtml(address.toUpperCase())}</td></tr>` : ''}
+        </table>
+      </div>
+      ${complaints.length ? `<div class="off-clin"><strong>Complaints:</strong> ${escapeHtml(complaints.join(', ').toUpperCase())}</div>` : ''}
+      ${diagnosis.length ? `<div class="off-clin"><strong>Diagnosis:</strong> ${escapeHtml(diagnosis.join(', ').toUpperCase())}</div>` : ''}
+      <div class="rx-sym-wrap"><img src="${symbolUrl}" alt="Rx" class="rx-sym-img" /></div>
+      <table class="off-rx-table">
+        <thead>
+          <tr><th class="c-idx"></th><th class="c-med">Medicine</th><th class="c-dose">Dose</th><th class="c-freq">Freq. - Duration</th></tr>
+        </thead>
+        <tbody>${officialMedRows}</tbody>
+      </table>
+      ${tests.length ? `<div class="off-advice"><strong>Tests Requested:</strong> ${escapeHtml(tests.join(', '))}</div>` : ''}
+      ${advice ? `<div class="off-advice"><strong>Advice:</strong> ${escapeHtml(advice).replace(/\n/g, '<br/>')}</div>` : ''}
+      ${nextVisitDisplay ? `<div class="off-advice" style="margin-top:6px;"><strong>Next Visit :</strong> ${escapeHtml(nextVisitDisplay)}</div>` : ''}
+      <div class="sig-row">
+        <div class="sig-box">
+          ${isPrashant ? `<img src="${signatureUrl}" alt="Signature" class="sig-img" />` : '<div style="height:40px;"></div>'}
+          <div class="sig-name">${escapeHtml(doctorLabel)}</div>
         </div>
       </div>
-
-      ${doctorDisplay ? `<div class="doc-line"><strong>Doctor:</strong> ${escapeHtml(doctorDisplay)}</div>` : ''}
-      ${complaints.length ? `<div class="clinical-line"><strong>Complaints:</strong> ${escapeHtml(complaints.join(', '))}</div>` : ''}
-      ${diagnosis.length ? `<div class="clinical-line"><strong>Diagnosis:</strong> ${escapeHtml(diagnosis.join(', '))}</div>` : ''}
-
-      <div class="rx-heading">Rx (Medicines)</div>
-      <table class="rx-table">
-        <thead>
-          <tr>
-            <th class="col-idx">#</th>
-            <th class="col-type">Type</th>
-            <th class="col-med">Medicine</th>
-            <th class="col-dos">Dosage</th>
-            <th class="col-unit">Unit</th>
-            <th class="col-when">When</th>
-            <th class="col-freq">Frequency</th>
-            <th class="col-dur">Duration</th>
-            <th class="col-notes">Notes</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${medRowsHtml}
-        </tbody>
-      </table>
-
-      ${tests.length ? `<div class="extra-sec"><strong>Tests Requested:</strong> ${escapeHtml(tests.join(', '))}</div>` : ''}
-      ${advice ? `<div class="extra-sec"><strong>Advice:</strong> ${escapeHtml(advice).replace(/\n/g, '<br/>')}</div>` : ''}
-      ${entry?.next_visit_date ? `<div class="extra-sec"><strong>Next Visit:</strong> ${escapeHtml(entry.next_visit_date)}</div>` : ''}
     </div>
 
-    <!-- Full Letterhead Footer -->
-    <div class="lh-footer">
+    <div class="lh-footer full-only">
       <div class="branch-grid">
         <div class="br-item"><div class="br-title">NANDED</div><div>02462-233666, +91 8888090333, +91 75882 10011</div></div>
         <div class="br-item"><div class="br-title">BIDAR</div><div>+91 84822-20039, +91 98807 23009</div></div>
@@ -543,32 +654,18 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
   <script>
     (function () {
       var prefsKey = ${JSON.stringify(PREFS_KEY)};
-      var state = { mode: ${JSON.stringify(initialMode)}, topMm: ${initialTopMm}, bottomMm: ${initialBottomMm} };
+      var state = { mode: ${JSON.stringify(initialMode)} };
       var sheet = document.getElementById('sheet');
-      var btnPre = document.getElementById('btnPre');
+      var btnOff = document.getElementById('btnOff');
       var btnFull = document.getElementById('btnFull');
-      var gapControls = document.getElementById('gapControls');
-      var topVal = document.getElementById('topVal');
-      var botVal = document.getElementById('botVal');
-
       function apply() {
         sheet.className = 'sheet mode-' + state.mode;
-        sheet.style.setProperty('--top-mm', state.topMm + 'mm');
-        sheet.style.setProperty('--bottom-mm', state.bottomMm + 'mm');
-        btnPre.className = 't-btn' + (state.mode === 'preprinted' ? ' active' : '');
+        btnOff.className = 't-btn' + (state.mode === 'official' ? ' active' : '');
         btnFull.className = 't-btn' + (state.mode === 'full' ? ' active' : '');
-        gapControls.style.display = state.mode === 'preprinted' ? 'inline-flex' : 'none';
-        topVal.textContent = state.topMm + 'mm';
-        botVal.textContent = state.bottomMm + 'mm';
         try { localStorage.setItem(prefsKey, JSON.stringify(state)); } catch (e) {}
       }
-
-      btnPre.onclick = function () { state.mode = 'preprinted'; apply(); };
+      btnOff.onclick = function () { state.mode = 'official'; apply(); };
       btnFull.onclick = function () { state.mode = 'full'; apply(); };
-      document.getElementById('topMinus').onclick = function () { state.topMm = Math.max(10, state.topMm - 2); apply(); };
-      document.getElementById('topPlus').onclick = function () { state.topMm = Math.min(80, state.topMm + 2); apply(); };
-      document.getElementById('botMinus').onclick = function () { state.bottomMm = Math.max(10, state.bottomMm - 2); apply(); };
-      document.getElementById('botPlus').onclick = function () { state.bottomMm = Math.min(80, state.bottomMm + 2); apply(); };
       apply();
     })();
   </script>
