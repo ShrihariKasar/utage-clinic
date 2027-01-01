@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   BookOpen,
   Calendar,
+  CheckCircle2,
   Eraser,
   FolderOpen,
+  Loader2,
   Mail,
   MessageCircle,
   Pencil,
@@ -16,7 +18,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { savePrescriptionEntry } from '../utils/savedPrescriptions';
+import { savePrescriptionEntry, upsertPrescriptionEntry } from '../utils/savedPrescriptions';
 import {
   createVisitTemplateApi,
   fetchVisitTemplatesApi,
@@ -137,6 +139,114 @@ export default function CreateVisitEditor({
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [availableTemplates, setAvailableTemplates] = useState([]);
   const [suggestions, setSuggestions] = useState(() => getClinicalSuggestions());
+
+  // Stable draft ID per patient/appointment/visit so auto-save updates the same Rx instead of duplicating
+  const draftRxClientId = useMemo(
+    () =>
+      `rx-auto-${patientContext?.patient_id || 'p'}-${patientContext?.appointment_id || 'a'}-${
+        editingVisit?.id || visitNumber || 'new'
+      }`,
+    [patientContext?.patient_id, patientContext?.appointment_id, editingVisit?.id, visitNumber]
+  );
+  const [autoSaveStatus, setAutoSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'local'
+  const [lastAutoSavedTime, setLastAutoSavedTime] = useState('');
+  const [autoSavedCount, setAutoSavedCount] = useState(0);
+  const lastSavedSigRef = useRef('');
+  const autoSaveTimerRef = useRef(null);
+  const autoSaveReadyRef = useRef(false);
+
+  const validRxMeds = useMemo(
+    () => rxRows.filter((r) => String(r.medicine || '').trim()),
+    [rxRows]
+  );
+
+  // Automatically reveal the next blank medicine row as soon as the last row's medicine is filled
+  useEffect(() => {
+    const last = rxRows[rxRows.length - 1];
+    if (!last || String(last.medicine || '').trim() !== '') {
+      setRxRows((prev) => {
+        const tail = prev[prev.length - 1];
+        if (tail && String(tail.medicine || '').trim() === '') return prev;
+        return [...prev, { ...EMPTY_ROW }];
+      });
+    }
+  }, [rxRows]);
+
+  // Live auto-save Prescription to local cache + Django server DB (debounced 750ms)
+  useEffect(() => {
+    const sig = JSON.stringify({
+      meds: validRxMeds,
+      complaints: complaintChips,
+      diagnosis: diagnosisChips,
+      advice: advice.trim(),
+      tests: testChips,
+    });
+
+    if (!autoSaveReadyRef.current) {
+      autoSaveReadyRef.current = true;
+      lastSavedSigRef.current = sig;
+      return;
+    }
+
+    if (validRxMeds.length === 0) {
+      setAutoSaveStatus('idle');
+      setAutoSavedCount(0);
+      return;
+    }
+
+    if (sig === lastSavedSigRef.current) return;
+
+    setAutoSaveStatus('saving');
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+    }
+
+    autoSaveTimerRef.current = setTimeout(async () => {
+      const payload = {
+        client_id: draftRxClientId,
+        patient_id: patientContext?.patient_id || '',
+        patient_name: patientContext?.patient_name || 'Patient',
+        patient_uhid: patientContext?.patient_uhid || '',
+        patient_age: patientContext?.patient_age ?? '',
+        patient_gender: patientContext?.patient_gender || '',
+        patient_phone: patientContext?.patient_phone || '',
+        clinic_id: patientContext?.clinic_id || '',
+        doctor_name: patientContext?.doctor_name || '',
+        appointment_id: patientContext?.appointment_id || null,
+        complaints: complaintChips,
+        diagnosis: diagnosisChips,
+        prescriptions: validRxMeds,
+        advice: advice.trim(),
+        tests: testChips,
+      };
+      const result = await upsertPrescriptionEntry(payload);
+      lastSavedSigRef.current = sig;
+      const nowLabel = new Date().toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setLastAutoSavedTime(nowLabel);
+      setAutoSavedCount(validRxMeds.length);
+      setAutoSaveStatus(result?.synced ? 'saved' : 'local');
+      recordClinicalSuggestions({
+        medicines: validRxMeds.map((m) => m.medicine),
+      });
+    }, 750);
+
+    return () => {
+      if (autoSaveTimerRef.current) {
+        clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, [
+    validRxMeds,
+    complaintChips,
+    diagnosisChips,
+    advice,
+    testChips,
+    draftRxClientId,
+    patientContext,
+  ]);
 
   useEffect(() => {
     if (Array.isArray(pastVisits) && pastVisits.length > 0) {
@@ -377,13 +487,15 @@ export default function CreateVisitEditor({
     onNotify?.('Saved current visit setup as template.');
   };
 
-  const handleSavePrescription = () => {
+  const handleSavePrescription = async () => {
     const validMeds = rxRows.filter((r) => r.medicine.trim());
     if (validMeds.length === 0) {
       onNotify?.('Please enter at least one medicine before saving prescription.');
       return;
     }
-    savePrescriptionEntry({
+    setAutoSaveStatus('saving');
+    const result = await upsertPrescriptionEntry({
+      client_id: draftRxClientId,
       patient_id: patientContext?.patient_id || '',
       patient_name: patientContext?.patient_name || 'Patient',
       patient_uhid: patientContext?.patient_uhid || '',
@@ -399,6 +511,13 @@ export default function CreateVisitEditor({
       advice: advice.trim(),
       tests: testChips,
     });
+    const nowLabel = new Date().toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    setLastAutoSavedTime(nowLabel);
+    setAutoSavedCount(validMeds.length);
+    setAutoSaveStatus(result?.synced ? 'saved' : 'local');
     onNotify?.('Prescription saved under Saved Prescriptions.');
   };
 
@@ -456,6 +575,7 @@ export default function CreateVisitEditor({
     const validMeds = rxRows.filter((r) => r.medicine.trim());
     if (endConsultation && validMeds.length > 0) {
       savePrescriptionEntry({
+        client_id: draftRxClientId,
         patient_id: patientContext?.patient_id || '',
         patient_name: patientContext?.patient_name || 'Patient',
         patient_uhid: patientContext?.patient_uhid || '',
@@ -879,53 +999,168 @@ export default function CreateVisitEditor({
             </table>
           </div>
 
-          {/* Right-aligned Rx Table Action Strip: Load Prev | Load template | Save as template | Clear All */}
+          {/* Rx Table Action Strip: Auto-Save status (left) | Actions (right) */}
           <div
             style={{
               display: 'flex',
-              justifyContent: 'flex-end',
+              justifyContent: 'space-between',
               alignItems: 'center',
-              gap: '16px',
+              gap: '10px 16px',
               marginTop: '8px',
               flexWrap: 'wrap',
             }}
           >
-            <button
-              type="button"
-              onClick={() => {
-                if (latestVisit) {
-                  applyVisitData(latestVisit);
-                  onNotify?.('Loaded previous visit medicines & diagnosis.');
-                } else {
-                  onNotify?.('No previous visit found for this patient.');
-                }
+            {/* Live Auto-Saved Prescriptions Status */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0 }}>
+              {autoSaveStatus === 'saving' ? (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    background: '#fef3c7',
+                    border: '1px solid #fde68a',
+                    color: '#b45309',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} />
+                  Auto-saving prescription...
+                </span>
+              ) : autoSaveStatus === 'saved' || autoSaveStatus === 'local' ? (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    background: '#ecfdf5',
+                    border: '1px solid #a7f3d0',
+                    color: '#047857',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <CheckCircle2 size={12} />
+                  Auto-saved ({autoSavedCount} Rx)
+                  {lastAutoSavedTime ? ` • ${lastAutoSavedTime}` : ''}
+                  {autoSaveStatus === 'local' ? ' (local)' : ''}
+                </span>
+              ) : (
+                <span style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 500 }}>
+                  Auto-save active — type a medicine to save automatically
+                </span>
+              )}
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                alignItems: 'center',
+                gap: '16px',
+                flexWrap: 'wrap',
               }}
-              style={topToolLinkStyle}
             >
-              <RotateCcw size={13} />
-              Load Prev
-            </button>
-            <button type="button" onClick={handleLoadTemplate} style={topToolLinkStyle}>
-              <FolderOpen size={13} />
-              Load template
-            </button>
-            <button type="button" onClick={handleSaveAsTemplate} style={topToolLinkStyle}>
-              <BookOpen size={13} />
-              Save as template
-            </button>
-            <button type="button" onClick={handleSavePrescription} style={{ ...topToolLinkStyle, color: '#047857' }}>
-              <Pill size={13} />
-              Save Prescription
-            </button>
-            <button
-              type="button"
-              onClick={() => setRxRows([{ ...EMPTY_ROW }])}
-              style={topToolLinkStyle}
-            >
-              <Eraser size={13} />
-              Clear All
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (latestVisit) {
+                    applyVisitData(latestVisit);
+                    onNotify?.('Loaded previous visit medicines & diagnosis.');
+                  } else {
+                    onNotify?.('No previous visit found for this patient.');
+                  }
+                }}
+                style={topToolLinkStyle}
+              >
+                <RotateCcw size={13} />
+                Load Prev
+              </button>
+              <button type="button" onClick={handleLoadTemplate} style={topToolLinkStyle}>
+                <FolderOpen size={13} />
+                Load template
+              </button>
+              <button type="button" onClick={handleSaveAsTemplate} style={topToolLinkStyle}>
+                <BookOpen size={13} />
+                Save as template
+              </button>
+              <button type="button" onClick={handleSavePrescription} style={{ ...topToolLinkStyle, color: '#047857' }}>
+                <Pill size={13} />
+                Save Prescription
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRxRows([{ ...EMPTY_ROW }]);
+                  setAutoSaveStatus('idle');
+                  setAutoSavedCount(0);
+                  lastSavedSigRef.current = '';
+                }}
+                style={topToolLinkStyle}
+              >
+                <Eraser size={13} />
+                Clear All
+              </button>
+            </div>
           </div>
+
+          {/* Compact preview chips showing the exact auto-saving medicines */}
+          {validRxMeds.length > 0 && (autoSaveStatus === 'saving' || autoSaveStatus === 'saved' || autoSaveStatus === 'local') && (
+            <div
+              style={{
+                marginTop: '8px',
+                padding: '7px 10px',
+                borderRadius: '8px',
+                background: autoSaveStatus === 'saving' ? '#fffbeb' : '#f0fdf4',
+                border: `1px solid ${autoSaveStatus === 'saving' ? '#fde68a' : '#bbf7d0'}`,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: autoSaveStatus === 'saving' ? '#b45309' : '#15803d',
+                  marginRight: '2px',
+                }}
+              >
+                {autoSaveStatus === 'saving' ? 'Saving Rx:' : 'Auto-saved Rx:'}
+              </span>
+              {validRxMeds.map((m, i) => (
+                <span
+                  key={`${m.medicine}-${i}`}
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    color: '#0f172a',
+                    background: '#ffffff',
+                    border: '1px solid #d1fae5',
+                    borderRadius: '999px',
+                    padding: '2px 8px',
+                    maxWidth: '100%',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {m.type ? `${m.type} ` : ''}
+                  {m.medicine}
+                  {m.dosage ? ` • ${m.dosage}` : ''}
+                  {m.duration ? ` • ${m.duration}` : ''}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Advice */}
@@ -1361,6 +1596,8 @@ export default function CreateVisitEditor({
           <option value="English">English</option>
           <option value="Marathi">Marathi</option>
           <option value="Hindi">Hindi</option>
+          <option value="Kannada">Kannada</option>
+          <option value="Telugu">Telugu</option>
         </select>
 
         <button

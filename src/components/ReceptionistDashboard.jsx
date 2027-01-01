@@ -502,7 +502,8 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
           alignContent: 'start',
         }}
       >
-        {/* Summary KPI Strip */}
+        {/* Summary KPI Strip (hidden by default; controlled by Admin/Super Admin permission) */}
+        {Boolean(user?.permissions?.show_kpi_cards) && (
         <div
           style={{
             display: 'grid',
@@ -543,6 +544,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
             accent="#b45309"
           />
         </div>
+        )}
 
         {/* Patients List Card */}
         <section
@@ -3847,7 +3849,14 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
   const selectedPatient = patients.find((p) => String(p.id) === String(patientId)) || null;
 
   const updateMed = (idx, key, val) => {
-    setMeds((prev) => prev.map((m, i) => (i === idx ? { ...m, [key]: val } : m)));
+    setMeds((prev) => {
+      const next = prev.map((m, i) => (i === idx ? { ...m, [key]: val } : m));
+      const last = next[next.length - 1];
+      if (last && String(last.medicine || '').trim() !== '') {
+        next.push({ medicine: '', dosage: '', frequency: '1-0-1', duration: '7 days', timing: 'After food' });
+      }
+      return next;
+    });
   };
 
   const addMedRow = () => {

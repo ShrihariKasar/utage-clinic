@@ -1181,7 +1181,7 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
     const multi = aiSummary?.multilingual_summaries || {};
     let bodyText = '';
     if (shareLang === 'all' && Object.keys(multi).length > 0) {
-      bodyText = ['en', 'mr', 'hi']
+      bodyText = ['en', 'mr', 'hi', 'kn', 'te']
         .map((k) => multi[k]?.concise_summary)
         .filter(Boolean)
         .join('\n\n');
@@ -1324,6 +1324,20 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
         `क्या नींद और भूख ठीक है? आँखें मिलाता है?\n` +
         `नींद ठीक है, लेकिन तेज आवाज से डर लगता है और ध्यान केंद्रित नहीं होता।\n` +
         `स्पीच थेरेपी और ऑक्युपेशनल थेरेपी जारी रखें, घर पर अभ्यास करें और 2 हफ्ते बाद दोबारा दिखाने आएं।`
+      );
+    } else if (langCode === 'kn') {
+      setTranscript(
+        `ಕಳೆದ 2 ತಿಂಗಳಿಂದ ${appointment.patient_name} ಅವರಿಗೆ ಮಾತು ಬರುವುದು ತಡವಾಗುತ್ತಿದೆ ಮತ್ತು ತುಂಬಾ ಚಂಚಲವಾಗಿದ್ದಾರೆ.\n` +
+        `ನಿದ್ರೆ ಮತ್ತು ಹಸಿವು ಸರಿಯಾಗಿದೆಯೇ? ಕಣ್ಣಿನಲ್ಲಿ ಕಣ್ಣಿಟ್ಟು ನೋಡುತ್ತಾರೆಯೇ?\n` +
+        `ನಿದ್ರೆ ಸರಿಯಾಗಿದೆ, ಆದರೆ ಜೋರಾದ ಶಬ್ದಕ್ಕೆ ಭಯವಾಗುತ್ತದೆ ಮತ್ತು ಗಮನ ಕೇಂದ್ರೀಕರಿಸಲು ಕಷ್ಟವಾಗುತ್ತಿದೆ.\n` +
+        `ಸ್ಪೀಚ್ ಥೆರಪಿ ಮತ್ತು ಆಕ್ಯುಪೇಷನಲ್ ಥೆರಪಿ ಮುಂದುವರಿಸಿ, ಮನೆಯಲ್ಲಿ ಅಭ್ಯಾಸ ಮಾಡಿ ಮತ್ತು 2 ವಾರಗಳ ನಂತರ ಮತ್ತೆ ತೋರಿಸಲು ಬನ್ನಿ.`
+      );
+    } else if (langCode === 'te') {
+      setTranscript(
+        `గత 2 నెలలుగా ${appointment.patient_name} కు మాటలు రావడం ఆలస్యమవుతోంది మరియు చాలా చురుకుగా/అశాంతిగా ఉంటున్నారు.\n` +
+        `నిద్ర మరియు ఆకలి సరిగ్గా ఉన్నాయా? కళ్ళలోకి చూసి మాట్లాడతారా?\n` +
+        `నిద్ర బాగుంది, కానీ పెద్ద శబ్దాలకు భయపడతారు మరియు దృష్టి నిలపడం కష్టంగా ఉంది.\n` +
+        `స్పీచ్ థెరపీ మరియు ఆక్యుపేషనల్ థెరపీ కొనసాగించండి, ఇంట్లో అభ్యాసం చేయండి మరియు 2 వారాల తర్వాత మళ్లీ చూపించడానికి రండి.`
       );
     } else {
       setTranscript(
@@ -1553,11 +1567,13 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
                   {[
                     { code: 'en', label: 'EN Sample' },
                     { code: 'mr', label: 'मराठी' },
                     { code: 'hi', label: 'हिंदी' },
+                    { code: 'kn', label: 'ಕನ್ನಡ' },
+                    { code: 'te', label: 'తెలుగు' },
                   ].map((s) => (
                     <button
                       key={s.code}
@@ -1605,7 +1621,7 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                 </div>
               </div>
 
-              {/* Spoken Mic Language Switcher (English / Marathi / Hindi) */}
+              {/* Spoken Mic Language Switcher (English / Marathi / Hindi / Kannada / Telugu) */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>
                   Mic Language:
@@ -1613,6 +1629,7 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                 <div
                   style={{
                     display: 'inline-flex',
+                    flexWrap: 'wrap',
                     borderRadius: '7px',
                     border: '1px solid #cbd5e1',
                     overflow: 'hidden',
@@ -1623,6 +1640,8 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                     { code: 'en-IN', label: 'English' },
                     { code: 'mr-IN', label: 'मराठी' },
                     { code: 'hi-IN', label: 'हिंदी' },
+                    { code: 'kn-IN', label: 'ಕನ್ನಡ' },
+                    { code: 'te-IN', label: 'తెలుగు' },
                   ].map((lang) => {
                     const active = speechLang === lang.code;
                     return (
@@ -1753,7 +1772,7 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                         }}
                       >
                         <FileText size={15} />
-                        AI Summary (EN / मराठी / हिंदी)
+                        AI Summary (EN / मराठी / हिंदी / ಕನ್ನಡ / తెలుగు)
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         {aiSummary.detected_language && (
@@ -1794,6 +1813,8 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                           { key: 'en', label: 'English' },
                           { key: 'mr', label: 'मराठी' },
                           { key: 'hi', label: 'हिंदी' },
+                          { key: 'kn', label: 'ಕನ್ನಡ' },
+                          { key: 'te', label: 'తెలుగు' },
                         ].map((tab) => {
                           const active = summaryLang === tab.key;
                           return (
@@ -1819,7 +1840,7 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                       </div>
                     )}
 
-                    {/* Trilingual Summaries Display */}
+                    {/* Multilingual Summaries Display */}
                     {aiSummary.multilingual_summaries ? (
                       <div style={{ display: 'grid', gap: '8px' }}>
                         {[summaryLang === 'all' ? 'en' : summaryLang].map((langKey) => {
@@ -2093,10 +2114,12 @@ export function ConsultSessionModal({ appointment, onClose, onUpdated }) {
                       onChange={(e) => setShareLang(e.target.value)}
                       style={{ ...inputStyle, padding: '6px 8px', fontSize: '12px' }}
                     >
-                      <option value="all">All 3 (EN/MR/HI)</option>
+                      <option value="all">All 5 (EN/MR/HI/KN/TE)</option>
                       <option value="en">English</option>
                       <option value="mr">मराठी</option>
                       <option value="hi">हिंदी</option>
+                      <option value="kn">ಕನ್ನಡ</option>
+                      <option value="te">తెలుగు</option>
                     </select>
                   </div>
                   <div>

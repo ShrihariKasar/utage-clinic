@@ -57,19 +57,29 @@ export async function syncSavedPrescriptionsFromServer(clinicId = null) {
 }
 
 export function savePrescriptionEntry(entry) {
-  const localId = `rx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const stableClientId =
+    String(entry.client_id || '').trim() ||
+    `rx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+  const prev = getSavedPrescriptions();
+  const existingIdx = prev.findIndex(
+    (item) => item.client_id === stableClientId || item.id === stableClientId
+  );
+  const existingItem = existingIdx >= 0 ? prev[existingIdx] : null;
+
   const newItem = {
-    id: localId,
-    client_id: localId,
-    patient_id: entry.patient_id || '',
-    patient_name: entry.patient_name || 'Patient',
-    patient_uhid: entry.patient_uhid || '',
-    patient_age: entry.patient_age ?? '',
-    patient_gender: entry.patient_gender || '',
-    patient_phone: entry.patient_phone || '',
-    clinic_id: entry.clinic_id || '',
-    doctor_name: entry.doctor_name || '',
-    appointment_id: entry.appointment_id || null,
+    ...(existingItem || {}),
+    id: existingItem?.id || stableClientId,
+    client_id: stableClientId,
+    patient_id: entry.patient_id || existingItem?.patient_id || '',
+    patient_name: entry.patient_name || existingItem?.patient_name || 'Patient',
+    patient_uhid: entry.patient_uhid || existingItem?.patient_uhid || '',
+    patient_age: entry.patient_age ?? existingItem?.patient_age ?? '',
+    patient_gender: entry.patient_gender || existingItem?.patient_gender || '',
+    patient_phone: entry.patient_phone || existingItem?.patient_phone || '',
+    clinic_id: entry.clinic_id || existingItem?.clinic_id || '',
+    doctor_name: entry.doctor_name || existingItem?.doctor_name || '',
+    appointment_id: entry.appointment_id ?? existingItem?.appointment_id ?? null,
     saved_at: new Date().toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
@@ -83,8 +93,10 @@ export function savePrescriptionEntry(entry) {
     tests: Array.isArray(entry.tests) ? entry.tests : [],
   };
 
-  const prev = getSavedPrescriptions();
-  const next = [newItem, ...prev].slice(0, 300);
+  const withoutOld = prev.filter(
+    (item) => item.client_id !== stableClientId && item.id !== stableClientId
+  );
+  const next = [newItem, ...withoutOld].slice(0, 300);
   writeLocal(next);
 
   // Persist to Django DB immediately so backups & other devices have it automatically
@@ -92,13 +104,74 @@ export function savePrescriptionEntry(entry) {
     .then((saved) => {
       if (!saved?.db_id) return;
       const cur = getSavedPrescriptions();
-      writeLocal(cur.map((r) => (r.id === localId ? { ...r, ...saved } : r)));
+      writeLocal(
+        cur.map((r) =>
+          r.client_id === stableClientId || r.id === stableClientId ? { ...r, ...saved } : r
+        )
+      );
     })
     .catch(() => {
       // will auto-sync on next server refresh
     });
 
   return next;
+}
+
+export async function upsertPrescriptionEntry(entry) {
+  const stableClientId =
+    String(entry.client_id || '').trim() ||
+    `rx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+  const prev = getSavedPrescriptions();
+  const existingItem = prev.find(
+    (item) => item.client_id === stableClientId || item.id === stableClientId
+  );
+
+  const newItem = {
+    ...(existingItem || {}),
+    id: existingItem?.id || stableClientId,
+    client_id: stableClientId,
+    patient_id: entry.patient_id || existingItem?.patient_id || '',
+    patient_name: entry.patient_name || existingItem?.patient_name || 'Patient',
+    patient_uhid: entry.patient_uhid || existingItem?.patient_uhid || '',
+    patient_age: entry.patient_age ?? existingItem?.patient_age ?? '',
+    patient_gender: entry.patient_gender || existingItem?.patient_gender || '',
+    patient_phone: entry.patient_phone || existingItem?.patient_phone || '',
+    clinic_id: entry.clinic_id || existingItem?.clinic_id || '',
+    doctor_name: entry.doctor_name || existingItem?.doctor_name || '',
+    appointment_id: entry.appointment_id ?? existingItem?.appointment_id ?? null,
+    saved_at: new Date().toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }),
+    saved_iso: new Date().toISOString(),
+    complaints: Array.isArray(entry.complaints) ? entry.complaints : [],
+    diagnosis: Array.isArray(entry.diagnosis) ? entry.diagnosis : [],
+    prescriptions: Array.isArray(entry.prescriptions) ? entry.prescriptions : [],
+    advice: entry.advice || '',
+    tests: Array.isArray(entry.tests) ? entry.tests : [],
+  };
+
+  const withoutOld = prev.filter(
+    (item) => item.client_id !== stableClientId && item.id !== stableClientId
+  );
+  writeLocal([newItem, ...withoutOld].slice(0, 300));
+
+  try {
+    const saved = await createSavedPrescriptionApi(newItem);
+    if (saved?.db_id) {
+      const cur = getSavedPrescriptions();
+      writeLocal(
+        cur.map((r) =>
+          r.client_id === stableClientId || r.id === stableClientId ? { ...r, ...saved } : r
+        )
+      );
+    }
+    return { ok: true, synced: true, item: saved || newItem };
+  } catch {
+    return { ok: true, synced: false, item: newItem };
+  }
 }
 
 export function deleteSavedPrescription(id) {

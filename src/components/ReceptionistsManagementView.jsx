@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Building2,
+  Eye,
+  EyeOff,
   KeyRound,
   Mail,
   Phone,
@@ -37,6 +39,7 @@ export default function ReceptionistsManagementView({
   const [password, setPassword] = useState('Reception@2026!');
   const [phone, setPhone] = useState('');
   const [clinicId, setClinicId] = useState(defaultClinicId ? String(defaultClinicId) : '');
+  const [allowKpiCards, setAllowKpiCards] = useState(false);
   const [creating, setCreating] = useState(false);
 
   const [resetId, setResetId] = useState(null);
@@ -109,18 +112,39 @@ export default function ReceptionistsManagementView({
         password: password.trim(),
         phone: phone.trim(),
         clinic_id: Number(targetClinicId),
+        permissions: { show_kpi_cards: allowKpiCards },
       });
       setReceptionists((prev) => [...prev, created]);
       setFullName('');
       setUsername('');
       setPhone('');
       setPassword('Reception@2026!');
+      setAllowKpiCards(false);
       setShowCreateForm(false);
       showToast(`Assigned ${created.full_name} to ${created.clinic?.city || created.clinic?.name || 'center'}.`);
     } catch (err) {
       setError(err?.response?.data?.detail || 'Failed to assign receptionist.');
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleToggleKpiPermission = async (rec) => {
+    setBusyId(rec.id);
+    setError('');
+    const current = Boolean(rec.permissions?.show_kpi_cards);
+    try {
+      const updated = await updateReceptionist(rec.id, {
+        permissions: { ...(rec.permissions || {}), show_kpi_cards: !current },
+      });
+      setReceptionists((prev) => prev.map((r) => (r.id === rec.id ? updated : r)));
+      showToast(
+        `KPI summary cards ${!current ? 'enabled' : 'hidden'} for ${updated.full_name}.`
+      );
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Failed to update KPI card permission.');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -370,6 +394,26 @@ export default function ReceptionistsManagementView({
                   </select>
                 </div>
               )}
+              <label
+                style={{
+                  gridColumn: '1 / -1',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: '#334155',
+                  cursor: 'pointer',
+                  paddingTop: '2px',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={allowKpiCards}
+                  onChange={(e) => setAllowKpiCards(e.target.checked)}
+                />
+                <span>Show KPI Summary Cards (Center Patients, Total Billed, Collected, Pending Due)</span>
+              </label>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
               <button
@@ -518,6 +562,34 @@ export default function ReceptionistsManagementView({
                       {rec.clinic?.city ? `${rec.clinic.city} — ` : ''}{rec.clinic?.name || 'Unassigned'}
                     </span>
                   )}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '6px 9px', borderRadius: '8px', background: rec.permissions?.show_kpi_cards ? '#ecfdf5' : '#f8fafc', border: `1px solid ${rec.permissions?.show_kpi_cards ? '#a7f3d0' : '#e2e8f0'}` }}>
+                  <span style={{ fontSize: '11.5px', fontWeight: 600, color: rec.permissions?.show_kpi_cards ? '#047857' : '#475569' }}>
+                    KPI Summary Cards
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busyId === rec.id}
+                    onClick={() => handleToggleKpiPermission(rec)}
+                    style={{
+                      height: '24px',
+                      padding: '0 8px',
+                      borderRadius: '999px',
+                      border: 'none',
+                      background: rec.permissions?.show_kpi_cards ? '#059669' : '#94a3b8',
+                      color: '#ffffff',
+                      fontSize: '10.5px',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      cursor: busyId === rec.id ? 'wait' : 'pointer',
+                    }}
+                  >
+                    {rec.permissions?.show_kpi_cards ? <Eye size={11} /> : <EyeOff size={11} />}
+                    {rec.permissions?.show_kpi_cards ? 'Shown' : 'Hidden'}
+                  </button>
                 </div>
               </div>
 
