@@ -25,12 +25,14 @@ import { useDebounce } from '../hooks/useDebounce';
 import { SavedPrescriptionsLibraryView } from './DashboardPage';
 import {
   addPatientBill,
+  createAppointment,
   createPatient,
   deletePatient,
   deletePatientBill,
   fetchCenterPatients,
   fetchPatientAccount,
   payPatientBill,
+  updateAppointmentStatus,
   updatePatientDetails,
   updatePatientTags,
 } from '../api/client';
@@ -1714,8 +1716,13 @@ function ReceptionNewPatientModal({ clinic, doctors = [], initialPatient, onClos
   const [address, setAddress] = useState(initialPatient?.address || '');
   const [pinCode, setPinCode] = useState(initialPatient?.pin_code || '');
   const [email, setEmail] = useState(initialPatient?.email || '');
-  const [doctorId, setDoctorId] = useState('');
-  const [visitCategory, setVisitCategory] = useState('appointment');
+  const matchedInitialDoc = initialPatient?.latest_appointment?.doctor_name
+    ? doctors.find((d) => d.full_name === initialPatient.latest_appointment.doctor_name)
+    : null;
+  const [doctorId, setDoctorId] = useState(matchedInitialDoc ? String(matchedInitialDoc.id) : '');
+  const [visitCategory, setVisitCategory] = useState(
+    initialPatient?.latest_appointment?.category || 'appointment'
+  );
   const [dpdpConsent, setDpdpConsent] = useState(initialPatient?.dpdp_consent_given ?? true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -1779,6 +1786,43 @@ function ReceptionNewPatientModal({ clinic, doctors = [], initialPatient, onClos
       };
       if (isEdit) {
         const updatedAccount = await updatePatientDetails(initialPatient.id, payload);
+        if (doctorId) {
+          const pickedId = Number(doctorId);
+          const existingAppt = initialPatient?.latest_appointment;
+          const prevDocId = matchedInitialDoc?.id ? Number(matchedInitialDoc.id) : null;
+          if (existingAppt?.id && pickedId !== prevDocId) {
+            await updateAppointmentStatus(existingAppt.id, { doctor_id: pickedId });
+          } else if (!existingAppt?.id) {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const hh = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            const createdAppt = await createAppointment({
+              clinic_id: clinic.id,
+              patient_id: initialPatient.id,
+              full_name: fullName.trim(),
+              phone: phone.trim(),
+              gender,
+              age: age === '' ? 0 : Number(age),
+              age_unit: ageUnit,
+              category: visitCategory,
+              scheduled_date: `${yyyy}-${mm}-${dd}`,
+              scheduled_time: `${hh}:${min}`,
+              purpose:
+                visitCategory === 'tele_consult'
+                  ? 'Online Tele Consultation'
+                  : visitCategory === 'consult'
+                  ? 'Consultation'
+                  : 'Appointment',
+            });
+            const apptId = createdAppt?.appointment?.id || createdAppt?.id;
+            if (apptId) {
+              await updateAppointmentStatus(apptId, { doctor_id: pickedId });
+            }
+          }
+        }
         onUpdated(updatedAccount);
       } else {
         const created = await createPatient(payload);
@@ -2000,43 +2044,43 @@ function ReceptionNewPatientModal({ clinic, doctors = [], initialPatient, onClos
               />
             </div>
 
-            {!isEdit && (
-              <>
-                <div>
-                  <label style={labelStyle}>Assign to Available Doctor</label>
-                  <select
-                    value={doctorId}
-                    onChange={(e) => setDoctorId(e.target.value)}
-                    style={inputStyle}
-                  >
-                    <option value="">-- Register Only (No Doctor Assigned) --</option>
-                    {doctors.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.full_name} {d.department ? `(${d.department})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+            <div>
+              <label style={labelStyle}>
+                {isEdit ? 'Assign / Change Doctor' : 'Assign to Available Doctor'}
+              </label>
+              <select
+                value={doctorId}
+                onChange={(e) => setDoctorId(e.target.value)}
+                style={inputStyle}
+              >
+                <option value="">
+                  {isEdit ? '-- Keep / No Doctor Assigned --' : '-- Register Only (No Doctor Assigned) --'}
+                </option>
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.full_name} {d.department ? `(${d.department})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-                <div>
-                  <label style={labelStyle}>Visit Type</label>
-                  <select
-                    value={visitCategory}
-                    onChange={(e) => setVisitCategory(e.target.value)}
-                    disabled={!doctorId}
-                    style={{
-                      ...inputStyle,
-                      background: doctorId ? '#ffffff' : '#f1f5f9',
-                      color: doctorId ? '#0f172a' : '#94a3b8',
-                    }}
-                  >
-                    <option value="appointment">Appointment</option>
-                    <option value="consult">Consultation</option>
-                    <option value="tele_consult">Tele Consult</option>
-                  </select>
-                </div>
-              </>
-            )}
+            <div>
+              <label style={labelStyle}>Visit Type</label>
+              <select
+                value={visitCategory}
+                onChange={(e) => setVisitCategory(e.target.value)}
+                disabled={!doctorId}
+                style={{
+                  ...inputStyle,
+                  background: doctorId ? '#ffffff' : '#f1f5f9',
+                  color: doctorId ? '#0f172a' : '#94a3b8',
+                }}
+              >
+                <option value="appointment">Appointment</option>
+                <option value="consult">Consultation</option>
+                <option value="tele_consult">Tele Consult</option>
+              </select>
+            </div>
           </div>
 
           <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#475569', cursor: 'pointer' }}>
