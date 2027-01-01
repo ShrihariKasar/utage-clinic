@@ -3716,9 +3716,6 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', paddingTop: '4px' }}>
               <div style={{ fontSize: '12.5px', color: '#334155', fontWeight: 600 }}>
                 Net Payable: <strong style={{ color: '#0f172a' }}>{formatCurrency(netCalc)}</strong>
-                {' • '}
-                Balance Due:{' '}
-                <strong style={{ color: dueCalc > 0 ? '#b45309' : '#059669' }}>{formatCurrency(dueCalc)}</strong>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <button
