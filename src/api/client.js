@@ -178,9 +178,7 @@ export const deletePatient = async (patientId) => {
 };
 
 export const addPatientBill = async (patientId, payload) => {
-  const { data } = await api.post(`/patients/${patientId}/bills/`, payload, {
-    headers: { 'Idempotency-Key': makeIdempotencyKey() },
-  });
+  const { data } = await api.post(`/patients/${patientId}/bills/`, payload);
   return data;
 };
 
@@ -214,9 +212,7 @@ export const fetchCenterPatients = async (clinicId, query = '') => {
 };
 
 export const createPatient = async (payload) => {
-  const { data } = await api.post('/patients/', payload, {
-    headers: { 'Idempotency-Key': makeIdempotencyKey() },
-  });
+  const { data } = await api.post('/patients/', payload);
   return data;
 };
 
@@ -267,9 +263,7 @@ export const fetchEegOrders = async (clinicId) => {
 };
 
 export const createEegOrder = async (payload) => {
-  const { data } = await api.post('/eeg-orders/', payload, {
-    headers: { 'Idempotency-Key': makeIdempotencyKey() },
-  });
+  const { data } = await api.post('/eeg-orders/', payload);
   return data;
 };
 

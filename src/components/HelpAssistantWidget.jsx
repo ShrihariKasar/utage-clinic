@@ -133,7 +133,7 @@ export default function HelpAssistantWidget({ portalKey = 'login', role = 'guest
           position: 'fixed',
           right: 'max(14px, env(safe-area-inset-right))',
           bottom: 'max(14px, env(safe-area-inset-bottom))',
-          zIndex: 9990,
+          zIndex: 50,
           display: 'flex',
           alignItems: 'center',
           gap: '7px',
@@ -227,7 +227,7 @@ export default function HelpAssistantWidget({ portalKey = 'login', role = 'guest
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
-              zIndex: 9991,
+              zIndex: 51,
               boxSizing: 'border-box',
             }}
           >
