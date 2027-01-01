@@ -64,7 +64,13 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const [deletingPatient, setDeletingPatient] = useState(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [billingPatient, setBillingPatient] = useState(null);
+  const [billingMode, setBillingMode] = useState('add'); // 'add' | 'view'
   const [toast, setToast] = useState('');
+
+  const openBillingModal = (pat, mode = 'add') => {
+    setBillingMode(mode);
+    setBillingPatient(pat);
+  };
 
   const showToast = (msg) => {
     setToast(msg);
@@ -150,7 +156,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         : `Patient ${newPatient.full_name} (${newPatient.patient_code}) registered.`
     );
     if (openBillsAfter) {
-      setBillingPatient(newPatient);
+      openBillingModal(newPatient, 'add');
     }
     loadPatients(true);
   };
@@ -675,27 +681,50 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                               </span>
                             </td>
                             <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                              <button
-                                type="button"
-                                onClick={() => setBillingPatient(matchedPatient)}
-                                style={{
-                                  height: '32px',
-                                  padding: '0 11px',
-                                  borderRadius: '8px',
-                                  border: 'none',
-                                  background: '#1f2d52',
-                                  color: '#ffffff',
-                                  fontSize: '12px',
-                                  fontWeight: 700,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '5px',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                <Receipt size={13} />
-                                Add / View Bills
-                              </button>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => openBillingModal(matchedPatient, 'add')}
+                                  style={{
+                                    height: '32px',
+                                    padding: '0 10px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    background: '#059669',
+                                    color: '#ffffff',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <Plus size={13} />
+                                  Add Bill
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openBillingModal(matchedPatient, 'view')}
+                                  style={{
+                                    height: '32px',
+                                    padding: '0 10px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    background: '#1f2d52',
+                                    color: '#ffffff',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <Receipt size={13} />
+                                  View Bills
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
@@ -760,28 +789,52 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                           <strong>{a.category_label}</strong> • {a.status_label}
                           {a.chief_complaint ? ` — ${a.chief_complaint}` : ''}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setBillingPatient(matchedPatient)}
-                          style={{
-                            width: '100%',
-                            height: '34px',
-                            borderRadius: '9px',
-                            border: 'none',
-                            background: '#1f2d52',
-                            color: '#ffffff',
-                            fontSize: '12.5px',
-                            fontWeight: 700,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '6px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <Receipt size={14} />
-                          Add / View Bills
-                        </button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={() => openBillingModal(matchedPatient, 'add')}
+                            style={{
+                              flex: 1,
+                              height: '34px',
+                              borderRadius: '9px',
+                              border: 'none',
+                              background: '#059669',
+                              color: '#ffffff',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '5px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <Plus size={14} />
+                            Add Bill
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openBillingModal(matchedPatient, 'view')}
+                            style={{
+                              flex: 1,
+                              height: '34px',
+                              borderRadius: '9px',
+                              border: 'none',
+                              background: '#1f2d52',
+                              color: '#ffffff',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '5px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <Receipt size={14} />
+                            View Bills
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
@@ -872,10 +925,31 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                               <button
                                 type="button"
-                                onClick={() => setBillingPatient(p)}
+                                onClick={() => openBillingModal(p, 'add')}
                                 style={{
                                   height: '32px',
-                                  padding: '0 11px',
+                                  padding: '0 10px',
+                                  borderRadius: '8px',
+                                  border: 'none',
+                                  background: '#059669',
+                                  color: '#ffffff',
+                                  fontSize: '12px',
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Plus size={13} />
+                                Add Bill
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openBillingModal(p, 'view')}
+                                style={{
+                                  height: '32px',
+                                  padding: '0 10px',
                                   borderRadius: '8px',
                                   border: 'none',
                                   background: '#1f2d52',
@@ -889,7 +963,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                 }}
                               >
                                 <Receipt size={13} />
-                                Add / View Bills
+                                View Bills
                               </button>
                               <button
                                 type="button"
@@ -1011,7 +1085,29 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <button
                           type="button"
-                          onClick={() => setBillingPatient(p)}
+                          onClick={() => openBillingModal(p, 'add')}
+                          style={{
+                            flex: 1,
+                            height: '36px',
+                            borderRadius: '9px',
+                            border: 'none',
+                            background: '#059669',
+                            color: '#ffffff',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '5px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Plus size={14} />
+                          Add Bill
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openBillingModal(p, 'view')}
                           style={{
                             flex: 1,
                             height: '36px',
@@ -1019,17 +1115,17 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             border: 'none',
                             background: '#1f2d52',
                             color: '#ffffff',
-                            fontSize: '12.5px',
+                            fontSize: '12px',
                             fontWeight: 700,
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: '6px',
+                            gap: '5px',
                             cursor: 'pointer',
                           }}
                         >
                           <Receipt size={14} />
-                          Bills ({p.bill_count || 0})
+                          View ({p.bill_count || 0})
                         </button>
                         <button
                           type="button"
@@ -1198,6 +1294,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
       {billingPatient && (
         <PatientBillsModal
           patient={billingPatient}
+          initialMode={billingMode}
           clinic={clinic}
           onClose={() => setBillingPatient(null)}
           onUpdated={handleBillUpdated}
@@ -1674,7 +1771,8 @@ function ReceptionNewPatientModal({ clinic, doctors = [], initialPatient, onClos
   );
 }
 
-function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
+function PatientBillsModal({ patient, initialMode = 'add', clinic, onClose, onUpdated, onToast }) {
+  const [modalMode, setModalMode] = useState(initialMode);
   const [account, setAccount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1704,6 +1802,10 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
       setLoading(false);
     }
   }, [patient.id]);
+
+  useEffect(() => {
+    setModalMode(initialMode);
+  }, [initialMode, patient.id]);
 
   useEffect(() => {
     loadAccount();
@@ -2132,7 +2234,56 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
             </div>
           )}
 
+          {/* Separate Add Bill / View Bills Tabs */}
+          <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px' }}>
+            <button
+              type="button"
+              onClick={() => setModalMode('add')}
+              style={{
+                flex: 1,
+                height: '36px',
+                borderRadius: '9px',
+                border: modalMode === 'add' ? '1px solid #059669' : '1px solid #cbd5e1',
+                background: modalMode === 'add' ? '#059669' : '#ffffff',
+                color: modalMode === 'add' ? '#ffffff' : '#334155',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <Plus size={14} />
+              Add New Bill
+            </button>
+            <button
+              type="button"
+              onClick={() => setModalMode('view')}
+              style={{
+                flex: 1,
+                height: '36px',
+                borderRadius: '9px',
+                border: modalMode === 'view' ? '1px solid #1f2d52' : '1px solid #cbd5e1',
+                background: modalMode === 'view' ? '#1f2d52' : '#ffffff',
+                color: modalMode === 'view' ? '#ffffff' : '#334155',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <Receipt size={14} />
+              View Bills ({bills.length})
+            </button>
+          </div>
+
           {/* Add New Bill Form */}
+          {modalMode === 'add' && (
           <form
             onSubmit={handleAddBill}
             style={{
@@ -2295,8 +2446,10 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
               </button>
             </div>
           </form>
+          )}
 
           {/* Existing Bills List */}
+          {modalMode === 'view' && (
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
               <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f172a' }}>
@@ -2547,6 +2700,7 @@ function PatientBillsModal({ patient, clinic, onClose, onUpdated, onToast }) {
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
 
