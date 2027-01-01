@@ -16,6 +16,14 @@
 
 * {
   box-sizing: border-box;
+  caret-color: transparent;
+}
+
+input,
+textarea,
+[contenteditable="true"],
+[contenteditable=""] {
+  caret-color: auto;
 }
 
 html,
