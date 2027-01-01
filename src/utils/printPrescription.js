@@ -1,17 +1,13 @@
-// Official Utage Child Development Centre A4 Prescription Print Helper
-// Default mode ('official') reproduces docs/prescription.pdf exactly:
-//   - Official extracted Utage header banner (logo + center + Dr Prashant R Utage)
-//   - Shaded patient meta box (UHID, Date, Ref. by, Address)
-//   - Complaints, Diagnosis, classic Rx symbol
-//   - 3-column Medicine / Dose / Freq.-Duration table with italic Timing sub-line
-//   - Advice, Next Visit (with weekday), right-aligned doctor signature
-// Secondary mode ('full') renders the full A4 multi-branch letterhead footer.
+// Official Utage Pre-Printed Letterhead Prescription Print Helper
+// Keeps ONLY the clean prescription.pdf body layout (patient meta box, Complaints,
+// Diagnosis, Rx symbol, 3-column Medicine/Dose/Freq.-Duration table with Timing line,
+// Advice, Next Visit, and Doctor signature) with adjustable blank Top/Bottom space
+// so nothing ever overlaps physical pre-printed letterhead paper.
 
-import rxHeaderImg from '../assets/utage_rx_header.png';
 import rxSymbolImg from '../assets/utage_rx_symbol.png';
 import rxSignatureImg from '../assets/utage_rx_signature.png';
 
-const PREFS_KEY = 'uh_rx_print_prefs_v2';
+const PREFS_KEY = 'uh_rx_print_gaps_v1';
 
 function readPrintPrefs() {
   try {
@@ -85,11 +81,9 @@ function formatDateWithWeekday(dateStr) {
   const parsed = new Date(raw);
   if (Number.isNaN(parsed.getTime())) return raw;
   const dayName = parsed.toLocaleDateString('en-IN', { weekday: 'long' });
-  const formatted = parsed.toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).replace(/ /g, '-');
+  const formatted = parsed
+    .toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    .replace(/ /g, '-');
   return `${formatted} - ${dayName}`;
 }
 
@@ -103,19 +97,20 @@ function formatDisplayDate(dateStr) {
   return raw.replace(/ /g, '-');
 }
 
-export function openUtagePrescriptionPrint({ entry, patient = null, clinic = null, mode = null }) {
+export function openUtagePrescriptionPrint({ entry, patient = null }) {
   const prefs = readPrintPrefs();
-  const initialMode = mode || prefs.mode || 'official'; // 'official' | 'full'
+  const initialTopMm = Number(prefs.topMm) > 0 ? Number(prefs.topMm) : 38;
+  const initialBottomMm = Number(prefs.bottomMm) > 0 ? Number(prefs.bottomMm) : 48;
 
-  const headerUrl = toAbsoluteUrl(rxHeaderImg);
   const symbolUrl = toAbsoluteUrl(rxSymbolImg);
   const signatureUrl = toAbsoluteUrl(rxSignatureImg);
 
   const salutation = patient?.salutation ? `${patient.salutation}.` : '';
   const rawName = String(patient?.full_name || entry?.patient_name || 'Patient').trim();
-  const displayName = salutation && !rawName.toUpperCase().startsWith(patient.salutation.toUpperCase())
-    ? `${salutation}${rawName}`.toUpperCase()
-    : rawName.toUpperCase();
+  const displayName =
+    salutation && !rawName.toUpperCase().startsWith(patient.salutation.toUpperCase())
+      ? `${salutation}${rawName}`.toUpperCase()
+      : rawName.toUpperCase();
 
   const ageGender = formatShortAgeGender(patient, entry);
   const phone = String(patient?.phone || entry?.patient_phone || '').trim();
@@ -141,7 +136,7 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
     String(m?.medicine || '').trim()
   );
 
-  const officialMedRows = meds.length
+  const medRows = meds.length
     ? meds
         .map((m, idx) => {
           const typePrefix = m.type ? `${String(m.type).trim()} ` : '';
@@ -164,8 +159,6 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
         .join('')
     : '<tr><td colspan="4" style="padding:14px;color:#64748b;text-align:center;">No medicines prescribed</td></tr>';
 
-  const centerSubLabel = escapeHtml(clinic?.city || '');
-
   const html = `<!doctype html>
 <html>
 <head>
@@ -181,7 +174,7 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       margin: 0;
       padding: 0;
       font-family: Arial, Helvetica, sans-serif;
-      color: #111827;
+      color: #000000;
       background: #e2e8f0;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
@@ -206,32 +199,42 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
     .toolbar-group {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       flex-wrap: wrap;
     }
-    .t-btn {
-      border: 1px solid #475569;
+    .gap-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       background: #1e293b;
-      color: #e2e8f0;
-      padding: 6px 12px;
+      border: 1px solid #475569;
       border-radius: 7px;
+      padding: 3px 8px;
       font-size: 12px;
+      font-weight: 600;
+    }
+    .gap-pill button {
+      border: none;
+      background: #334155;
+      color: #fff;
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .t-btn-print {
+      border: none;
+      background: #2563eb;
+      color: #ffffff;
+      padding: 7px 18px;
+      border-radius: 7px;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
     }
-    .t-btn.active {
-      background: #059669;
-      border-color: #10b981;
-      color: #ffffff;
-    }
-    .t-btn.primary {
-      background: #2563eb;
-      border-color: #3b82f6;
-      color: #ffffff;
-      padding: 6px 16px;
-    }
 
-    /* A4 Sheet */
+    /* A4 Sheet with blank space reserved for pre-printed letterhead paper */
     .sheet {
       position: relative;
       width: 210mm;
@@ -239,27 +242,40 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       margin: 14px auto 28px;
       background: #ffffff;
       box-shadow: 0 12px 38px rgba(15, 23, 42, 0.2);
-      overflow: hidden;
+      padding-top: var(--top-mm, 38mm);
+      padding-bottom: var(--bottom-mm, 48mm);
+      padding-left: 14mm;
+      padding-right: 14mm;
       display: flex;
       flex-direction: column;
     }
 
-    /* MODE TOGGLE VISIBILITY */
-    .sheet.mode-official .full-only { display: none !important; }
-    .sheet.mode-full .official-only { display: none !important; }
-
-    /* ========== OFFICIAL prescription.pdf FORMAT ========== */
-    .off-wrap {
-      padding: 10mm 14mm 10mm;
+    /* Faint screen-only guide lines showing reserved letterhead space */
+    .header-guide,
+    .footer-guide {
+      position: absolute;
+      left: 0;
+      right: 0;
       display: flex;
-      flex-direction: column;
-      flex: 1;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: #94a3b8;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      text-transform: uppercase;
     }
-    .off-header-img {
-      width: 100%;
-      height: auto;
-      display: block;
-      margin-bottom: 2mm;
+    .header-guide {
+      top: 0;
+      height: var(--top-mm, 38mm);
+      border-bottom: 1px dashed #cbd5e1;
+      background: rgba(248, 250, 252, 0.7);
+    }
+    .footer-guide {
+      bottom: 0;
+      height: var(--bottom-mm, 48mm);
+      border-top: 1px dashed #cbd5e1;
+      background: rgba(248, 250, 252, 0.7);
     }
 
     .meta-box {
@@ -363,290 +379,114 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
       justify-content: flex-end;
     }
     .sig-box {
-      text-align: center;
-      min-width: 170px;
+      text-align: left;
+      min-width: 240px;
+      line-height: 1.32;
     }
     .sig-img {
       height: 52px;
       width: auto;
       display: block;
-      margin: 0 auto 2px;
+      margin: 0 0 2px;
     }
     .sig-name {
-      font-size: 10.5pt;
+      font-size: 11pt;
       font-weight: 700;
-      color: #000000;
+      color: #2563a8;
       margin-top: 2px;
     }
-
-    .off-footer {
-      margin-top: auto;
-      padding-top: 10px;
-      text-align: center;
-      font-size: 8pt;
-      color: #475569;
-      border-top: 0.5px solid #e2e8f0;
-    }
-
-    /* ========== FULL A4 BRANCH LETTERHEAD MODE ========== */
-    .lh-header {
-      padding: 7mm 12mm 3mm;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      border-bottom: 1.5px solid #cbd5e1;
-      position: relative;
-      z-index: 2;
-    }
-    .lh-left {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      width: 44mm;
-    }
-    .lh-tagline {
-      font-family: Georgia, 'Times New Roman', serif;
-      font-style: italic;
-      font-size: 8.5pt;
-      color: #334155;
-      line-height: 1.15;
-      text-align: center;
-    }
-    .lh-since { font-size: 6.5pt; color: #64748b; }
-    .lh-right { text-align: right; flex: 1; }
-    .lh-brand {
-      font-family: Georgia, 'Times New Roman', serif;
-      font-size: 32pt;
-      font-weight: 700;
-      color: #8b2e26;
-      letter-spacing: 0.06em;
-      line-height: 0.92;
-      margin: 0;
-    }
-    .lh-sub {
-      font-family: Georgia, 'Times New Roman', serif;
-      font-size: 11.5pt;
-      font-weight: 700;
-      color: #1f4f82;
-      letter-spacing: 0.05em;
+    .sig-creds {
+      font-size: 8.2pt;
+      color: #374151;
       margin-top: 2px;
-    }
-    .lh-watermark {
-      position: absolute;
-      left: 50%;
-      top: 52%;
-      transform: translate(-50%, -50%);
-      width: 115mm;
-      opacity: 0.14;
-      pointer-events: none;
-      z-index: 0;
-    }
-    .full-body {
-      position: relative;
-      z-index: 2;
-      padding: 6mm 14mm 4mm;
-      flex: 1;
-    }
-    .lh-footer {
-      position: relative;
-      z-index: 2;
-      padding: 3mm 10mm 6mm;
-      margin-top: auto;
-      font-size: 6.7pt;
-      color: #1f2937;
-    }
-    .branch-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 4px 10px;
-      border-top: 0.8px solid #cbd5e1;
-      padding-top: 4px;
-      margin-bottom: 5px;
-    }
-    .br-item { border-left: 1px solid #94a3b8; padding-left: 5px; line-height: 1.3; }
-    .br-item:first-child, .br-item:nth-child(5) { border-left: none; padding-left: 0; }
-    .br-title { font-weight: 700; color: #1f4f82; font-size: 6.8pt; text-transform: uppercase; }
-    .addr-strip {
-      border-top: 1.6px solid #c2410c;
-      padding-top: 4px;
-      display: grid;
-      grid-template-columns: 1.15fr 1fr;
-      gap: 10px;
-      font-size: 7pt;
       line-height: 1.32;
     }
-    .addr-col + .addr-col { border-left: 1px solid #c2410c; padding-left: 8px; }
-    .addr-city { font-weight: 800; color: #1f4f82; }
 
     @media print {
       html, body { background: #ffffff; }
-      .no-print { display: none !important; }
-      .sheet { margin: 0; box-shadow: none; width: 210mm; height: 297mm; }
+      .no-print,
+      .header-guide,
+      .footer-guide { display: none !important; }
+      .sheet {
+        margin: 0;
+        box-shadow: none;
+        width: 210mm;
+        height: 297mm;
+      }
     }
   </style>
 </head>
 <body>
   <div class="no-print">
     <div class="toolbar-group">
-      <strong style="margin-right:4px;">Print Format:</strong>
-      <button id="btnOff" type="button" class="t-btn">Official Prescription (PDF Format)</button>
-      <button id="btnFull" type="button" class="t-btn">Full Letterhead (All Branches)</button>
+      <strong>Letterhead Margins (screen guide only, never printed):</strong>
+      <span class="gap-pill">
+        Header Space: <button type="button" id="topMinus">−</button>
+        <span id="topVal">${initialTopMm}mm</span>
+        <button type="button" id="topPlus">+</button>
+      </span>
+      <span class="gap-pill">
+        Footer Space: <button type="button" id="botMinus">−</button>
+        <span id="botVal">${initialBottomMm}mm</span>
+        <button type="button" id="botPlus">+</button>
+      </span>
     </div>
     <div class="toolbar-group">
-      <button type="button" class="t-btn primary" onclick="window.print()">Print Now</button>
+      <button type="button" class="t-btn-print" onclick="window.print()">Print Now</button>
     </div>
   </div>
 
-  <div id="sheet" class="sheet mode-${initialMode}">
-    <!-- ===== OFFICIAL prescription.pdf FORMAT ===== -->
-    <div class="off-wrap official-only">
-      <img src="${headerUrl}" alt="Utage child Development Centre" class="off-header-img" />
+  <div id="sheet" class="sheet" style="--top-mm:${initialTopMm}mm; --bottom-mm:${initialBottomMm}mm;">
+    <div class="header-guide">Reserved Blank Space for Pre-Printed Header (${initialTopMm}mm)</div>
+    <div class="footer-guide">Reserved Blank Space for Pre-Printed Footer (${initialBottomMm}mm)</div>
 
-      <div class="meta-box">
-        <table>
-          <tr>
-            <td class="lbl">${escapeHtml(uhid)}</td>
-            <td class="sep">:</td>
-            <td class="val val-bold">${escapeHtml(displayName)}${ageGender ? ` ${escapeHtml(ageGender)}` : ''}${phone ? ` - ${escapeHtml(phone)}` : ''}</td>
-          </tr>
-          <tr>
-            <td class="lbl">Date</td>
-            <td class="sep">:</td>
-            <td class="val val-bold">${escapeHtml(dateStr)}</td>
-          </tr>
-          ${refBy ? `<tr><td class="lbl">Ref. by</td><td class="sep">:</td><td class="val">${escapeHtml(refBy.toUpperCase())}</td></tr>` : ''}
-          ${address ? `<tr><td class="lbl">Address</td><td class="sep">:</td><td class="val">${escapeHtml(address.toUpperCase())}</td></tr>` : ''}
-        </table>
-      </div>
-
-      ${complaints.length ? `<div class="off-clin"><strong>Complaints:</strong> ${escapeHtml(complaints.join(', ').toUpperCase())}</div>` : ''}
-      ${diagnosis.length ? `<div class="off-clin"><strong>Diagnosis:</strong> ${escapeHtml(diagnosis.join(', ').toUpperCase())}</div>` : ''}
-
-      <div class="rx-sym-wrap">
-        <img src="${symbolUrl}" alt="Rx" class="rx-sym-img" />
-      </div>
-
-      <table class="off-rx-table">
-        <thead>
-          <tr>
-            <th class="c-idx"></th>
-            <th class="c-med">Medicine</th>
-            <th class="c-dose">Dose</th>
-            <th class="c-freq">Freq. - Duration</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${officialMedRows}
-        </tbody>
+    <div class="meta-box">
+      <table>
+        <tr>
+          <td class="lbl">${escapeHtml(uhid)}</td>
+          <td class="sep">:</td>
+          <td class="val val-bold">${escapeHtml(displayName)}${ageGender ? ` ${escapeHtml(ageGender)}` : ''}${phone ? ` - ${escapeHtml(phone)}` : ''}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Date</td>
+          <td class="sep">:</td>
+          <td class="val val-bold">${escapeHtml(dateStr)}</td>
+        </tr>
+        ${refBy ? `<tr><td class="lbl">Ref. by</td><td class="sep">:</td><td class="val">${escapeHtml(refBy.toUpperCase())}</td></tr>` : ''}
+        ${address ? `<tr><td class="lbl">Address</td><td class="sep">:</td><td class="val">${escapeHtml(address.toUpperCase())}</td></tr>` : ''}
       </table>
-
-      ${tests.length ? `<div class="off-advice"><strong>Tests Requested:</strong> ${escapeHtml(tests.join(', '))}</div>` : ''}
-      ${advice ? `<div class="off-advice"><strong>Advice:</strong> ${escapeHtml(advice).replace(/\n/g, '<br/>')}</div>` : ''}
-      ${nextVisitDisplay ? `<div class="off-advice" style="margin-top:6px;"><strong>Next Visit :</strong> ${escapeHtml(nextVisitDisplay)}</div>` : ''}
-
-      <div class="sig-row">
-        <div class="sig-box">
-          ${isPrashant ? `<img src="${signatureUrl}" alt="Signature" class="sig-img" />` : '<div style="height:40px;"></div>'}
-          <div class="sig-name">${escapeHtml(doctorLabel)}</div>
-        </div>
-      </div>
-
-      <div class="off-footer">
-        Powered by KindleCare EMR • ${escapeHtml(clinic?.name || 'Utage child Development Centre')}
-      </div>
     </div>
 
-    <!-- ===== FULL BRANCH LETTERHEAD MODE ===== -->
-    <div class="lh-header full-only">
-      <div class="lh-left">
-        <svg width="58" height="58" viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="54" fill="#ffffff" stroke="#1e293b" stroke-width="2.5"/>
-          <circle cx="60" cy="60" r="39" fill="#fef3c7" stroke="#94a3b8" stroke-width="1"/>
-          <circle cx="60" cy="44" r="9" fill="#d97706"/>
-          <path d="M36 42 Q60 66 84 42 Q71 64 68 88 L52 88 Q49 64 36 42 Z" fill="#1f4f82"/>
-          <path d="M40 46 Q60 62 80 46" fill="none" stroke="#c2410c" stroke-width="3" stroke-linecap="round"/>
-          <text x="60" y="109" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1f2937" letter-spacing="0.6">UTAGE</text>
-        </svg>
-        <div class="lh-tagline">Where Hope Turns Into Happiness</div>
-        <div class="lh-since">Since 2010${centerSubLabel ? ` • ${centerSubLabel}` : ''}</div>
-      </div>
-      <div class="lh-right">
-        <h1 class="lh-brand">UTAGE</h1>
-        <div class="lh-sub">CHILD DEVELOPMENT CENTER</div>
-      </div>
+    ${complaints.length ? `<div class="off-clin"><strong>Complaints:</strong> ${escapeHtml(complaints.join(', ').toUpperCase())}</div>` : ''}
+    ${diagnosis.length ? `<div class="off-clin"><strong>Diagnosis:</strong> ${escapeHtml(diagnosis.join(', ').toUpperCase())}</div>` : ''}
+
+    <div class="rx-sym-wrap">
+      <img src="${symbolUrl}" alt="Rx" class="rx-sym-img" />
     </div>
 
-    <svg class="lh-watermark full-only" viewBox="0 0 220 260" aria-hidden="true">
-      <g fill="#d97706" opacity="0.55">
-        <circle cx="110" cy="42" r="22"/>
-        <path d="M110 8 L114 20 L106 20 Z M110 76 L114 64 L106 64 Z M76 42 L88 46 L88 38 Z M144 42 L132 46 L132 38 Z M86 18 L96 26 L90 32 Z M134 18 L124 26 L130 32 Z M86 66 L96 58 L90 52 Z M134 66 L124 58 L130 52 Z"/>
-      </g>
-      <circle cx="110" cy="96" r="18" fill="#1f4f82"/>
-      <path d="M35 80 Q110 155 185 80 Q145 148 136 245 L118 245 Q115 190 110 175 Q105 190 102 245 L84 245 Q75 148 35 80 Z" fill="#1f4f82"/>
-      <path d="M62 110 Q110 148 158 110" fill="none" stroke="#c2410c" stroke-width="6" stroke-linecap="round"/>
-    </svg>
+    <table class="off-rx-table">
+      <thead>
+        <tr>
+          <th class="c-idx"></th>
+          <th class="c-med">Medicine</th>
+          <th class="c-dose">Dose</th>
+          <th class="c-freq">Freq. - Duration</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${medRows}
+      </tbody>
+    </table>
 
-    <div class="full-body full-only">
-      <div class="meta-box">
-        <table>
-          <tr>
-            <td class="lbl">${escapeHtml(uhid)}</td>
-            <td class="sep">:</td>
-            <td class="val val-bold">${escapeHtml(displayName)}${ageGender ? ` ${escapeHtml(ageGender)}` : ''}${phone ? ` - ${escapeHtml(phone)}` : ''}</td>
-          </tr>
-          <tr>
-            <td class="lbl">Date</td>
-            <td class="sep">:</td>
-            <td class="val val-bold">${escapeHtml(dateStr)}</td>
-          </tr>
-          ${refBy ? `<tr><td class="lbl">Ref. by</td><td class="sep">:</td><td class="val">${escapeHtml(refBy.toUpperCase())}</td></tr>` : ''}
-          ${address ? `<tr><td class="lbl">Address</td><td class="sep">:</td><td class="val">${escapeHtml(address.toUpperCase())}</td></tr>` : ''}
-        </table>
-      </div>
-      ${complaints.length ? `<div class="off-clin"><strong>Complaints:</strong> ${escapeHtml(complaints.join(', ').toUpperCase())}</div>` : ''}
-      ${diagnosis.length ? `<div class="off-clin"><strong>Diagnosis:</strong> ${escapeHtml(diagnosis.join(', ').toUpperCase())}</div>` : ''}
-      <div class="rx-sym-wrap"><img src="${symbolUrl}" alt="Rx" class="rx-sym-img" /></div>
-      <table class="off-rx-table">
-        <thead>
-          <tr><th class="c-idx"></th><th class="c-med">Medicine</th><th class="c-dose">Dose</th><th class="c-freq">Freq. - Duration</th></tr>
-        </thead>
-        <tbody>${officialMedRows}</tbody>
-      </table>
-      ${tests.length ? `<div class="off-advice"><strong>Tests Requested:</strong> ${escapeHtml(tests.join(', '))}</div>` : ''}
-      ${advice ? `<div class="off-advice"><strong>Advice:</strong> ${escapeHtml(advice).replace(/\n/g, '<br/>')}</div>` : ''}
-      ${nextVisitDisplay ? `<div class="off-advice" style="margin-top:6px;"><strong>Next Visit :</strong> ${escapeHtml(nextVisitDisplay)}</div>` : ''}
-      <div class="sig-row">
-        <div class="sig-box">
-          ${isPrashant ? `<img src="${signatureUrl}" alt="Signature" class="sig-img" />` : '<div style="height:40px;"></div>'}
-          <div class="sig-name">${escapeHtml(doctorLabel)}</div>
-        </div>
-      </div>
-    </div>
+    ${tests.length ? `<div class="off-advice"><strong>Tests Requested:</strong> ${escapeHtml(tests.join(', '))}</div>` : ''}
+    ${advice ? `<div class="off-advice"><strong>Advice:</strong> ${escapeHtml(advice).replace(/\n/g, '<br/>')}</div>` : ''}
+    ${nextVisitDisplay ? `<div class="off-advice" style="margin-top:6px;"><strong>Next Visit :</strong> ${escapeHtml(nextVisitDisplay)}</div>` : ''}
 
-    <div class="lh-footer full-only">
-      <div class="branch-grid">
-        <div class="br-item"><div class="br-title">NANDED</div><div>02462-233666, +91 8888090333, +91 75882 10011</div></div>
-        <div class="br-item"><div class="br-title">BIDAR</div><div>+91 84822-20039, +91 98807 23009</div></div>
-        <div class="br-item"><div class="br-title">ZAHEERABAD</div><div>+91 84512 80009</div></div>
-        <div class="br-item"><div class="br-title">LATUR</div><div>+91 75882 10011</div></div>
-        <div class="br-item"><div class="br-title">VIDYA NAGAR</div><div>+91 89194 01583, +91 99850 75523</div></div>
-        <div class="br-item"><div class="br-title">AMEERPET</div><div>040-48579220, +91 89194 01583</div></div>
-        <div class="br-item"><div class="br-title">SUCHITRA 'X' ROAD</div><div>+91 89194 01583</div></div>
-        <div class="br-item"><div class="br-title">SANTOSH NAGAR</div><div>+91 89194 01583, +91 91606 07685</div></div>
-      </div>
-      <div style="text-align:center;font-size:6.6pt;color:#1f2937;margin-bottom:4px;">
-        <strong style="color:#1f4f82;">KUKATPALLY:</strong> 040-29394940, +91 8919401583, +91 9885141456, +91 7675014940
-      </div>
-      <div class="addr-strip">
-        <div class="addr-col">
-          <span class="addr-city">HYDERABAD :</span> # 102, 1st Floor, Gurupartha Estate, Near YMCA, Opp. Indian Oil Petrol Pump, Narayanaguda, Hyderabad, Telangana.<br/>
-          <strong>For Appointment Call :</strong> 040-66884888, +91 90300 71038 / 39
-        </div>
-        <div class="addr-col">
-          <span class="addr-city">MEHDIPATNAM :</span> # 12-2-784, Beside Lane Mughal Height, Mehdipatnam, Hyderabad.
-        </div>
+    <div class="sig-row">
+      <div class="sig-box">
+        ${isPrashant ? `<img src="${signatureUrl}" alt="Signature" class="sig-img" />` : '<div style="height:40px;"></div>'}
+        <div class="sig-name">${escapeHtml(doctorLabel)}</div>
+        ${isPrashant ? `<div class="sig-creds">MBBS, DNB (Pediatric), PGDMCH,<br/>Fellowship in Pediatric &amp; Adolescent Neurology &amp; Epilepsy<br/>( Wadia Hospital, Mumbai)<br/>Email: prashant.utage1@gmail.com<br/>Reg No.APMC 77825</div>` : ''}
       </div>
     </div>
   </div>
@@ -654,18 +494,27 @@ export function openUtagePrescriptionPrint({ entry, patient = null, clinic = nul
   <script>
     (function () {
       var prefsKey = ${JSON.stringify(PREFS_KEY)};
-      var state = { mode: ${JSON.stringify(initialMode)} };
+      var state = { topMm: ${initialTopMm}, bottomMm: ${initialBottomMm} };
       var sheet = document.getElementById('sheet');
-      var btnOff = document.getElementById('btnOff');
-      var btnFull = document.getElementById('btnFull');
+      var topVal = document.getElementById('topVal');
+      var botVal = document.getElementById('botVal');
+      var hGuide = document.querySelector('.header-guide');
+      var fGuide = document.querySelector('.footer-guide');
+
       function apply() {
-        sheet.className = 'sheet mode-' + state.mode;
-        btnOff.className = 't-btn' + (state.mode === 'official' ? ' active' : '');
-        btnFull.className = 't-btn' + (state.mode === 'full' ? ' active' : '');
+        sheet.style.setProperty('--top-mm', state.topMm + 'mm');
+        sheet.style.setProperty('--bottom-mm', state.bottomMm + 'mm');
+        topVal.textContent = state.topMm + 'mm';
+        botVal.textContent = state.bottomMm + 'mm';
+        hGuide.textContent = 'Reserved Blank Space for Pre-Printed Header (' + state.topMm + 'mm)';
+        fGuide.textContent = 'Reserved Blank Space for Pre-Printed Footer (' + state.bottomMm + 'mm)';
         try { localStorage.setItem(prefsKey, JSON.stringify(state)); } catch (e) {}
       }
-      btnOff.onclick = function () { state.mode = 'official'; apply(); };
-      btnFull.onclick = function () { state.mode = 'full'; apply(); };
+
+      document.getElementById('topMinus').onclick = function () { state.topMm = Math.max(5, state.topMm - 2); apply(); };
+      document.getElementById('topPlus').onclick = function () { state.topMm = Math.min(80, state.topMm + 2); apply(); };
+      document.getElementById('botMinus').onclick = function () { state.bottomMm = Math.max(5, state.bottomMm - 2); apply(); };
+      document.getElementById('botPlus').onclick = function () { state.bottomMm = Math.min(80, state.bottomMm + 2); apply(); };
       apply();
     })();
   </script>
