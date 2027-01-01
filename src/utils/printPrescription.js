@@ -250,34 +250,6 @@ export function openUtagePrescriptionPrint({ entry, patient = null }) {
       flex-direction: column;
     }
 
-    /* Faint screen-only guide lines showing reserved letterhead space */
-    .header-guide,
-    .footer-guide {
-      position: absolute;
-      left: 0;
-      right: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      color: #94a3b8;
-      letter-spacing: 0.04em;
-      pointer-events: none;
-      text-transform: uppercase;
-    }
-    .header-guide {
-      top: 0;
-      height: var(--top-mm, 38mm);
-      border-bottom: 1px dashed #cbd5e1;
-      background: rgba(248, 250, 252, 0.7);
-    }
-    .footer-guide {
-      bottom: 0;
-      height: var(--bottom-mm, 48mm);
-      border-top: 1px dashed #cbd5e1;
-      background: rgba(248, 250, 252, 0.7);
-    }
-
     .meta-box {
       background: #efefef;
       border-bottom: 1.4px solid #7f8c8d;
@@ -404,9 +376,7 @@ export function openUtagePrescriptionPrint({ entry, patient = null }) {
 
     @media print {
       html, body { background: #ffffff; }
-      .no-print,
-      .header-guide,
-      .footer-guide { display: none !important; }
+      .no-print { display: none !important; }
       .sheet {
         margin: 0;
         box-shadow: none;
@@ -437,9 +407,6 @@ export function openUtagePrescriptionPrint({ entry, patient = null }) {
   </div>
 
   <div id="sheet" class="sheet" style="--top-mm:${initialTopMm}mm; --bottom-mm:${initialBottomMm}mm;">
-    <div class="header-guide">Reserved Blank Space for Pre-Printed Header (${initialTopMm}mm)</div>
-    <div class="footer-guide">Reserved Blank Space for Pre-Printed Footer (${initialBottomMm}mm)</div>
-
     <div class="meta-box">
       <table>
         <tr>
@@ -498,16 +465,12 @@ export function openUtagePrescriptionPrint({ entry, patient = null }) {
       var sheet = document.getElementById('sheet');
       var topVal = document.getElementById('topVal');
       var botVal = document.getElementById('botVal');
-      var hGuide = document.querySelector('.header-guide');
-      var fGuide = document.querySelector('.footer-guide');
 
       function apply() {
         sheet.style.setProperty('--top-mm', state.topMm + 'mm');
         sheet.style.setProperty('--bottom-mm', state.bottomMm + 'mm');
         topVal.textContent = state.topMm + 'mm';
         botVal.textContent = state.bottomMm + 'mm';
-        hGuide.textContent = 'Reserved Blank Space for Pre-Printed Header (' + state.topMm + 'mm)';
-        fGuide.textContent = 'Reserved Blank Space for Pre-Printed Footer (' + state.bottomMm + 'mm)';
         try { localStorage.setItem(prefsKey, JSON.stringify(state)); } catch (e) {}
       }
 
