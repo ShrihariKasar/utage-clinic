@@ -96,18 +96,6 @@ const withFollowupDiscountTag = (tags, amount) => {
   return base;
 };
 
-const SERVICE_PRESETS = [
-  { name: 'Neuro Consultation', price: 900 },
-  { name: 'Speech Therapy', price: 650 },
-  { name: 'Occupational Therapy', price: 700 },
-  { name: 'Behaviour Modification Therapy', price: 850 },
-  { name: 'ASD Developmental Assessment', price: 1500 },
-  { name: 'Physiotherapy Session', price: 600 },
-  { name: 'Early Intervention Session', price: 750 },
-  { name: 'Auditory (OAE) Screening', price: 500 },
-  { name: 'Developmental Follow-up', price: 500 },
-];
-
 const formatCurrency = (val) => {
   const n = Number(val || 0);
   return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
@@ -2798,15 +2786,40 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   const [error, setError] = useState('');
   const [rxSuggestions] = useState(() => getClinicalSuggestions());
 
-  const [serviceName, setServiceName] = useState(SERVICE_PRESETS[0].name);
+  const quickServicesKey = `uh_saved_quick_services_${clinic?.id || 'default'}`;
+  const loadQuickServices = () => {
+    try {
+      const raw = localStorage.getItem(quickServicesKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+  const [savedQuickServices, setSavedQuickServices] = useState(() => loadQuickServices());
+  const [addingQuickService, setAddingQuickService] = useState(false);
+  const [newQuickName, setNewQuickName] = useState('');
+  const [newQuickPrice, setNewQuickPrice] = useState('');
+
+  const [serviceName, setServiceName] = useState(() => {
+    const list = loadQuickServices();
+    return list[0]?.name || '__custom__';
+  });
   const [customService, setCustomService] = useState('');
-  const [unitPrice, setUnitPrice] = useState(String(SERVICE_PRESETS[0].price));
+  const [unitPrice, setUnitPrice] = useState(() => {
+    const list = loadQuickServices();
+    return list[0]?.price !== undefined ? String(list[0].price) : '';
+  });
   const [discount, setDiscount] = useState(() => String(getFollowupDiscountFromTags(patient?.tags)));
   const [savedFollowupDiscount, setSavedFollowupDiscount] = useState(() => getFollowupDiscountFromTags(patient?.tags));
   const [applyOngoingFollowup, setApplyOngoingFollowup] = useState(() => getFollowupDiscountFromTags(patient?.tags) > 0);
-  const [paidAmount, setPaidAmount] = useState(() =>
-    String(Math.max(0, SERVICE_PRESETS[0].price - getFollowupDiscountFromTags(patient?.tags)))
-  );
+  const [paidAmount, setPaidAmount] = useState(() => {
+    const list = loadQuickServices();
+    const basePrice = Number(list[0]?.price || 0);
+    return basePrice > 0
+      ? String(Math.max(0, basePrice - getFollowupDiscountFromTags(patient?.tags)))
+      : '';
+  });
   const readRecPrefs = () => {
     try {
       const raw = localStorage.getItem('uh_reception_prefs_v1');
@@ -2824,21 +2837,6 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   };
   const [paymentMode, setPaymentMode] = useState(() => readRecPrefs().paymentMode || 'Cash');
   const [notes, setNotes] = useState('');
-
-  const quickServicesKey = `uh_saved_quick_services_${clinic?.id || 'default'}`;
-  const loadQuickServices = () => {
-    try {
-      const raw = localStorage.getItem(quickServicesKey);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  };
-  const [savedQuickServices, setSavedQuickServices] = useState(() => loadQuickServices());
-  const [addingQuickService, setAddingQuickService] = useState(false);
-  const [newQuickName, setNewQuickName] = useState('');
-  const [newQuickPrice, setNewQuickPrice] = useState('');
 
   const persistQuickServices = (next) => {
     setSavedQuickServices(next);
@@ -2897,8 +2895,8 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
       if (disc > 0) {
         setDiscount(String(disc));
         setApplyOngoingFollowup(true);
-        const curPrice = SERVICE_PRESETS.find((s) => s.name === serviceName)?.price ?? Number(unitPrice || 0);
-        setPaidAmount(String(Math.max(0, curPrice - disc)));
+        const curPrice = savedQuickServices.find((s) => s.name === serviceName)?.price ?? Number(unitPrice || 0);
+        setPaidAmount(curPrice > 0 ? String(Math.max(0, curPrice - disc)) : '');
       }
     } catch (err) {
       setError(err?.response?.data?.detail || 'Failed to load patient bills.');
@@ -2917,12 +2915,16 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
 
   const handlePresetChange = (val) => {
     setServiceName(val);
-    const preset = SERVICE_PRESETS.find((s) => s.name === val);
+    const preset = savedQuickServices.find((s) => s.name === val);
     if (preset) {
       const keepDisc = savedFollowupDiscount > 0 ? savedFollowupDiscount : Number(discount || 0);
       setUnitPrice(String(preset.price));
       setDiscount(String(savedFollowupDiscount > 0 ? savedFollowupDiscount : 0));
       setPaidAmount(String(Math.max(0, preset.price - (savedFollowupDiscount > 0 ? keepDisc : 0))));
+    } else if (val === '__custom__') {
+      setCustomService('');
+      setUnitPrice('');
+      setPaidAmount('');
     }
   };
 
@@ -3019,11 +3021,16 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
 
       // Reset Add New Bill form cleanly while preserving remembered payment mode & active ongoing follow-up discount
       const nextFollowupDisc = applyOngoingFollowup ? discAmt : 0;
-      setServiceName(SERVICE_PRESETS[0].name);
+      const firstSaved = savedQuickServices[0];
+      setServiceName(firstSaved?.name || '__custom__');
       setCustomService('');
-      setUnitPrice(String(SERVICE_PRESETS[0].price));
+      setUnitPrice(firstSaved?.price !== undefined ? String(firstSaved.price) : '');
       setDiscount(String(nextFollowupDisc));
-      setPaidAmount(String(Math.max(0, SERVICE_PRESETS[0].price - nextFollowupDisc)));
+      setPaidAmount(
+        firstSaved?.price !== undefined
+          ? String(Math.max(0, Number(firstSaved.price || 0) - nextFollowupDisc))
+          : ''
+      );
       setNotes('');
       onToast(
         nextFollowupDisc > 0
@@ -3602,12 +3609,14 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                   onChange={(e) => handlePresetChange(e.target.value)}
                   style={inputStyle}
                 >
-                  {SERVICE_PRESETS.map((s) => (
+                  {savedQuickServices.map((s) => (
                     <option key={s.name} value={s.name}>
                       {s.name} (₹{s.price})
                     </option>
                   ))}
-                  <option value="__custom__">Custom Service...</option>
+                  <option value="__custom__">
+                    {savedQuickServices.length === 0 ? '+ Add / Enter Service...' : 'Custom Service...'}
+                  </option>
                 </select>
               </div>
 
