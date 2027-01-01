@@ -69,6 +69,9 @@ export default function DoctorsManagementView({
       specialization: doc.specialization || '',
       notes: doc.notes || '',
       clinic_id: doc.clinic?.id ? String(doc.clinic.id) : '',
+      initial_clinic_id: doc.clinic?.id ? String(doc.clinic.id) : '',
+      clinic_count: doc.clinic_count || 1,
+      role: doc.role || 'doctor',
       is_active: doc.is_active !== false,
       password: '',
       permissions: {
@@ -99,7 +102,13 @@ export default function DoctorsManagementView({
         is_active: editingDoc.is_active,
         permissions: editingDoc.permissions,
       };
-      if (canChangeCenter && editingDoc.clinic_id) {
+      if (
+        canChangeCenter &&
+        editingDoc.clinic_id &&
+        editingDoc.clinic_id !== editingDoc.initial_clinic_id &&
+        editingDoc.role !== 'super_admin' &&
+        (editingDoc.clinic_count || 1) <= 1
+      ) {
         payload.clinic_id = Number(editingDoc.clinic_id);
       }
       if (editingDoc.password.trim()) {
@@ -322,7 +331,12 @@ export default function DoctorsManagementView({
                   <div style={{ fontSize: '12px', color: '#334155', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '2px', minWidth: 0, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
                     <div><strong>Department:</strong> {doc.department || 'Child Development'}</div>
                     <div><strong>Speciality:</strong> {doc.specialization || 'Pediatric Specialist'}</div>
-                    <div><strong>Center:</strong> {doc.clinic?.name || 'Unassigned'}</div>
+                    <div>
+                      <strong>Center:</strong>{' '}
+                      {doc.clinic_count > 1
+                        ? `All Centers (${doc.clinic_count})`
+                        : doc.clinic?.name || 'Unassigned'}
+                    </div>
                     {(doc.phone || doc.email) && (
                       <div style={{ color: '#64748b', fontSize: '11.5px', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
                         {[doc.phone, doc.email].filter(Boolean).join(' • ')}

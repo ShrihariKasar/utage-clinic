@@ -7,6 +7,7 @@ import DashboardPage from './components/DashboardPage';
 import SuperAdminDashboard from './components/SuperAdminDashboard';
 import ReceptionistDashboard from './components/ReceptionistDashboard';
 import EegTechnicianDashboard from './components/EegTechnicianDashboard';
+import HelpAssistantWidget from './components/HelpAssistantWidget';
 
 function safeParseStorage(key) {
   try {
@@ -36,14 +37,12 @@ export default function App() {
       .then((me) => {
         setUser(me);
         localStorage.setItem('uh_user', JSON.stringify(me));
-        if (
+        const isSingleCenterRole =
           (me.role === 'center_admin' ||
-            me.role === 'doctor' ||
             me.role === 'receptionist' ||
-            me.role === 'therapist' ||
-            me.role === 'eeg_technician') &&
-          me.assigned_clinic
-        ) {
+            me.role === 'eeg_technician' ||
+            ((me.role === 'doctor' || me.role === 'therapist') && (me.clinic_count || 1) <= 1));
+        if (isSingleCenterRole && me.assigned_clinic) {
           localStorage.setItem('uh_clinic', JSON.stringify(me.assigned_clinic));
           setSelectedClinic(me.assigned_clinic);
         }
@@ -65,14 +64,13 @@ export default function App() {
     localStorage.setItem('uh_refresh_token', authPayload.refresh);
     localStorage.setItem('uh_user', JSON.stringify(loggedUser));
     setUser(loggedUser);
-    if (
-      (loggedUser?.role === 'center_admin' ||
-        loggedUser?.role === 'doctor' ||
-        loggedUser?.role === 'receptionist' ||
-        loggedUser?.role === 'therapist' ||
-        loggedUser?.role === 'eeg_technician') &&
-      loggedUser?.assigned_clinic
-    ) {
+    const isSingleCenterRole =
+      loggedUser?.role === 'center_admin' ||
+      loggedUser?.role === 'receptionist' ||
+      loggedUser?.role === 'eeg_technician' ||
+      ((loggedUser?.role === 'doctor' || loggedUser?.role === 'therapist') &&
+        (loggedUser?.clinic_count || 1) <= 1);
+    if (isSingleCenterRole && loggedUser?.assigned_clinic) {
       localStorage.setItem('uh_clinic', JSON.stringify(loggedUser.assigned_clinic));
       setSelectedClinic(loggedUser.assigned_clinic);
       const rolePath =
@@ -89,7 +87,11 @@ export default function App() {
     } else {
       localStorage.removeItem('uh_clinic');
       setSelectedClinic(null);
-      window.history.replaceState({}, '', loggedUser?.role === 'super_admin' ? '/super-admin' : '/');
+      window.history.replaceState(
+        {},
+        '',
+        loggedUser?.role === 'super_admin' ? '/super-admin' : '/select-clinic'
+      );
     }
   };
 
@@ -178,54 +180,76 @@ export default function App() {
     ? 'eeg'
     : 'dashboard';
 
+  const assistantPortalKey =
+    viewKey === 'dashboard'
+      ? user?.role === 'center_admin'
+        ? 'center_admin'
+        : user?.role === 'therapist'
+        ? 'therapist'
+        : 'doctor'
+      : viewKey === 'super-admin'
+      ? 'super_admin'
+      : viewKey === 'select-clinic'
+      ? 'select_clinic'
+      : viewKey;
+
   return (
-    <motion.div
-      key={viewKey}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.18 }}
-    >
-      {viewKey === 'login' && <LoginPage onLoginSuccess={handleLoginSuccess} />}
-      {viewKey === 'super-admin' && (
-        <SuperAdminDashboard
-          user={user}
-          onOpenCenterPortal={handleClinicSelected}
-          onLogout={handleLogout}
-        />
-      )}
-      {viewKey === 'select-clinic' && (
-        <SelectClinicPage
-          user={user}
-          onClinicSelected={handleClinicSelected}
-          onLogout={handleLogout}
-        />
-      )}
-      {viewKey === 'receptionist' && (
-        <ReceptionistDashboard
-          user={user}
-          clinic={selectedClinic}
-          onLogout={handleLogout}
-        />
-      )}
-      {viewKey === 'eeg' && (
-        <EegTechnicianDashboard
-          user={user}
-          clinic={selectedClinic}
-          onLogout={handleLogout}
-        />
-      )}
-      {viewKey === 'dashboard' && (
-        <DashboardPage
-          user={user}
-          clinic={selectedClinic}
-          onSwitchClinic={
-            user?.role === 'center_admin' || user?.role === 'doctor' || user?.role === 'therapist'
-              ? null
-              : handleSwitchClinic
-          }
-          onLogout={handleLogout}
-        />
-      )}
-    </motion.div>
+    <>
+      <motion.div
+        key={viewKey}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.18 }}
+      >
+        {viewKey === 'login' && <LoginPage onLoginSuccess={handleLoginSuccess} />}
+        {viewKey === 'super-admin' && (
+          <SuperAdminDashboard
+            user={user}
+            onOpenCenterPortal={handleClinicSelected}
+            onLogout={handleLogout}
+          />
+        )}
+        {viewKey === 'select-clinic' && (
+          <SelectClinicPage
+            user={user}
+            onClinicSelected={handleClinicSelected}
+            onLogout={handleLogout}
+          />
+        )}
+        {viewKey === 'receptionist' && (
+          <ReceptionistDashboard
+            user={user}
+            clinic={selectedClinic}
+            onLogout={handleLogout}
+          />
+        )}
+        {viewKey === 'eeg' && (
+          <EegTechnicianDashboard
+            user={user}
+            clinic={selectedClinic}
+            onLogout={handleLogout}
+          />
+        )}
+        {viewKey === 'dashboard' && (
+          <DashboardPage
+            user={user}
+            clinic={selectedClinic}
+            onSwitchClinic={
+              user?.role === 'center_admin' ||
+              ((user?.role === 'doctor' || user?.role === 'therapist') &&
+                (user?.clinic_count || 1) <= 1)
+                ? null
+                : handleSwitchClinic
+            }
+            onLogout={handleLogout}
+          />
+        )}
+      </motion.div>
+
+      <HelpAssistantWidget
+        portalKey={assistantPortalKey}
+        role={user?.role || 'guest'}
+      />
+    </>
   );
 }
