@@ -2800,6 +2800,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   };
   const [savedQuickServices, setSavedQuickServices] = useState(() => loadQuickServices());
   const [addingQuickService, setAddingQuickService] = useState(false);
+  const [editingQuickServiceName, setEditingQuickServiceName] = useState('');
   const [newQuickName, setNewQuickName] = useState('');
   const [newQuickPrice, setNewQuickPrice] = useState('');
 
@@ -2947,16 +2948,34 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     setPaidAmount(String(Math.max(0, Number(item.price || 0) - (savedFollowupDiscount > 0 ? keepDisc : 0))));
   };
 
+  const startEditQuickService = (name) => {
+    const item = savedQuickServices.find((s) => s.name === name);
+    if (!item) return;
+    setEditingQuickServiceName(item.name);
+    setNewQuickName(item.name);
+    setNewQuickPrice(String(item.price ?? ''));
+    setAddingQuickService(true);
+  };
+
   const handleSaveQuickService = () => {
     const cleanName = newQuickName.trim();
     const cleanPrice = Math.max(0, Number(newQuickPrice || 0));
     if (!cleanName) return;
+    const oldName = editingQuickServiceName;
+    if (oldName && oldName.toLowerCase() !== cleanName.toLowerCase()) {
+      removeQuickService(oldName);
+    }
     upsertQuickService(cleanName, cleanPrice, true);
     selectQuickService({ name: cleanName, price: cleanPrice });
+    setEditingQuickServiceName('');
     setNewQuickName('');
     setNewQuickPrice('');
     setAddingQuickService(false);
-    onToast(`Saved "${cleanName}" (₹${cleanPrice}) for future bills.`);
+    onToast(
+      oldName
+        ? `Updated "${cleanName}" (₹${cleanPrice}).`
+        : `Saved "${cleanName}" (₹${cleanPrice}) for future bills.`
+    );
   };
 
   const loadAccount = useCallback(async () => {
@@ -3509,6 +3528,9 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
               type="button"
               onClick={() => {
                 setModalMode('add');
+                setEditingQuickServiceName('');
+                setNewQuickName('');
+                setNewQuickPrice('');
                 setAddingQuickService(true);
               }}
               style={{
@@ -3697,12 +3719,13 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                   onClick={handleSaveQuickService}
                   style={{ height: '32px', padding: '0 12px', borderRadius: '8px', border: 'none', background: '#059669', color: '#ffffff', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                 >
-                  Save
+                  {editingQuickServiceName ? 'Update' : 'Save'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     setAddingQuickService(false);
+                    setEditingQuickServiceName('');
                     setNewQuickName('');
                     setNewQuickPrice('');
                   }}
@@ -3736,25 +3759,48 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                     </option>
                   </select>
                   {serviceName !== '__custom__' && savedQuickServices.some((s) => s.name === serviceName) && (
-                    <button
-                      type="button"
-                      title={`Remove "${serviceName}" from saved services`}
-                      onClick={() => removeQuickService(serviceName)}
-                      style={{
-                        height: '36px',
-                        width: '36px',
-                        borderRadius: '8px',
-                        border: '1px solid #fecaca',
-                        background: '#fef2f2',
-                        color: '#dc2626',
-                        display: 'grid',
-                        placeItems: 'center',
-                        cursor: 'pointer',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <X size={14} />
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        title={`Edit "${serviceName}"`}
+                        aria-label={`Edit ${serviceName}`}
+                        onClick={() => startEditQuickService(serviceName)}
+                        style={{
+                          height: '36px',
+                          width: '36px',
+                          borderRadius: '8px',
+                          border: '1px solid #bfdbfe',
+                          background: '#eff6ff',
+                          color: '#1d4ed8',
+                          display: 'grid',
+                          placeItems: 'center',
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        title={`Delete "${serviceName}" from saved services`}
+                        aria-label={`Delete ${serviceName}`}
+                        onClick={() => removeQuickService(serviceName)}
+                        style={{
+                          height: '36px',
+                          width: '36px',
+                          borderRadius: '8px',
+                          border: '1px solid #fecaca',
+                          background: '#fef2f2',
+                          color: '#dc2626',
+                          display: 'grid',
+                          placeItems: 'center',
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
