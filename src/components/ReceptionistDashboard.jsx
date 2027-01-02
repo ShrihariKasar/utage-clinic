@@ -34,6 +34,7 @@ import { SavedPrescriptionsLibraryView } from './DashboardPage';
 import { savePrescriptionEntry, syncSavedPrescriptionsFromServer } from '../utils/savedPrescriptions';
 import { openUtagePrescriptionPrint } from '../utils/printPrescription';
 import { getClinicalSuggestions, recordClinicalSuggestions } from '../utils/clinicalSuggestions';
+import DateRangeIconFilter, { isDateInRange } from './DateRangeIconFilter';
 import PatientReportModal from './PatientReportModal';
 import {
   PatientMoreActionsButton,
@@ -322,8 +323,10 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const [availableDoctors, setAvailableDoctors] = useState([]);
   const [activeView, setActiveView] = useState('patients'); // 'patients' | 'appointments' | 'tele_consult' | 'prescriptions' | 'collection'
   const [apptTypeFilter, setApptTypeFilter] = useState('all'); // 'all' | 'appointment' | 'consult' | 'tele_consult'
-  const [queueDate, setQueueDate] = useState(() => getTodayLocalIso());
-  const [patientDateFilter, setPatientDateFilter] = useState(() => getTodayLocalIso());
+  const [queueStartDate, setQueueStartDate] = useState(() => getTodayLocalIso());
+  const [queueEndDate, setQueueEndDate] = useState(() => getTodayLocalIso());
+  const [patientStartDate, setPatientStartDate] = useState(() => getTodayLocalIso());
+  const [patientEndDate, setPatientEndDate] = useState(() => getTodayLocalIso());
   const [serviceFilter, setServiceFilter] = useState('all');
   const [queueDoctor, setQueueDoctor] = useState('all');
   const [queueStatusFilter, setQueueStatusFilter] = useState('all');
@@ -436,14 +439,16 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
     const q = debouncedSearch.trim().toLowerCase();
     const sFilter = serviceFilter !== 'all' ? serviceFilter.trim().toLowerCase() : '';
     return patients.filter((p) => {
-      if (!q && !sFilter && patientDateFilter) {
+      if (!q && !sFilter && (patientStartDate || patientEndDate)) {
         const createdIso = p.created_at ? (() => {
           const d = new Date(p.created_at);
           if (Number.isNaN(d.getTime())) return String(p.created_at).slice(0, 10);
           return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         })() : '';
         const apptIso = String(p.latest_appointment?.scheduled_date || '');
-        if (createdIso !== patientDateFilter && apptIso !== patientDateFilter) return false;
+        if (!isDateInRange(createdIso, patientStartDate, patientEndDate) && !isDateInRange(apptIso, patientStartDate, patientEndDate)) {
+          return false;
+        }
       }
       if (sFilter) {
         const svcList = Array.isArray(p.service_names) ? p.service_names.map((x) => String(x || '').toLowerCase()) : [];
@@ -464,7 +469,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         String(p.guardian_name || '').toLowerCase().includes(q)
       );
     });
-  }, [patients, debouncedSearch, effectiveFilterMode, patientDateFilter, serviceFilter]);
+  }, [patients, debouncedSearch, effectiveFilterMode, patientStartDate, patientEndDate, serviceFilter]);
 
   const matchesQueueStatus = (statusVal, filterKey) => {
     if (filterKey === 'all') return true;
@@ -479,11 +484,11 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
 
   const queueScopedAppointments = useMemo(() => {
     return appointments.filter((a) => {
-      if (queueDate && a.scheduled_date !== queueDate) return false;
+      if ((queueStartDate || queueEndDate) && !isDateInRange(a.scheduled_date, queueStartDate, queueEndDate)) return false;
       if (queueDoctor !== 'all' && (a.doctor_name || '') !== queueDoctor) return false;
       return true;
     });
-  }, [appointments, queueDate, queueDoctor]);
+  }, [appointments, queueStartDate, queueEndDate, queueDoctor]);
 
   const filteredAppointments = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
@@ -590,8 +595,12 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
       ]);
     }
     // Ensure a newly created entry today is always immediately visible even if viewing a past date
-    if (patientDateFilter && patientDateFilter !== getTodayLocalIso()) {
-      setPatientDateFilter(getTodayLocalIso());
+    if (patientStartDate || patientEndDate) {
+      const todayIso = getTodayLocalIso();
+      if (!isDateInRange(todayIso, patientStartDate, patientEndDate)) {
+        setPatientStartDate(todayIso);
+        setPatientEndDate(todayIso);
+      }
     }
     setSearch('');
     setShowNewPatientModal(false);
@@ -1105,59 +1114,14 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
               </div>
 
               {effectiveView === 'patients' && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                  <input
-                    type="date"
-                    value={patientDateFilter}
-                    onChange={(e) => setPatientDateFilter(e.target.value)}
-                    title="Filter patients by date"
-                    style={{
-                      height: '34px',
-                      width: '132px',
-                      padding: '0 6px',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      background: '#ffffff',
-                      color: '#0f172a',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      boxSizing: 'border-box',
-                    }}
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                  <DateRangeIconFilter
+                    startDate={patientStartDate}
+                    endDate={patientEndDate}
+                    onStartChange={setPatientStartDate}
+                    onEndChange={setPatientEndDate}
+                    height={34}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setPatientDateFilter(getTodayLocalIso())}
-                    style={{
-                      height: '32px',
-                      padding: '0 9px',
-                      borderRadius: '8px',
-                      border: `1px solid ${patientDateFilter === getTodayLocalIso() ? '#0f4c5c' : '#cbd5e1'}`,
-                      background: patientDateFilter === getTodayLocalIso() ? '#0f4c5c' : '#ffffff',
-                      color: patientDateFilter === getTodayLocalIso() ? '#ffffff' : '#334155',
-                      fontSize: '11.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Today
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPatientDateFilter('')}
-                    style={{
-                      height: '32px',
-                      padding: '0 9px',
-                      borderRadius: '8px',
-                      border: `1px solid ${!patientDateFilter ? '#1f2d52' : '#cbd5e1'}`,
-                      background: !patientDateFilter ? '#1f2d52' : '#ffffff',
-                      color: !patientDateFilter ? '#ffffff' : '#334155',
-                      fontSize: '11.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    All
-                  </button>
                   <select
                     value={serviceFilter}
                     onChange={(e) => setServiceFilter(e.target.value)}
@@ -1262,8 +1226,15 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                   : queueScopedAppointments
               }
               doctors={availableDoctors}
-              selectedDate={queueDate}
-              onDateChange={setQueueDate}
+              selectedDate={queueStartDate}
+              onDateChange={(val) => {
+                setQueueStartDate(val);
+                setQueueEndDate(val);
+              }}
+              startDate={queueStartDate}
+              endDate={queueEndDate}
+              onStartDateChange={setQueueStartDate}
+              onEndDateChange={setQueueEndDate}
               selectedDoctorName={queueDoctor}
               onDoctorChange={setQueueDoctor}
               activeStatusFilter={queueStatusFilter}
@@ -3682,7 +3653,9 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, doctors = [],
     const diffDays = Math.round((target - todayMid) / (1000 * 60 * 60 * 24));
     setDueCollectionDays(diffDays >= 0 ? String(diffDays) : '');
   };
-  const [billDateFilter, setBillDateFilter] = useState('');
+  const [billStartDate, setBillStartDate] = useState('');
+  const [billEndDate, setBillEndDate] = useState('');
+  const billDateFilter = billStartDate || billEndDate ? `${billStartDate || 'Start'} to ${billEndDate || 'Today'}` : '';
 
   const hiddenServicesKey = `uh_hidden_services_v3_${clinic?.id || 'default'}`;
   const loadHiddenServices = () => {
@@ -4209,9 +4182,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, doctors = [],
   };
 
   const buildCombinedInvoiceHtml = (autoPrint = false) => {
-    const activeBills = billDateFilter
-      ? bills.filter((b) => String(b.bill_date || b.created_at || '').slice(0, 10) === billDateFilter)
-      : bills;
+    const activeBills = bills.filter((b) => isDateInRange(b.bill_date || b.created_at, billStartDate, billEndDate));
     const todayStr = new Date().toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
@@ -4388,9 +4359,8 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, doctors = [],
     };
   const bills = account?.bills || [];
   const filteredBills = useMemo(() => {
-    if (!billDateFilter) return bills;
-    return bills.filter((b) => String(b.bill_date || b.created_at || '').slice(0, 10) === billDateFilter);
-  }, [bills, billDateFilter]);
+    return bills.filter((b) => isDateInRange(b.bill_date || b.created_at, billStartDate, billEndDate));
+  }, [bills, billStartDate, billEndDate]);
 
   return (
     <div
@@ -5330,57 +5300,13 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, doctors = [],
                 <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f172a' }}>
                   Patient Bills ({billDateFilter ? `${filteredBills.length} / ${bills.length}` : bills.length})
                 </div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <input
-                    type="date"
-                    value={billDateFilter}
-                    onChange={(e) => setBillDateFilter(e.target.value)}
-                    aria-label="Filter bills by date"
-                    style={{
-                      height: '30px',
-                      borderRadius: '7px',
-                      border: '1px solid #cbd5e1',
-                      padding: '0 8px',
-                      fontSize: '11.5px',
-                      color: '#0f172a',
-                      background: '#ffffff',
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setBillDateFilter(getTodayLocalIso())}
-                    style={{
-                      height: '30px',
-                      padding: '0 9px',
-                      borderRadius: '7px',
-                      border: `1px solid ${billDateFilter === getTodayLocalIso() ? '#0f4c5c' : '#cbd5e1'}`,
-                      background: billDateFilter === getTodayLocalIso() ? '#0f4c5c' : '#ffffff',
-                      color: billDateFilter === getTodayLocalIso() ? '#ffffff' : '#334155',
-                      fontSize: '11.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Today
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBillDateFilter('')}
-                    style={{
-                      height: '30px',
-                      padding: '0 9px',
-                      borderRadius: '7px',
-                      border: `1px solid ${!billDateFilter ? '#0f4c5c' : '#cbd5e1'}`,
-                      background: !billDateFilter ? '#0f4c5c' : '#ffffff',
-                      color: !billDateFilter ? '#ffffff' : '#334155',
-                      fontSize: '11.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    All
-                  </button>
-                </div>
+                <DateRangeIconFilter
+                  startDate={billStartDate}
+                  endDate={billEndDate}
+                  onStartChange={setBillStartDate}
+                  onEndChange={setBillEndDate}
+                  height={30}
+                />
               </div>
               {filteredBills.length > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>

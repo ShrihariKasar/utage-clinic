@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import DateRangeIconFilter, { isDateInRange } from './DateRangeIconFilter';
 import logoImg from '../logo.png';
 import {
   BarChart3,
@@ -2267,7 +2268,8 @@ const toolbarActionBtnStyle = {
 export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = null, refreshKey = 0 }) {
   const [items, setItems] = useState(() => getSavedPrescriptions());
   const [query, setQuery] = useState('');
-  const [dateFilter, setDateFilter] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const [viewingRx, setViewingRx] = useState(null);
 
@@ -2305,7 +2307,7 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
       if (filterClinicId && item.clinic_id && String(item.clinic_id) !== String(filterClinicId)) {
         return false;
       }
-      if (dateFilter && getItemIsoDate(item) !== dateFilter) {
+      if ((startDate || endDate) && !isDateInRange(getItemIsoDate(item), startDate, endDate)) {
         return false;
       }
       if (!q) return true;
@@ -2320,7 +2322,7 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
         diag.includes(q)
       );
     });
-  }, [items, query, filterClinicId, dateFilter]);
+  }, [items, query, filterClinicId, startDate, endDate]);
 
   return (
     <div style={{ display: 'grid', gap: '14px' }}>
@@ -2369,59 +2371,13 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
               style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
             />
           </div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
-            <input
-              type="date"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-              aria-label="Filter prescriptions by date"
-              style={{
-                height: '36px',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                padding: '0 8px',
-                fontSize: '12.5px',
-                fontWeight: 600,
-                color: '#0f172a',
-                background: '#ffffff',
-                boxSizing: 'border-box',
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => setDateFilter(getTodayIso())}
-              style={{
-                height: '32px',
-                padding: '0 10px',
-                borderRadius: '8px',
-                border: `1px solid ${dateFilter === getTodayIso() ? '#0f4c5c' : '#cbd5e1'}`,
-                background: dateFilter === getTodayIso() ? '#0f4c5c' : '#ffffff',
-                color: dateFilter === getTodayIso() ? '#ffffff' : '#334155',
-                fontSize: '11.5px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => setDateFilter('')}
-              style={{
-                height: '32px',
-                padding: '0 10px',
-                borderRadius: '8px',
-                border: `1px solid ${!dateFilter ? '#1f2d52' : '#cbd5e1'}`,
-                background: !dateFilter ? '#1f2d52' : '#ffffff',
-                color: !dateFilter ? '#ffffff' : '#334155',
-                fontSize: '11.5px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              All
-            </button>
-          </div>
+          <DateRangeIconFilter
+            startDate={startDate}
+            endDate={endDate}
+            onStartChange={setStartDate}
+            onEndChange={setEndDate}
+            height={36}
+          />
         </div>
       </div>
 

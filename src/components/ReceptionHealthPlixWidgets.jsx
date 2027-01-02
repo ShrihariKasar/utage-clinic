@@ -10,6 +10,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
+import DateRangeIconFilter, { isDateInRange } from './DateRangeIconFilter';
 import {
   createAppointment,
   fetchPatientAccount,
@@ -82,6 +83,10 @@ export function OPDQueueBar({
   doctors = [],
   selectedDate,
   onDateChange,
+  startDate,
+  endDate,
+  onStartDateChange,
+  onEndDateChange,
   selectedDoctorName,
   onDoctorChange,
   activeStatusFilter,
@@ -186,59 +191,19 @@ export function OPDQueueBar({
           ))}
         </select>
 
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => onDateChange(e.target.value)}
-            aria-label="Queue date"
-            style={{
-              height: '30px',
-              padding: '0 8px',
-              borderRadius: '7px',
-              border: '1px solid #cbd5e1',
-              background: '#ffffff',
-              fontSize: '12px',
-              color: '#0f172a',
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => onDateChange(todayISO())}
-            style={{
-              height: '30px',
-              padding: '0 8px',
-              borderRadius: '7px',
-              border: selectedDate === todayISO() ? '1px solid #0f4c5c' : '1px solid #cbd5e1',
-              background: selectedDate === todayISO() ? '#0f4c5c' : '#ffffff',
-              color: selectedDate === todayISO() ? '#ffffff' : '#334155',
-              fontSize: '11.5px',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            Today
-          </button>
-          {selectedDate && (
-            <button
-              type="button"
-              onClick={() => onDateChange('')}
-              style={{
-                height: '30px',
-                padding: '0 8px',
-                borderRadius: '7px',
-                border: '1px solid #cbd5e1',
-                background: '#ffffff',
-                color: '#475569',
-                fontSize: '11.5px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              All Dates
-            </button>
-          )}
-        </div>
+        <DateRangeIconFilter
+          startDate={onStartDateChange ? (startDate || '') : selectedDate}
+          endDate={onEndDateChange ? (endDate || '') : selectedDate}
+          onStartChange={(val) => {
+            if (onStartDateChange) onStartDateChange(val);
+            else onDateChange?.(val);
+          }}
+          onEndChange={(val) => {
+            if (onEndDateChange) onEndDateChange(val);
+            else onDateChange?.(val);
+          }}
+          height={30}
+        />
       </div>
     </div>
   );
@@ -559,7 +524,9 @@ function extractPaymentMode(notes) {
 }
 
 export function DailyCollectionView({ clinic, patients = [] }) {
-  const [dateFilter, setDateFilter] = useState(todayISO);
+  const [startDate, setStartDate] = useState(todayISO);
+  const [endDate, setEndDate] = useState(todayISO);
+  const dateFilter = startDate || endDate ? `${startDate || 'Start'} to ${endDate || 'Today'}` : '';
   const [allBills, setAllBills] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -598,8 +565,8 @@ export function DailyCollectionView({ clinic, patients = [] }) {
   }, [loadAllBills]);
 
   const filtered = useMemo(
-    () => (dateFilter ? allBills.filter((b) => b.bill_date === dateFilter) : allBills),
-    [allBills, dateFilter]
+    () => allBills.filter((b) => isDateInRange(b.bill_date, startDate, endDate)),
+    [allBills, startDate, endDate]
   );
 
   const stats = useMemo(() => {
@@ -670,18 +637,13 @@ export function DailyCollectionView({ clinic, patients = [] }) {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-          <input
-            type="date"
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value)}
-            style={{ height: '32px', padding: '0 8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px' }}
+          <DateRangeIconFilter
+            startDate={startDate}
+            endDate={endDate}
+            onStartChange={setStartDate}
+            onEndChange={setEndDate}
+            height={32}
           />
-          <button type="button" onClick={() => setDateFilter(todayISO())} style={{ height: '32px', padding: '0 9px', borderRadius: '8px', border: '1px solid #cbd5e1', background: dateFilter === todayISO() ? '#0f4c5c' : '#fff', color: dateFilter === todayISO() ? '#fff' : '#334155', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}>
-            Today
-          </button>
-          <button type="button" onClick={() => setDateFilter('')} style={{ height: '32px', padding: '0 9px', borderRadius: '8px', border: '1px solid #cbd5e1', background: !dateFilter ? '#1f2d52' : '#fff', color: !dateFilter ? '#fff' : '#334155', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}>
-            All
-          </button>
           <button type="button" onClick={loadAllBills} title="Refresh" style={{ height: '32px', width: '32px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
             <RefreshCw size={14} />
           </button>
