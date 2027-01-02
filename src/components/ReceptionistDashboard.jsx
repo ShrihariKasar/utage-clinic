@@ -4509,27 +4509,6 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, doctors = [],
             </div>
           )}
 
-          {sourceCenterLabel && (
-            <div
-              style={{
-                padding: '7px 12px',
-                borderRadius: '8px',
-                background: '#eef2ff',
-                border: '1px solid #c7d2fe',
-                color: '#3730a3',
-                fontSize: '12px',
-                fontWeight: 700,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                width: 'fit-content',
-              }}
-            >
-              <Globe size={14} />
-              Taken from: {sourceCenterLabel}
-            </div>
-          )}
-
           {/* Separate Add Bill / View Bills Toggle */}
           <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px' }}>
             <button
