@@ -55,6 +55,31 @@ import {
   updatePatientTags,
 } from '../api/client';
 
+const REFERRED_DOC_PREFIX = 'referred_doc:';
+
+const getReferredDocFromTags = (tags) => {
+  if (!Array.isArray(tags)) return '';
+  const hit = tags.find((t) => String(t || '').startsWith(REFERRED_DOC_PREFIX));
+  if (!hit) return '';
+  return String(hit).slice(REFERRED_DOC_PREFIX.length).trim();
+};
+
+const withReferredDocTag = (tags, value) => {
+  const base = (Array.isArray(tags) ? tags : []).filter(
+    (t) => !String(t || '').startsWith(REFERRED_DOC_PREFIX)
+  );
+  const clean = String(value || '').trim();
+  if (clean) {
+    base.push(`${REFERRED_DOC_PREFIX}${clean}`);
+  }
+  return base;
+};
+
+const getTodayLocalIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 const HEALTHPLIX_ID_PREFIX = 'healthplix_id:';
 
 const getHealthPlixIdFromTags = (tags) => {
@@ -113,7 +138,8 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const [availableDoctors, setAvailableDoctors] = useState([]);
   const [activeView, setActiveView] = useState('patients'); // 'patients' | 'appointments' | 'tele_consult' | 'prescriptions' | 'collection'
   const [apptTypeFilter, setApptTypeFilter] = useState('all'); // 'all' | 'appointment' | 'consult' | 'tele_consult'
-  const [queueDate, setQueueDate] = useState('');
+  const [queueDate, setQueueDate] = useState(() => getTodayLocalIso());
+  const [patientDateFilter, setPatientDateFilter] = useState(() => getTodayLocalIso());
   const [queueDoctor, setQueueDoctor] = useState('all');
   const [queueStatusFilter, setQueueStatusFilter] = useState('all');
   const [busyApptId, setBusyApptId] = useState(null);
@@ -181,6 +207,15 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const filteredPatients = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
     return patients.filter((p) => {
+      if (!q && patientDateFilter) {
+        const createdIso = p.created_at ? (() => {
+          const d = new Date(p.created_at);
+          if (Number.isNaN(d.getTime())) return String(p.created_at).slice(0, 10);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        })() : '';
+        const apptIso = String(p.latest_appointment?.scheduled_date || '');
+        if (createdIso !== patientDateFilter && apptIso !== patientDateFilter) return false;
+      }
       if (effectiveFilterMode === 'due' && Number(p.total_due || 0) <= 0) return false;
       if (effectiveFilterMode === 'settled' && Number(p.total_due || 0) > 0) return false;
       if (!q) return true;
@@ -188,11 +223,12 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         String(p.full_name || '').toLowerCase().includes(q) ||
         String(p.patient_code || '').toLowerCase().includes(q) ||
         getHealthPlixIdFromTags(p.tags).toLowerCase().includes(q) ||
+        getReferredDocFromTags(p.tags).toLowerCase().includes(q) ||
         String(p.phone || '').toLowerCase().includes(q) ||
         String(p.guardian_name || '').toLowerCase().includes(q)
       );
     });
-  }, [patients, debouncedSearch, effectiveFilterMode]);
+  }, [patients, debouncedSearch, effectiveFilterMode, patientDateFilter]);
 
   const matchesQueueStatus = (statusVal, filterKey) => {
     if (filterKey === 'all') return true;
@@ -775,6 +811,62 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                   </button>
                 )}
               </div>
+
+              {effectiveView === 'patients' && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                  <input
+                    type="date"
+                    value={patientDateFilter}
+                    onChange={(e) => setPatientDateFilter(e.target.value)}
+                    title="Filter patients by date"
+                    style={{
+                      height: '36px',
+                      padding: '0 8px',
+                      borderRadius: '9px',
+                      border: '1px solid #cbd5e1',
+                      background: '#ffffff',
+                      color: '#0f172a',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPatientDateFilter(getTodayLocalIso())}
+                    style={{
+                      height: '32px',
+                      padding: '0 9px',
+                      borderRadius: '8px',
+                      border: `1px solid ${patientDateFilter === getTodayLocalIso() ? '#0f4c5c' : '#cbd5e1'}`,
+                      background: patientDateFilter === getTodayLocalIso() ? '#0f4c5c' : '#ffffff',
+                      color: patientDateFilter === getTodayLocalIso() ? '#ffffff' : '#334155',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPatientDateFilter('')}
+                    style={{
+                      height: '32px',
+                      padding: '0 9px',
+                      borderRadius: '8px',
+                      border: `1px solid ${!patientDateFilter ? '#1f2d52' : '#cbd5e1'}`,
+                      background: !patientDateFilter ? '#1f2d52' : '#ffffff',
+                      color: !patientDateFilter ? '#ffffff' : '#334155',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    All
+                  </button>
+                </div>
+              )}
 
               {effectiveView === 'patients' ? (
                 canSeeSettledDue ? (
@@ -1650,28 +1742,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                               <button
                                 type="button"
-                                onClick={() => setBookingPatient(p)}
-                                title="Book Walk-in / Appointment"
-                                style={{
-                                  height: '32px',
-                                  padding: '0 9px',
-                                  borderRadius: '8px',
-                                  border: '1px solid #99f6e4',
-                                  background: '#f0fdfa',
-                                  color: '#0f766e',
-                                  fontSize: '12px',
-                                  fontWeight: 700,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                <CalendarPlus size={13} />
-                                Book
-                              </button>
-                              <button
-                                type="button"
                                 onClick={() => openBillingModal(p, 'add')}
                                 style={{
                                   height: '32px',
@@ -1863,26 +1933,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <button
-                          type="button"
-                          onClick={() => setBookingPatient(p)}
-                          title="Book Walk-in / Appointment"
-                          aria-label="Book Walk-in"
-                          style={{
-                            height: '36px',
-                            width: '36px',
-                            borderRadius: '9px',
-                            border: '1px solid #99f6e4',
-                            background: '#f0fdfa',
-                            color: '#0f766e',
-                            display: 'grid',
-                            placeItems: 'center',
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                          }}
-                        >
-                          <CalendarPlus size={14} />
-                        </button>
                         <button
                           type="button"
                           onClick={() => openBillingModal(p, 'add')}
@@ -2263,11 +2313,21 @@ function ReceptionNewPatientModal({
   const [pinCode, setPinCode] = useState(initialPatient?.pin_code || '');
   const [email, setEmail] = useState(initialPatient?.email || '');
   const [healthPlixId, setHealthPlixId] = useState(() => getHealthPlixIdFromTags(initialPatient?.tags));
+  const [referredDoctor, setReferredDoctor] = useState(() => getReferredDocFromTags(initialPatient?.tags));
   const matchedInitialDoc = initialPatient?.latest_appointment?.doctor_name
     ? doctors.find((d) => d.full_name === initialPatient.latest_appointment.doctor_name)
     : null;
-  const [doctorId, setDoctorId] = useState(matchedInitialDoc ? String(matchedInitialDoc.id) : '');
-  const [visitCategory, setVisitCategory] = useState(
+  const defaultPrashantDoc = doctors.find((d) => /prashant/i.test(String(d.full_name || '')));
+  const [doctorId, setDoctorId] = useState(() => {
+    if (matchedInitialDoc) return String(matchedInitialDoc.id);
+    return defaultPrashantDoc ? String(defaultPrashantDoc.id) : '';
+  });
+  useEffect(() => {
+    if (!doctorId && !isEdit && defaultPrashantDoc?.id) {
+      setDoctorId(String(defaultPrashantDoc.id));
+    }
+  }, [defaultPrashantDoc?.id, doctorId, isEdit]);
+  const [visitCategory] = useState(
     initialPatient?.latest_appointment?.category || 'appointment'
   );
   const [dpdpConsent, setDpdpConsent] = useState(initialPatient?.dpdp_consent_given ?? true);
@@ -2336,8 +2396,11 @@ function ReceptionNewPatientModal({
         const updatedAccount = await updatePatientDetails(initialPatient.id, payload);
         const prevHp = getHealthPlixIdFromTags(initialPatient?.tags);
         const nextHp = healthPlixId.trim();
-        if (nextHp !== prevHp) {
-          const nextTags = withHealthPlixIdTag(updatedAccount?.patient?.tags || initialPatient?.tags, nextHp);
+        const prevRef = getReferredDocFromTags(initialPatient?.tags);
+        const nextRef = referredDoctor.trim();
+        if (nextHp !== prevHp || nextRef !== prevRef) {
+          let nextTags = withHealthPlixIdTag(updatedAccount?.patient?.tags || initialPatient?.tags, nextHp);
+          nextTags = withReferredDocTag(nextTags, nextRef);
           await updatePatientTags(initialPatient.id, nextTags);
           if (updatedAccount?.patient) {
             updatedAccount.patient = { ...updatedAccount.patient, tags: nextTags };
@@ -2385,8 +2448,10 @@ function ReceptionNewPatientModal({
         const created = await createPatient(payload);
         const createdPatient = created?.patient || created;
         const cleanHp = healthPlixId.trim();
-        if (cleanHp && createdPatient?.id) {
-          const nextTags = withHealthPlixIdTag(createdPatient?.tags, cleanHp);
+        const cleanRef = referredDoctor.trim();
+        if ((cleanHp || cleanRef) && createdPatient?.id) {
+          let nextTags = withHealthPlixIdTag(createdPatient?.tags, cleanHp);
+          nextTags = withReferredDocTag(nextTags, cleanRef);
           await updatePatientTags(createdPatient.id, nextTags);
           if (created?.patient) {
             created.patient = { ...created.patient, tags: nextTags };
@@ -2670,21 +2735,19 @@ function ReceptionNewPatientModal({
             </div>
 
             <div>
-              <label style={labelStyle}>Visit Type</label>
-              <select
-                value={visitCategory}
-                onChange={(e) => setVisitCategory(e.target.value)}
-                disabled={!doctorId}
-                style={{
-                  ...inputStyle,
-                  background: doctorId ? '#ffffff' : '#f1f5f9',
-                  color: doctorId ? '#0f172a' : '#94a3b8',
-                }}
-              >
-                <option value="appointment">Appointment</option>
-                <option value="consult">Consultation</option>
-                <option value="tele_consult">Tele Consult</option>
-              </select>
+              <label style={labelStyle}>Referred Doctor</label>
+              <input
+                value={referredDoctor}
+                onChange={(e) => setReferredDoctor(e.target.value)}
+                list="rx-sug-referrals"
+                placeholder="e.g. Dr. Krishna Mohan"
+                style={inputStyle}
+              />
+              <datalist id="rx-sug-referrals">
+                {(rxSuggestions.referrals || []).map((r) => (
+                  <option key={r} value={r} />
+                ))}
+              </datalist>
             </div>
           </div>
 

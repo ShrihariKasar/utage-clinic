@@ -120,7 +120,11 @@ export function openUtagePrescriptionPrint({ entry, patient = null }) {
   const healthPlixId = hpTag ? String(hpTag).slice('healthplix_id:'.length).trim() : '';
   const uhid = healthPlixId || String(patient?.patient_code || entry?.patient_uhid || '--').trim();
   const dateStr = formatDisplayDate(entry?.saved_at);
-  const refBy = String(entry?.referred_to || patient?.referred_by || '').trim();
+  const refTag = Array.isArray(patient?.tags)
+    ? patient.tags.find((t) => String(t || '').startsWith('referred_doc:'))
+    : '';
+  const tagRefBy = refTag ? String(refTag).slice('referred_doc:'.length).trim() : '';
+  const refBy = String(entry?.referred_to || tagRefBy || patient?.referred_by || '').trim();
   const address = String(patient?.address || patient?.city || '').trim();
 
   const doctorRaw = String(entry?.doctor_name || '').trim();
