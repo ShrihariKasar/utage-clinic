@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import logoImg from '../logo.png';
+import { OFFICIAL_CLINIC_SERVICES } from '../data/clinicServices';
 import { useDebounce } from '../hooks/useDebounce';
 import { SavedPrescriptionsLibraryView } from './DashboardPage';
 import { savePrescriptionEntry, syncSavedPrescriptionsFromServer } from '../utils/savedPrescriptions';
@@ -2851,14 +2852,18 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   const [error, setError] = useState('');
   const [rxSuggestions] = useState(() => getClinicalSuggestions());
 
-  const quickServicesKey = `uh_saved_quick_services_${clinic?.id || 'default'}`;
+  const quickServicesKey = `uh_clinic_services_v2_${clinic?.id || 'default'}`;
   const loadQuickServices = () => {
     try {
       const raw = localStorage.getItem(quickServicesKey);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      if (!raw) {
+        localStorage.setItem(quickServicesKey, JSON.stringify(OFFICIAL_CLINIC_SERVICES));
+        return [...OFFICIAL_CLINIC_SERVICES];
+      }
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : [...OFFICIAL_CLINIC_SERVICES];
     } catch {
-      return [];
+      return [...OFFICIAL_CLINIC_SERVICES];
     }
   };
   const [savedQuickServices, setSavedQuickServices] = useState(() => loadQuickServices());
@@ -2904,7 +2909,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   const [paymentMode, setPaymentMode] = useState(() => readRecPrefs().paymentMode || 'Cash');
   const [notes, setNotes] = useState('');
 
-  const hiddenServicesKey = `uh_hidden_quick_services_${clinic?.id || 'default'}`;
+  const hiddenServicesKey = `uh_hidden_services_v2_${clinic?.id || 'default'}`;
   const loadHiddenServices = () => {
     try {
       const raw = localStorage.getItem(hiddenServicesKey);
@@ -2941,7 +2946,13 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     const filtered = baseList.filter(
       (s) => String(s.name || '').trim().toLowerCase() !== cleanName.toLowerCase()
     );
-    const nextOut = [{ name: cleanName, price: cleanPrice }, ...filtered].slice(0, 30);
+    const existingObj = baseList.find(
+      (s) => String(s.name || '').trim().toLowerCase() === cleanName.toLowerCase()
+    );
+    const nextOut = [
+      { name: cleanName, price: cleanPrice, owner: existingObj?.owner || '' },
+      ...filtered,
+    ].slice(0, 120);
     setSavedQuickServices(nextOut);
     try {
       localStorage.setItem(quickServicesKey, JSON.stringify(nextOut));
@@ -2951,34 +2962,8 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     return nextOut;
   };
 
-  const mergeServicesFromBills = (billsList = []) => {
-    if (!Array.isArray(billsList) || billsList.length === 0) return;
-    const hidden = new Set(loadHiddenServices());
-    setSavedQuickServices((prev) => {
-      const map = new Map();
-      for (const s of prev) {
-        const k = String(s?.name || '').trim().toLowerCase();
-        if (k && !hidden.has(k)) map.set(k, s);
-      }
-      let changed = false;
-      for (const b of billsList) {
-        const nm = String(b?.service_name || '').trim();
-        const k = nm.toLowerCase();
-        if (!k || hidden.has(k)) continue;
-        if (!map.has(k)) {
-          map.set(k, { name: nm, price: Math.max(0, Number(b?.unit_price ?? b?.net_amount ?? 0)) });
-          changed = true;
-        }
-      }
-      if (!changed) return prev;
-      const merged = Array.from(map.values()).slice(0, 30);
-      try {
-        localStorage.setItem(quickServicesKey, JSON.stringify(merged));
-      } catch {
-        // ignore
-      }
-      return merged;
-    });
+  const mergeServicesFromBills = () => {
+    // Keep the clean official v2 catalog; do not re-import old/removed service typos from past bills.
   };
 
   const removeQuickService = (name) => {
@@ -3814,7 +3799,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                   >
                     {savedQuickServices.map((s) => (
                       <option key={s.name} value={s.name}>
-                        {s.name} (₹{s.price})
+                        {s.name} (₹{s.price}){s.owner ? ` — ${s.owner}` : ''}
                       </option>
                     ))}
                     <option value="__custom__">
