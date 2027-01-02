@@ -97,6 +97,26 @@ function formatDisplayDate(dateStr) {
   return raw.replace(/ /g, '-');
 }
 
+function formatOrdinalVisit(rawVal) {
+  const raw = String(rawVal ?? '').trim();
+  if (!raw) return '';
+  if (/^\d+(st|nd|rd|th)$/i.test(raw)) return raw.toLowerCase();
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num <= 0) return raw;
+  const mod100 = num % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${num}th`;
+  const mod10 = num % 10;
+  const suffix = mod10 === 1 ? 'st' : mod10 === 2 ? 'nd' : mod10 === 3 ? 'rd' : 'th';
+  return `${num}${suffix}`;
+}
+
+function formatWithUnit(rawVal, unit) {
+  const v = String(rawVal ?? '').trim();
+  if (!v) return '';
+  if (new RegExp(`\\b${unit}\\b`, 'i').test(v)) return v;
+  return `${v} ${unit}`;
+}
+
 export function openUtagePrescriptionPrint({ entry, patient = null }) {
   const prefs = readPrintPrefs();
   const initialTopMm = Number(prefs.topMm) > 0 ? Number(prefs.topMm) : 38;
@@ -114,18 +134,20 @@ export function openUtagePrescriptionPrint({ entry, patient = null }) {
 
   const ageGender = formatShortAgeGender(patient, entry);
   const phone = String(patient?.phone || entry?.patient_phone || '').trim();
-  const hpTag = Array.isArray(patient?.tags)
-    ? patient.tags.find((t) => String(t || '').startsWith('healthplix_id:'))
-    : '';
-  const healthPlixId = hpTag ? String(hpTag).slice('healthplix_id:'.length).trim() : '';
+  const getTag = (prefix) => {
+    if (!Array.isArray(patient?.tags)) return '';
+    const hit = patient.tags.find((t) => String(t || '').startsWith(prefix));
+    return hit ? String(hit).slice(prefix.length).trim() : '';
+  };
+  const healthPlixId = getTag('healthplix_id:');
   const uhid = healthPlixId || String(patient?.patient_code || entry?.patient_uhid || '--').trim();
   const dateStr = formatDisplayDate(entry?.saved_at);
-  const refTag = Array.isArray(patient?.tags)
-    ? patient.tags.find((t) => String(t || '').startsWith('referred_doc:'))
-    : '';
-  const tagRefBy = refTag ? String(refTag).slice('referred_doc:'.length).trim() : '';
-  const refBy = String(entry?.referred_to || tagRefBy || patient?.referred_by || '').trim();
-  const address = String(patient?.address || patient?.city || '').trim();
+  const tagRefBy = getTag('referred_doc:');
+  const refBy = String(entry?.referred_to || entry?.referred_by || tagRefBy || patient?.referred_by || '').trim();
+  const address = String(
+    entry?.patient_address || patient?.address || entry?.patient_city || patient?.city || ''
+  ).trim();
+  const visitNoDisplay = formatOrdinalVisit(entry?.visit_number || entry?.visit_no || getTag('visit_no:') || '');
 
   const doctorRaw = String(entry?.doctor_name || '').trim();
   const isPrashant = !doctorRaw || /prashant/i.test(doctorRaw);
@@ -133,11 +155,29 @@ export function openUtagePrescriptionPrint({ entry, patient = null }) {
     ? `Dr ${doctorRaw.replace(/^Dr\.?\s*/i, '')}`
     : 'Dr Prashant R.Utage';
 
+  const weightVal = formatWithUnit(
+    entry?.weight || entry?.form_responses?.weight || getTag('weight:') || '',
+    'kg'
+  );
+  const headCircVal = formatWithUnit(
+    entry?.head_circumference ||
+      entry?.headCircumference ||
+      entry?.hc ||
+      entry?.form_responses?.head_circumference ||
+      getTag('head_circumference:') ||
+      '',
+    'cm'
+  );
+  const vitalsParts = [];
+  if (weightVal) vitalsParts.push(`<strong>Weight:</strong> ${escapeHtml(weightVal)}`);
+  if (headCircVal) vitalsParts.push(`<strong>Head Circumference:</strong> ${escapeHtml(headCircVal)}`);
+
   const complaints = Array.isArray(entry?.complaints) ? entry.complaints.filter(Boolean) : [];
   const diagnosis = Array.isArray(entry?.diagnosis) ? entry.diagnosis.filter(Boolean) : [];
   const tests = Array.isArray(entry?.tests) ? entry.tests.filter(Boolean) : [];
   const advice = String(entry?.advice || '').trim();
-  const nextVisitRaw = entry?.next_visit_date || '';
+  const endNote = String(entry?.end_note || entry?.note || entry?.form_responses?.end_note || '').trim();
+  const nextVisitRaw = entry?.next_visit_date || entry?.next_followup_date || '';
   const nextVisitDisplay = nextVisitRaw ? formatDateWithWeekday(nextVisitRaw) : '';
 
   const meds = (Array.isArray(entry?.prescriptions) ? entry.prescriptions : []).filter((m) =>
@@ -425,7 +465,7 @@ export function openUtagePrescriptionPrint({ entry, patient = null }) {
         <tr>
           <td class="lbl">Date</td>
           <td class="sep">:</td>
-          <td class="val val-bold">${escapeHtml(dateStr)}</td>
+          <td class="val val-bold">${escapeHtml(dateStr)}${visitNoDisplay ? ` &nbsp;&nbsp;•&nbsp;&nbsp; <span>Visit No : ${escapeHtml(visitNoDisplay)}</span>` : ''}</td>
         </tr>
         ${refBy ? `<tr><td class="lbl">Ref. by</td><td class="sep">:</td><td class="val">${escapeHtml(refBy.toUpperCase())}</td></tr>` : ''}
         ${address ? `<tr><td class="lbl">Address</td><td class="sep">:</td><td class="val">${escapeHtml(address.toUpperCase())}</td></tr>` : ''}
@@ -433,6 +473,7 @@ export function openUtagePrescriptionPrint({ entry, patient = null }) {
     </div>
 
     ${complaints.length ? `<div class="off-clin"><strong>Complaints:</strong> ${escapeHtml(complaints.join(', ').toUpperCase())}</div>` : ''}
+    ${vitalsParts.length ? `<div class="off-clin" style="margin:4px 0;">${vitalsParts.join(' &nbsp;&nbsp;|&nbsp;&nbsp; ')}</div>` : ''}
     ${diagnosis.length ? `<div class="off-clin"><strong>Diagnosis:</strong> ${escapeHtml(diagnosis.join(', ').toUpperCase())}</div>` : ''}
 
     <div class="rx-sym-wrap">
@@ -455,7 +496,11 @@ export function openUtagePrescriptionPrint({ entry, patient = null }) {
 
     ${tests.length ? `<div class="off-advice"><strong>Tests Requested:</strong> ${escapeHtml(tests.join(', '))}</div>` : ''}
     ${advice ? `<div class="off-advice"><strong>Advice:</strong> ${escapeHtml(advice).replace(/\n/g, '<br/>')}</div>` : ''}
-    ${nextVisitDisplay ? `<div class="off-advice" style="margin-top:6px;"><strong>Next Visit :</strong> ${escapeHtml(nextVisitDisplay)}</div>` : ''}
+    <div class="off-advice" style="margin-top:12px; padding-top:8px; border-top:1px dashed #cbd5e1;">
+      <div><strong>Date :</strong> ${escapeHtml(dateStr)}</div>
+      ${endNote ? `<div style="margin-top:3px;"><strong>Note :</strong> ${escapeHtml(endNote).replace(/\n/g, '<br/>')}</div>` : ''}
+      ${nextVisitDisplay ? `<div style="margin-top:3px;"><strong>Next Follow-up :</strong> ${escapeHtml(nextVisitDisplay)}</div>` : ''}
+    </div>
 
     <div class="sig-row">
       <div class="sig-box">

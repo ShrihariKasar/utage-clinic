@@ -216,6 +216,13 @@ export const fetchCenterPatients = async (clinicId, query = '') => {
   };
 };
 
+export const searchAllCentersPatients = async (query = '') => {
+  const params = { all_centers: 1, include_billing: 1, limit: 150 };
+  if (query && query.trim()) params.q = query.trim();
+  const { data } = await api.get('/patients/', { params });
+  return data.patients || [];
+};
+
 export const createPatient = async (payload) => {
   const { data } = await api.post('/patients/', payload);
   return data;

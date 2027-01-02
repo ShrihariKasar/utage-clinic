@@ -44,6 +44,11 @@ export default function ReceptionistsManagementView({
   const [allowSettledDue, setAllowSettledDue] = useState(false);
   const [allowPrescriptions, setAllowPrescriptions] = useState(false);
   const [allowViewBills, setAllowViewBills] = useState(false);
+  const [allowSearchAllCenters, setAllowSearchAllCenters] = useState(false);
+  const [allowReportBilling, setAllowReportBilling] = useState(false);
+  const [allowReportRx, setAllowReportRx] = useState(false);
+  const [allowReportTests, setAllowReportTests] = useState(false);
+  const [allowReportAttachments, setAllowReportAttachments] = useState(false);
   const [creating, setCreating] = useState(false);
 
   const [resetId, setResetId] = useState(null);
@@ -122,6 +127,11 @@ export default function ReceptionistsManagementView({
           show_settled_due: allowSettledDue,
           show_prescriptions: allowPrescriptions,
           show_view_bills: allowViewBills,
+          search_all_centers: allowSearchAllCenters,
+          report_show_billing: allowReportBilling,
+          report_show_prescriptions: allowReportRx,
+          report_show_test_results: allowReportTests,
+          report_show_attachments: allowReportAttachments,
         },
       });
       setReceptionists((prev) => [...prev, created]);
@@ -134,6 +144,11 @@ export default function ReceptionistsManagementView({
       setAllowSettledDue(false);
       setAllowPrescriptions(false);
       setAllowViewBills(false);
+      setAllowSearchAllCenters(false);
+      setAllowReportBilling(false);
+      setAllowReportRx(false);
+      setAllowReportTests(false);
+      setAllowReportAttachments(false);
       setShowCreateForm(false);
       showToast(`Assigned ${created.full_name} to ${created.clinic?.city || created.clinic?.name || 'center'}.`);
     } catch (err) {
@@ -440,6 +455,26 @@ export default function ReceptionistsManagementView({
                   <input type="checkbox" checked={allowViewBills} onChange={(e) => setAllowViewBills(e.target.checked)} />
                   <span>View Bills Button</span>
                 </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={allowSearchAllCenters} onChange={(e) => setAllowSearchAllCenters(e.target.checked)} />
+                  <span>Search All Centers</span>
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={allowReportBilling} onChange={(e) => setAllowReportBilling(e.target.checked)} />
+                  <span>Report: Billing</span>
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={allowReportRx} onChange={(e) => setAllowReportRx(e.target.checked)} />
+                  <span>Report: Prescriptions</span>
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={allowReportTests} onChange={(e) => setAllowReportTests(e.target.checked)} />
+                  <span>Report: Test Results</span>
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={allowReportAttachments} onChange={(e) => setAllowReportAttachments(e.target.checked)} />
+                  <span>Report: Attachments &amp; Scans</span>
+                </label>
               </div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
@@ -598,6 +633,11 @@ export default function ReceptionistsManagementView({
                     { key: 'show_settled_due', label: 'Due / Settled Status' },
                     { key: 'show_prescriptions', label: 'Prescriptions Tab' },
                     { key: 'show_view_bills', label: 'View Bills Button' },
+                    { key: 'search_all_centers', label: 'Search All Centers' },
+                    { key: 'report_show_billing', label: 'Report: Billing' },
+                    { key: 'report_show_prescriptions', label: 'Report: Prescriptions' },
+                    { key: 'report_show_test_results', label: 'Report: Test Results' },
+                    { key: 'report_show_attachments', label: 'Report: Attachments & Scans' },
                   ].map((perm) => {
                     const enabled = Boolean(rec.permissions?.[perm.key]);
                     return (

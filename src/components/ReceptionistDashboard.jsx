@@ -8,7 +8,9 @@ import {
   Download,
   ExternalLink,
   Eye,
+  Globe,
   IndianRupee,
+  Info,
   LogOut,
   MessageCircle,
   Pencil,
@@ -32,6 +34,12 @@ import { SavedPrescriptionsLibraryView } from './DashboardPage';
 import { savePrescriptionEntry, syncSavedPrescriptionsFromServer } from '../utils/savedPrescriptions';
 import { openUtagePrescriptionPrint } from '../utils/printPrescription';
 import { getClinicalSuggestions, recordClinicalSuggestions } from '../utils/clinicalSuggestions';
+import PatientReportModal from './PatientReportModal';
+import {
+  PatientMoreActionsButton,
+  PatientRecordsModal,
+  PatientVitalsModal,
+} from './PatientActionsMenu';
 import {
   BookSlotModal,
   DailyCollectionView,
@@ -51,10 +59,31 @@ import {
   fetchCenterPatients,
   fetchPatientAccount,
   payPatientBill,
+  searchAllCentersPatients,
+  sendPatientReminder,
   updateAppointmentStatus,
   updatePatientDetails,
   updatePatientTags,
 } from '../api/client';
+
+const DUE_REMINDER_PREFIX = 'due_reminder:';
+
+const getDueRemindersFromTags = (tags) => {
+  if (!Array.isArray(tags)) return [];
+  return tags
+    .filter((t) => String(t || '').startsWith(DUE_REMINDER_PREFIX))
+    .map((t) => {
+      const rest = String(t).slice(DUE_REMINDER_PREFIX.length);
+      const [dateStr, amountStr, ...svcParts] = rest.split(':');
+      return {
+        raw: t,
+        date: dateStr || '',
+        amount: Number(amountStr || 0),
+        service: svcParts.join(':') || 'Pending Due',
+      };
+    })
+    .filter((r) => r.date);
+};
 
 const REFERRED_DOC_PREFIX = 'referred_doc:';
 
@@ -74,6 +103,50 @@ const withReferredDocTag = (tags, value) => {
     base.push(`${REFERRED_DOC_PREFIX}${clean}`);
   }
   return base;
+};
+
+const VISIT_NO_PREFIX = 'visit_no:';
+const WEIGHT_PREFIX = 'weight:';
+const HEAD_CIRC_PREFIX = 'head_circumference:';
+const FROM_CENTER_PREFIX = 'from_center:';
+
+const getTagValueByPrefix = (tags, prefix) => {
+  if (!Array.isArray(tags)) return '';
+  const hit = tags.find((t) => String(t || '').startsWith(prefix));
+  if (!hit) return '';
+  return String(hit).slice(prefix.length).trim();
+};
+
+const withTagValueByPrefix = (tags, prefix, value) => {
+  const base = (Array.isArray(tags) ? tags : []).filter(
+    (t) => !String(t || '').startsWith(prefix)
+  );
+  const clean = String(value || '').trim();
+  if (clean) {
+    base.push(`${prefix}${clean}`);
+  }
+  return base;
+};
+
+const getNextVisitNoForPatient = (pat, allPatients = []) => {
+  const nameKey = String(pat?.full_name || '').trim().toLowerCase();
+  const phoneKey = String(pat?.phone || '').replace(/\D/g, '').slice(-10);
+  const matched = (Array.isArray(allPatients) ? allPatients : []).filter((item) => {
+    const itemName = String(item?.full_name || '').trim().toLowerCase();
+    const itemPhone = String(item?.phone || '').replace(/\D/g, '').slice(-10);
+    return (nameKey && itemName === nameKey) || (phoneKey.length >= 7 && itemPhone === phoneKey);
+  });
+  let maxPrior = Number(pat?.total_visits || 0);
+  const patTagNo = parseInt(getTagValueByPrefix(pat?.tags, VISIT_NO_PREFIX), 10) || 0;
+  if (patTagNo > maxPrior) maxPrior = patTagNo;
+  matched.forEach((m) => {
+    const tNo = parseInt(getTagValueByPrefix(m?.tags, VISIT_NO_PREFIX), 10) || 0;
+    const vNo = Number(m?.total_visits || 0);
+    if (tNo > maxPrior) maxPrior = tNo;
+    if (vNo > maxPrior) maxPrior = vNo;
+  });
+  const countPrior = Math.max(maxPrior, matched.length);
+  return String(countPrior + 1);
 };
 
 const getTodayLocalIso = () => {
@@ -127,12 +200,122 @@ const formatCurrency = (val) => {
   return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 };
 
+const formatTimeFromIso = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+};
+
+const formatTime24To12 = (timeStr) => {
+  const raw = String(timeStr || '').trim();
+  const m = raw.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return '';
+  let h = Number(m[1]);
+  const min = m[2];
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${String(h).padStart(2, '0')}:${min} ${suffix}`;
+};
+
+const formatBillDateTime = (bill) => {
+  const datePart = bill?.bill_date || '';
+  const timePart = formatTimeFromIso(bill?.created_at);
+  if (datePart && timePart) return `${datePart} • ${timePart}`;
+  return datePart || timePart || '';
+};
+
+const MONTHLY_CF_PREFIX = 'monthly_cf:';
+
+const isMonthlyServiceName = (name) => /\bmonthly\b/i.test(String(name || ''));
+
+const normalizeSvcKey = (name) =>
+  String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_');
+
+const addDaysToIso = (iso, daysToAdd) => {
+  if (!iso) return '';
+  const [y, m, d] = String(iso).split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + Number(daysToAdd || 0));
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+};
+
+const getMonthlyCarryForwardMap = (tags) => {
+  const map = {};
+  if (!Array.isArray(tags)) return map;
+  tags
+    .filter((t) => String(t || '').startsWith(MONTHLY_CF_PREFIX))
+    .forEach((t) => {
+      const parts = String(t).slice(MONTHLY_CF_PREFIX.length).split(':');
+      const [key, daysStr, amountStr, fromEnd] = parts;
+      const days = Math.max(0, Number(daysStr || 0));
+      const amount = Math.max(0, Number(amountStr || 0));
+      if (key && (days > 0 || amount > 0)) {
+        map[key] = { key, days, amount, fromEnd: fromEnd || '' };
+      }
+    });
+  return map;
+};
+
+const withMonthlyCarryForwardTag = (tags, serviceName, days, amount, fromEnd = '') => {
+  const key = normalizeSvcKey(serviceName);
+  const base = (Array.isArray(tags) ? tags : []).filter(
+    (t) => !String(t || '').startsWith(`${MONTHLY_CF_PREFIX}${key}:`)
+  );
+  const d = Math.max(0, Number(days || 0));
+  const a = Math.max(0, Number(amount || 0));
+  if (d > 0 || a > 0) {
+    base.push(`${MONTHLY_CF_PREFIX}${key}:${d}:${a}:${fromEnd || ''}`);
+  }
+  return base;
+};
+
+const parseBillAuditMeta = (bill) => {
+  const raw = String(bill?.notes || '');
+  const dueMatch = raw.match(/Due Collection:\s*([^•]+)/i);
+  const paidMatch = raw.match(/Paid on:\s*([^•]+)/i);
+  const periodMatch = raw.match(/Period:\s*([^•]+)/i);
+  const cfMatch = raw.match(/Carry Forward:\s*([^•]+)/i);
+  const cfAppliedMatch = raw.match(/CF Applied:\s*([^•]+)/i);
+  const dueDate = dueMatch ? dueMatch[1].trim() : '';
+  const period = periodMatch ? periodMatch[1].trim() : '';
+  const carryForward = cfMatch ? cfMatch[1].trim() : '';
+  const cfApplied = cfAppliedMatch ? cfAppliedMatch[1].trim() : '';
+  const paid = Math.max(0, Number(bill?.paid_amount || 0));
+  const net = Math.max(0, Number(bill?.net_amount || 0));
+  const isPaid = paid >= net && net > 0;
+  const paidAt = paidMatch
+    ? paidMatch[1].trim()
+    : isPaid
+    ? formatBillDateTime(bill)
+    : '';
+  const cleanNotes = raw
+    .split('•')
+    .map((s) => s.trim())
+    .filter(
+      (s) =>
+        s &&
+        !/^Due Collection:/i.test(s) &&
+        !/^Paid on:/i.test(s) &&
+        !/^Period:/i.test(s) &&
+        !/^Carry Forward:/i.test(s) &&
+        !/^CF Applied:/i.test(s)
+    )
+    .join(' • ');
+  return { dueDate, paidAt, isPaid, period, carryForward, cfApplied, cleanNotes };
+};
+
 export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const canSeeKpi = Boolean(user?.permissions?.show_kpi_cards);
   const canSeeDailyCollection = Boolean(user?.permissions?.show_daily_collection);
   const canSeeSettledDue = Boolean(user?.permissions?.show_settled_due);
   const canSeePrescriptions = Boolean(user?.permissions?.show_prescriptions);
   const canSeeViewBills = Boolean(user?.permissions?.show_view_bills);
+  const canSearchAllCenters = Boolean(user?.permissions?.search_all_centers);
 
   const [patients, setPatients] = useState([]);
   const [appointments, setAppointments] = useState([]);
@@ -155,6 +338,8 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'due' | 'settled'
 
   const [showNewPatientModal, setShowNewPatientModal] = useState(false);
+  const [prefillPatient, setPrefillPatient] = useState(null);
+  const [showAllCentersSearch, setShowAllCentersSearch] = useState(false);
   const [editingPatient, setEditingPatient] = useState(null);
   const [deletingPatient, setDeletingPatient] = useState(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
@@ -162,13 +347,14 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const [billingMode, setBillingMode] = useState('add'); // 'add' | 'view'
   const [showCreateRxModal, setShowCreateRxModal] = useState(false);
   const [rxPatient, setRxPatient] = useState(null);
+  const [reportPatient, setReportPatient] = useState(null);
+  const [vitalsPatient, setVitalsPatient] = useState(null);
+  const [recordsModalState, setRecordsModalState] = useState(null); // { patient, mode: 'test_result' | 'attachments' | 'smart_scan' }
   const [rxRefreshKey, setRxRefreshKey] = useState(0);
   const [toast, setToast] = useState('');
 
   const effectiveView =
     activeView === 'collection' && !canSeeDailyCollection
-      ? 'patients'
-      : activeView === 'prescriptions' && !canSeePrescriptions
       ? 'patients'
       : activeView;
 
@@ -205,6 +391,24 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   useEffect(() => {
     loadPatients();
   }, [loadPatients]);
+
+  // Keep patients & appointments live across tabs/users without needing manual Refresh
+  useEffect(() => {
+    if (!clinic?.id) return undefined;
+    const refreshSilently = () => {
+      if (document.visibilityState === 'visible') {
+        loadPatients(true);
+      }
+    };
+    const timer = setInterval(refreshSilently, 10000);
+    window.addEventListener('focus', refreshSilently);
+    document.addEventListener('visibilitychange', refreshSilently);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refreshSilently);
+      document.removeEventListener('visibilitychange', refreshSilently);
+    };
+  }, [clinic?.id, loadPatients]);
 
   const allServiceFilterOptions = useMemo(() => {
     const names = new Set(OFFICIAL_CLINIC_SERVICES.map((s) => s.name));
@@ -363,12 +567,33 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   }, [patients]);
 
   const handlePatientCreated = (createdPayload, openBillsAfter) => {
-    const newPatient = createdPayload?.patient || createdPayload;
-    const newAppt = createdPayload?.appointment;
-    setPatients((prev) => [newPatient, ...prev]);
+    const rawPatient = createdPayload?.patient || createdPayload;
+    const newAppt = createdPayload?.appointment || null;
+    const newPatient = {
+      ...rawPatient,
+      created_at: rawPatient?.created_at || new Date().toISOString(),
+      latest_appointment: newAppt || rawPatient?.latest_appointment || null,
+      total_billed: Number(rawPatient?.total_billed || 0),
+      total_paid: Number(rawPatient?.total_paid || 0),
+      total_due: Number(rawPatient?.total_due || 0),
+      bill_count: Number(rawPatient?.bill_count || 0),
+      service_names: Array.isArray(rawPatient?.service_names) ? rawPatient.service_names : [],
+    };
+    setPatients((prev) => [
+      newPatient,
+      ...prev.filter((item) => String(item.id) !== String(newPatient.id)),
+    ]);
     if (newAppt) {
-      setAppointments((prev) => [newAppt, ...prev]);
+      setAppointments((prev) => [
+        newAppt,
+        ...prev.filter((item) => String(item.id) !== String(newAppt.id)),
+      ]);
     }
+    // Ensure a newly created entry today is always immediately visible even if viewing a past date
+    if (patientDateFilter && patientDateFilter !== getTodayLocalIso()) {
+      setPatientDateFilter(getTodayLocalIso());
+    }
+    setSearch('');
     setShowNewPatientModal(false);
     showToast(
       newAppt
@@ -520,6 +745,31 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {canSearchAllCenters && (
+            <button
+              type="button"
+              onClick={() => setShowAllCentersSearch(true)}
+              style={{
+                height: '36px',
+                padding: '0 13px',
+                borderRadius: '9px',
+                border: '1px solid rgba(125, 211, 252, 0.55)',
+                background: 'rgba(14, 165, 233, 0.22)',
+                color: '#f0f9ff',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Globe size={15} />
+              Search All Centers
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setShowNewPatientModal(true)}
@@ -604,6 +854,59 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
       >
         {/* Summary KPI Strip removed from Receptionist Portal */}
 
+        {/* Due Collection Notifications (only shows when reminders are due today or overdue) */}
+        {(() => {
+          const todayIso = getTodayLocalIso();
+          const alerts = [];
+          patients.forEach((p) => {
+            if (Number(p.total_due || 0) <= 0) return;
+            getDueRemindersFromTags(p.tags).forEach((rem) => {
+              if (rem.date && rem.date <= todayIso) {
+                alerts.push({ patient: p, ...rem });
+              }
+            });
+          });
+          if (alerts.length === 0) return null;
+          return (
+            <div
+              style={{
+                background: '#fffbeb',
+                border: '1px solid #fcd34d',
+                borderRadius: '12px',
+                padding: '10px 14px',
+                display: 'grid',
+                gap: '6px',
+              }}
+            >
+              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#92400e', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Clock size={14} />
+                Due Collection Reminders ({alerts.length})
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {alerts.map((a, idx) => (
+                  <button
+                    key={`${a.patient.id}-${a.date}-${idx}`}
+                    type="button"
+                    onClick={() => openBillingModal(a.patient, 'add')}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      border: '1px solid #f59e0b',
+                      background: '#ffffff',
+                      color: '#92400e',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {a.patient.full_name} • {formatCurrency(a.patient.total_due)} ({a.date < todayIso ? `Overdue: ${a.date}` : 'Due Today'})
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Patients List Card */}
         <section
           style={{
@@ -614,31 +917,38 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
             overflow: 'hidden',
           }}
         >
-          {/* Toolbar */}
+          {/* Toolbar (Single Row) */}
           <div
             style={{
-              padding: '14px 16px',
+              padding: '12px 14px',
               borderBottom: '1px solid #e2e8f0',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '10px',
-              flexWrap: 'wrap',
+              display: 'grid',
+              gap: '6px',
             }}
           >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'nowrap', overflowX: 'auto', paddingBottom: '2px' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                flexWrap: 'nowrap',
+                overflowX: 'auto',
+                paddingBottom: '2px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'nowrap', flexShrink: 0 }}>
                 <button
                   type="button"
                   onClick={() => setActiveView('patients')}
                   style={{
                     height: '34px',
-                    padding: '0 13px',
+                    padding: '0 11px',
                     borderRadius: '9px',
                     border: activeView === 'patients' ? '1px solid #1f2d52' : '1px solid #cbd5e1',
                     background: activeView === 'patients' ? '#1f2d52' : '#ffffff',
                     color: activeView === 'patients' ? '#ffffff' : '#334155',
-                    fontSize: '12.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
@@ -652,110 +962,96 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                   onClick={() => setActiveView('appointments')}
                   style={{
                     height: '34px',
-                    padding: '0 13px',
+                    padding: '0 11px',
                     borderRadius: '9px',
                     border: activeView === 'appointments' ? '1px solid #0f4c5c' : '1px solid #cbd5e1',
                     background: activeView === 'appointments' ? '#0f4c5c' : '#ffffff',
                     color: activeView === 'appointments' ? '#ffffff' : '#334155',
-                    fontSize: '12.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
                   }}
                 >
-                  Appointments &amp; Consultations ({filteredAppointments.length})
+                  Appointments &amp; Consults ({filteredAppointments.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveView('tele_consult')}
                   style={{
                     height: '34px',
-                    padding: '0 13px',
+                    padding: '0 11px',
                     borderRadius: '9px',
                     border: activeView === 'tele_consult' ? '1px solid #2563eb' : '1px solid #cbd5e1',
                     background: activeView === 'tele_consult' ? '#2563eb' : '#ffffff',
                     color: activeView === 'tele_consult' ? '#ffffff' : '#334155',
-                    fontSize: '12.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '6px',
+                    gap: '5px',
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
                   }}
                 >
-                  <Video size={14} />
-                  Online Tele Consultation ({filteredTeleConsults.length})
+                  <Video size={13} />
+                  Tele Consult ({filteredTeleConsults.length})
                 </button>
-                {canSeePrescriptions && (
                 <button
                   type="button"
                   onClick={() => setActiveView('prescriptions')}
                   style={{
                     height: '34px',
-                    padding: '0 13px',
+                    padding: '0 11px',
                     borderRadius: '9px',
                     border: effectiveView === 'prescriptions' ? '1px solid #7c3aed' : '1px solid #cbd5e1',
                     background: effectiveView === 'prescriptions' ? '#7c3aed' : '#ffffff',
                     color: effectiveView === 'prescriptions' ? '#ffffff' : '#334155',
-                    fontSize: '12.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '6px',
+                    gap: '5px',
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
                   }}
                 >
-                  <Pill size={14} />
+                  <Pill size={13} />
                   Prescriptions
                 </button>
-                )}
                 {canSeeDailyCollection && (
                 <button
                   type="button"
                   onClick={() => setActiveView('collection')}
                   style={{
                     height: '34px',
-                    padding: '0 13px',
+                    padding: '0 11px',
                     borderRadius: '9px',
                     border: effectiveView === 'collection' ? '1px solid #059669' : '1px solid #cbd5e1',
                     background: effectiveView === 'collection' ? '#059669' : '#ffffff',
                     color: effectiveView === 'collection' ? '#ffffff' : '#334155',
-                    fontSize: '12.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '6px',
+                    gap: '5px',
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
                   }}
                 >
-                  <BarChart3 size={14} />
+                  <BarChart3 size={13} />
                   Daily Collection
                 </button>
                 )}
               </div>
-              <div style={{ fontSize: '12px', color: '#64748b' }}>
-                {effectiveView === 'patients'
-                  ? `Showing patients registered at ${clinic?.name}`
-                  : effectiveView === 'tele_consult'
-                  ? `Online video / tele consultations scheduled at ${clinic?.name}`
-                  : effectiveView === 'prescriptions'
-                  ? `Saved & doctor-added clinical prescriptions for ${clinic?.name}`
-                  : effectiveView === 'collection'
-                  ? `Cash / UPI / Card daily handover report for ${clinic?.name}`
-                  : `Live OPD queue & appointments at ${clinic?.name}`}
-              </div>
-            </div>
 
-            {effectiveView !== 'prescriptions' && effectiveView !== 'collection' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: '1 1 280px', justifyContent: 'flex-end' }}>
-              <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: '320px', minWidth: '160px' }}>
+              {effectiveView !== 'prescriptions' && effectiveView !== 'collection' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'nowrap', flexShrink: 0, marginLeft: 'auto' }}>
+                <div style={{ position: 'relative', width: '215px', flexShrink: 0 }}>
                 <Search
                   size={15}
                   color="#64748b"
@@ -809,20 +1105,21 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
               </div>
 
               {effectiveView === 'patients' && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
                   <input
                     type="date"
                     value={patientDateFilter}
                     onChange={(e) => setPatientDateFilter(e.target.value)}
                     title="Filter patients by date"
                     style={{
-                      height: '36px',
-                      padding: '0 8px',
-                      borderRadius: '9px',
+                      height: '34px',
+                      width: '132px',
+                      padding: '0 6px',
+                      borderRadius: '8px',
                       border: '1px solid #cbd5e1',
                       background: '#ffffff',
                       color: '#0f172a',
-                      fontSize: '12.5px',
+                      fontSize: '12px',
                       fontWeight: 600,
                       boxSizing: 'border-box',
                     }}
@@ -948,6 +1245,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
               ) : null}
             </div>
             )}
+            </div>
           </div>
 
           {error && (
@@ -979,7 +1277,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
             </div>
           ) : effectiveView === 'collection' && canSeeDailyCollection ? (
             <DailyCollectionView clinic={clinic} patients={patients} />
-          ) : effectiveView === 'prescriptions' && canSeePrescriptions ? (
+          ) : effectiveView === 'prescriptions' ? (
             <div style={{ padding: '14px', display: 'grid', gap: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                 <button
@@ -1168,7 +1466,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                   <Plus size={13} />
                                   Add Bill
                                 </button>
-                                {canSeeViewBills && (
                                 <button
                                   type="button"
                                   onClick={() => openBillingModal(matchedPatient, 'view')}
@@ -1190,7 +1487,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                   <Receipt size={13} />
                                   View Bills
                                 </button>
-                                )}
                               </div>
                             </td>
                           </tr>
@@ -1285,7 +1581,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             <Plus size={14} />
                             Add Bill
                           </button>
-                          {canSeeViewBills && (
                           <button
                             type="button"
                             onClick={() => openBillingModal(matchedPatient, 'view')}
@@ -1308,7 +1603,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             <Receipt size={14} />
                             View Bills
                           </button>
-                          )}
                         </div>
                       </div>
                     );
@@ -1335,7 +1629,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                         <th style={{ padding: '10px 14px' }}>Doctor</th>
                         <th style={{ padding: '10px 14px' }}>Type / Purpose</th>
                         <th style={{ padding: '10px 14px' }}>Status</th>
-                        {canSeeSettledDue && <th style={{ padding: '10px 14px', textAlign: 'right' }}>Due</th>}
+                        <th style={{ padding: '10px 14px', textAlign: 'right' }}>Due</th>
                         <th style={{ padding: '10px 14px', textAlign: 'right' }}>Bills</th>
                       </tr>
                     </thead>
@@ -1528,7 +1822,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                   <Plus size={13} />
                                   Add Bill
                                 </button>
-                                {canSeeViewBills && (
                                 <button
                                   type="button"
                                   onClick={() => openBillingModal(matchedPatient, 'view')}
@@ -1550,7 +1843,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                   <Receipt size={13} />
                                   View Bills
                                 </button>
-                                )}
                               </div>
                             </td>
                           </tr>
@@ -1641,7 +1933,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             <Plus size={14} />
                             Add Bill
                           </button>
-                          {canSeeViewBills && (
                           <button
                             type="button"
                             onClick={() => openBillingModal(matchedPatient, 'view')}
@@ -1664,7 +1955,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             <Receipt size={14} />
                             View Bills
                           </button>
-                          )}
                         </div>
                       </div>
                     );
@@ -1693,7 +1983,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                       <th style={{ padding: '10px 14px' }}>Phone</th>
                       <th style={{ padding: '10px 14px', textAlign: 'right' }}>Billed</th>
                       <th style={{ padding: '10px 14px', textAlign: 'right' }}>Paid</th>
-                      {canSeeSettledDue && <th style={{ padding: '10px 14px', textAlign: 'right' }}>Due</th>}
+                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Due</th>
                       <th style={{ padding: '10px 14px', textAlign: 'right' }}>Actions</th>
                     </tr>
                   </thead>
@@ -1709,9 +1999,44 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                             {getHealthPlixIdFromTags(p.tags) || '--'}
                           </td>
                           <td style={{ padding: '11px 14px' }}>
-                            <div style={{ fontWeight: 700, color: '#0f172a' }}>
-                              {p.salutation ? `${p.salutation} ` : ''}
-                              {p.full_name}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                onClick={() => setReportPatient(p)}
+                                title="View patient report"
+                                style={{
+                                  fontWeight: 700,
+                                  color: '#0f172a',
+                                  background: 'transparent',
+                                  border: 'none',
+                                  padding: 0,
+                                  fontSize: 'inherit',
+                                  cursor: 'pointer',
+                                  textAlign: 'left',
+                                  textDecoration: 'underline',
+                                  textDecorationColor: '#cbd5e1',
+                                  textUnderlineOffset: '3px',
+                                }}
+                              >
+                                {p.salutation ? `${p.salutation} ` : ''}
+                                {p.full_name}
+                              </button>
+                              {getTagValueByPrefix(p.tags, FROM_CENTER_PREFIX) && (
+                                <span
+                                  style={{
+                                    fontSize: '10px',
+                                    fontWeight: 700,
+                                    color: '#4338ca',
+                                    background: '#e0e7ff',
+                                    border: '1px solid #c7d2fe',
+                                    borderRadius: '999px',
+                                    padding: '1px 7px',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  From: {getTagValueByPrefix(p.tags, FROM_CENTER_PREFIX)}
+                                </span>
+                              )}
                             </div>
                             {p.guardian_name && (
                               <div style={{ fontSize: '11.5px', color: '#64748b' }}>
@@ -1722,7 +2047,13 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                               <div style={{ fontSize: '11px', color: '#0f4c5c', marginTop: '2px', fontWeight: 600 }}>
                                 {p.latest_appointment.category_label}
                                 {p.latest_appointment.doctor_name ? ` • ${p.latest_appointment.doctor_name}` : ''}
-                                {p.latest_appointment.scheduled_date ? ` (${p.latest_appointment.scheduled_date})` : ''}
+                                {p.latest_appointment.scheduled_date
+                                  ? ` (${p.latest_appointment.scheduled_date}${
+                                      formatTime24To12(p.latest_appointment.scheduled_time)
+                                        ? ` • ${formatTime24To12(p.latest_appointment.scheduled_time)}`
+                                        : ''
+                                    })`
+                                  : ''}
                               </div>
                             )}
                           </td>
@@ -1741,7 +2072,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                           <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 700, color: '#059669', whiteSpace: 'nowrap' }}>
                             {formatCurrency(p.total_paid)}
                           </td>
-                          {canSeeSettledDue && (
                           <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                             <span
                               style={{
@@ -1754,10 +2084,9 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                 color: due > 0 ? '#b45309' : '#15803d',
                               }}
                             >
-                              {due > 0 ? formatCurrency(due) : 'Settled'}
+                              {due > 0 ? formatCurrency(due) : '₹0'}
                             </span>
                           </td>
-                          )}
                           <td style={{ padding: '11px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                               <button
@@ -1783,6 +2112,27 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                               </button>
                               <button
                                 type="button"
+                                onClick={() => openBillingModal(p, 'view')}
+                                style={{
+                                  height: '32px',
+                                  padding: '0 10px',
+                                  borderRadius: '8px',
+                                  border: 'none',
+                                  background: '#1f2d52',
+                                  color: '#ffffff',
+                                  fontSize: '12px',
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Receipt size={13} />
+                                View Bills
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => setRxPatient(p)}
                                 title="View prescriptions added by doctors"
                                 style={{
@@ -1803,67 +2153,16 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                 <Pill size={13} />
                                 View Rx
                               </button>
-                              {canSeeViewBills && (
-                              <button
-                                type="button"
-                                onClick={() => openBillingModal(p, 'view')}
-                                style={{
-                                  height: '32px',
-                                  padding: '0 10px',
-                                  borderRadius: '8px',
-                                  border: 'none',
-                                  background: '#1f2d52',
-                                  color: '#ffffff',
-                                  fontSize: '12px',
-                                  fontWeight: 700,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '5px',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                <Receipt size={13} />
-                                View Bills
-                              </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => setEditingPatient(p)}
-                                title="Edit patient"
-                                aria-label="Edit patient"
-                                style={{
-                                  height: '32px',
-                                  width: '32px',
-                                  borderRadius: '8px',
-                                  border: '1px solid #cbd5e1',
-                                  background: '#ffffff',
-                                  color: '#1e293b',
-                                  display: 'grid',
-                                  placeItems: 'center',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                <Pencil size={13} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeletingPatient(p)}
-                                title="Delete patient"
-                                aria-label="Delete patient"
-                                style={{
-                                  height: '32px',
-                                  width: '32px',
-                                  borderRadius: '8px',
-                                  border: '1px solid #fecaca',
-                                  background: '#fef2f2',
-                                  color: '#dc2626',
-                                  display: 'grid',
-                                  placeItems: 'center',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                <Trash2 size={13} />
-                              </button>
+                              <PatientMoreActionsButton
+                                patient={p}
+                                onSelectVitals={(pat) => setVitalsPatient(pat)}
+                                onSelectTestResult={(pat) => setRecordsModalState({ patient: pat, mode: 'test_result' })}
+                                onSelectPrescription={(pat) => setRxPatient(pat)}
+                                onSelectAttachments={(pat) => setRecordsModalState({ patient: pat, mode: 'attachments' })}
+                                onSelectSmartScan={(pat) => setRecordsModalState({ patient: pat, mode: 'smart_scan' })}
+                                onSelectEdit={(pat) => setEditingPatient(pat)}
+                                onSelectDelete={(pat) => setDeletingPatient(pat)}
+                              />
                             </div>
                           </td>
                         </tr>
@@ -1898,8 +2197,43 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                                 [HP: {getHealthPlixIdFromTags(p.tags)}]
                               </span>
                             )}
-                            {p.salutation ? `${p.salutation} ` : ''}
-                            {p.full_name}
+                            <button
+                              type="button"
+                              onClick={() => setReportPatient(p)}
+                              style={{
+                                background: 'transparent',
+                                border: 'none',
+                                padding: 0,
+                                font: 'inherit',
+                                fontWeight: 800,
+                                color: '#0f172a',
+                                cursor: 'pointer',
+                                textDecoration: 'underline',
+                                textDecorationColor: '#cbd5e1',
+                                textUnderlineOffset: '3px',
+                              }}
+                            >
+                              {p.salutation ? `${p.salutation} ` : ''}
+                              {p.full_name}
+                            </button>
+                            {getTagValueByPrefix(p.tags, FROM_CENTER_PREFIX) && (
+                              <span
+                                style={{
+                                  display: 'inline-block',
+                                  marginLeft: '6px',
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  color: '#4338ca',
+                                  background: '#e0e7ff',
+                                  border: '1px solid #c7d2fe',
+                                  borderRadius: '999px',
+                                  padding: '1px 7px',
+                                  verticalAlign: 'middle',
+                                }}
+                              >
+                                From: {getTagValueByPrefix(p.tags, FROM_CENTER_PREFIX)}
+                              </span>
+                            )}
                           </div>
                           <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
                             {p.age} {p.age_unit || 'Years'} • {p.gender} • {p.phone}
@@ -1999,7 +2333,6 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                           <Pill size={14} />
                           Rx
                         </button>
-                        {canSeeViewBills && (
                         <button
                           type="button"
                           onClick={() => openBillingModal(p, 'view')}
@@ -2022,45 +2355,17 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                           <Receipt size={14} />
                           View ({p.bill_count || 0})
                         </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setEditingPatient(p)}
-                          title="Edit patient"
-                          style={{
-                            height: '36px',
-                            width: '36px',
-                            borderRadius: '9px',
-                            border: '1px solid #cbd5e1',
-                            background: '#ffffff',
-                            color: '#1e293b',
-                            display: 'grid',
-                            placeItems: 'center',
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                          }}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingPatient(p)}
-                          title="Delete patient"
-                          style={{
-                            height: '36px',
-                            width: '36px',
-                            borderRadius: '9px',
-                            border: '1px solid #fecaca',
-                            background: '#fef2f2',
-                            color: '#dc2626',
-                            display: 'grid',
-                            placeItems: 'center',
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                          }}
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        <PatientMoreActionsButton
+                          patient={p}
+                          size={36}
+                          onSelectVitals={(pat) => setVitalsPatient(pat)}
+                          onSelectTestResult={(pat) => setRecordsModalState({ patient: pat, mode: 'test_result' })}
+                          onSelectPrescription={(pat) => setRxPatient(pat)}
+                          onSelectAttachments={(pat) => setRecordsModalState({ patient: pat, mode: 'attachments' })}
+                          onSelectSmartScan={(pat) => setRecordsModalState({ patient: pat, mode: 'smart_scan' })}
+                          onSelectEdit={(pat) => setEditingPatient(pat)}
+                          onSelectDelete={(pat) => setDeletingPatient(pat)}
+                        />
                       </div>
                     </div>
                   );
@@ -2099,21 +2404,28 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
           doctors={availableDoctors}
           existingPatients={patients}
           initialPatient={editingPatient}
+          prefillPatient={!editingPatient ? prefillPatient : null}
           onOpenExistingBilling={(p) => {
             setShowNewPatientModal(false);
+            setPrefillPatient(null);
             setEditingPatient(null);
             openBillingModal(p, canSeeViewBills ? 'view' : 'add');
           }}
           onOpenExistingBook={(p) => {
             setShowNewPatientModal(false);
+            setPrefillPatient(null);
             setEditingPatient(null);
             setBookingPatient(p);
           }}
           onClose={() => {
             setShowNewPatientModal(false);
+            setPrefillPatient(null);
             setEditingPatient(null);
           }}
-          onCreated={handlePatientCreated}
+          onCreated={(created, openBillsAfter) => {
+            setPrefillPatient(null);
+            handlePatientCreated(created, openBillsAfter);
+          }}
           onUpdated={handlePatientUpdated}
         />
       )}
@@ -2197,17 +2509,50 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         </div>
       )}
 
+      {/* All Centers Patient Search Modal (Super Admin permission controlled) */}
+      {showAllCentersSearch && canSearchAllCenters && (
+        <AllCentersPatientSearchModal
+          currentClinicId={clinic?.id}
+          onClose={() => setShowAllCentersSearch(false)}
+          onSelectPatient={(pat) => {
+            setShowAllCentersSearch(false);
+            setEditingPatient(null);
+            setPrefillPatient(pat);
+            setShowNewPatientModal(true);
+          }}
+          onViewBills={(pat, mode = 'view') => {
+            setShowAllCentersSearch(false);
+            openBillingModal(pat, mode);
+          }}
+          onViewRx={(pat) => {
+            setShowAllCentersSearch(false);
+            setRxPatient(pat);
+          }}
+        />
+      )}
+
       {/* Patient Bills Modal */}
       {billingPatient && (
         <PatientBillsModal
           patient={billingPatient}
           initialMode={billingMode}
           clinic={clinic}
+          doctors={availableDoctors}
           showSummary={canSeeKpi}
           showViewBills={canSeeViewBills}
           onClose={() => setBillingPatient(null)}
           onUpdated={handleBillUpdated}
           onToast={showToast}
+        />
+      )}
+
+      {/* Patient Report Popup Modal (click patient name) */}
+      {reportPatient && (
+        <PatientReportModal
+          patient={reportPatient}
+          clinic={clinic}
+          permissions={user?.permissions || {}}
+          onClose={() => setReportPatient(null)}
         />
       )}
 
@@ -2218,6 +2563,33 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
           clinic={clinic}
           refreshKey={rxRefreshKey}
           onClose={() => setRxPatient(null)}
+        />
+      )}
+
+      {/* Patient Vitals Modal (3-dots menu) */}
+      {vitalsPatient && (
+        <PatientVitalsModal
+          patient={vitalsPatient}
+          onClose={() => setVitalsPatient(null)}
+          onSaved={(updatedPat) => {
+            setPatients((prev) => prev.map((x) => (x.id === updatedPat.id ? { ...x, tags: updatedPat.tags } : x)));
+          }}
+          onToast={showToast}
+        />
+      )}
+
+      {/* Patient Test Results / Attachments / Smart Scan Report Modal (3-dots menu) */}
+      {recordsModalState?.patient && (
+        <PatientRecordsModal
+          patient={recordsModalState.patient}
+          mode={recordsModalState.mode}
+          onClose={() => setRecordsModalState(null)}
+          onSaved={(updatedPat) => {
+            setPatients((prev) =>
+              prev.map((x) => (x.id === updatedPat.id ? { ...x, documents: updatedPat.documents } : x))
+            );
+          }}
+          onToast={showToast}
         />
       )}
 
@@ -2311,6 +2683,7 @@ function ReceptionNewPatientModal({
   doctors = [],
   existingPatients = [],
   initialPatient,
+  prefillPatient = null,
   onOpenExistingBilling,
   onOpenExistingBook,
   onClose,
@@ -2318,22 +2691,63 @@ function ReceptionNewPatientModal({
   onUpdated,
 }) {
   const isEdit = Boolean(initialPatient);
-  const [salutation, setSalutation] = useState(initialPatient?.salutation || 'Mr.');
-  const [fullName, setFullName] = useState(initialPatient?.full_name || '');
-  const [phone, setPhone] = useState(initialPatient?.phone || '');
-  const [gender, setGender] = useState(initialPatient?.gender || 'Male');
-  const [dob, setDob] = useState(initialPatient?.date_of_birth || '');
+  const seed = initialPatient || prefillPatient || null;
+  const sourceCenterLabel = !isEdit && prefillPatient
+    ? (prefillPatient.clinic_city
+        ? `${prefillPatient.clinic_city}${prefillPatient.clinic_name ? ` — ${prefillPatient.clinic_name}` : ''}`
+        : (prefillPatient.clinic_name || `Center #${prefillPatient.clinic}`))
+    : getTagValueByPrefix(initialPatient?.tags, FROM_CENTER_PREFIX);
+  const [salutation, setSalutation] = useState(seed?.salutation || 'Mr.');
+  const [fullName, setFullName] = useState(seed?.full_name || '');
+  const [phone, setPhone] = useState(seed?.phone || '');
+  const [gender, setGender] = useState(seed?.gender || 'Male');
+  const [dob, setDob] = useState(seed?.date_of_birth || '');
   const [age, setAge] = useState(
-    initialPatient?.age !== undefined && initialPatient?.age !== null ? String(initialPatient.age) : ''
+    seed?.age !== undefined && seed?.age !== null ? String(seed.age) : ''
   );
-  const [ageUnit, setAgeUnit] = useState(initialPatient?.age_unit || 'Years');
-  const [guardianName, setGuardianName] = useState(initialPatient?.guardian_name || '');
-  const [city, setCity] = useState(initialPatient?.city || clinic?.city || '');
-  const [address, setAddress] = useState(initialPatient?.address || '');
-  const [pinCode, setPinCode] = useState(initialPatient?.pin_code || '');
-  const [email, setEmail] = useState(initialPatient?.email || '');
-  const [healthPlixId, setHealthPlixId] = useState(() => getHealthPlixIdFromTags(initialPatient?.tags));
-  const [referredDoctor, setReferredDoctor] = useState(() => getReferredDocFromTags(initialPatient?.tags));
+  const [ageUnit, setAgeUnit] = useState(seed?.age_unit || 'Years');
+  const [guardianName, setGuardianName] = useState(seed?.guardian_name || '');
+  const [city, setCity] = useState(seed?.city || clinic?.city || '');
+  const [address, setAddress] = useState(seed?.address || '');
+  const [pinCode, setPinCode] = useState(seed?.pin_code || '');
+  const [email, setEmail] = useState(seed?.email || '');
+  const [healthPlixId, setHealthPlixId] = useState(() => getHealthPlixIdFromTags(seed?.tags));
+  const [referredDoctor, setReferredDoctor] = useState(() => getReferredDocFromTags(seed?.tags));
+  const [visitNo, setVisitNo] = useState(() => {
+    if (isEdit) {
+      const tagNo = getTagValueByPrefix(initialPatient?.tags, VISIT_NO_PREFIX);
+      if (tagNo) return tagNo;
+      const dbNo = Number(initialPatient?.total_visits || 0);
+      return String(dbNo > 0 ? dbNo : 1);
+    }
+    if (prefillPatient) {
+      return getNextVisitNoForPatient(prefillPatient, [...existingPatients, prefillPatient]);
+    }
+    return '1';
+  });
+  const [visitNoManuallyEdited, setVisitNoManuallyEdited] = useState(false);
+  const [weightKg, setWeightKg] = useState(() => getTagValueByPrefix(seed?.tags, WEIGHT_PREFIX));
+  const [headCircCm, setHeadCircCm] = useState(() => getTagValueByPrefix(seed?.tags, HEAD_CIRC_PREFIX));
+
+  useEffect(() => {
+    if (isEdit || visitNoManuallyEdited) return;
+    const nameKey = fullName.trim().toLowerCase();
+    const phoneKey = phone.replace(/\D/g, '').slice(-10);
+    if (!nameKey && phoneKey.length < 7) {
+      setVisitNo('1');
+      return;
+    }
+    const matched = existingPatients.find((ep) => {
+      const epName = String(ep?.full_name || '').trim().toLowerCase();
+      const epPhone = String(ep?.phone || '').replace(/\D/g, '').slice(-10);
+      return (nameKey && epName === nameKey) || (phoneKey.length >= 7 && epPhone === phoneKey);
+    });
+    if (matched) {
+      setVisitNo(getNextVisitNoForPatient(matched, existingPatients));
+    } else {
+      setVisitNo('1');
+    }
+  }, [isEdit, visitNoManuallyEdited, fullName, phone, existingPatients]);
   const matchedInitialDoc = initialPatient?.latest_appointment?.doctor_name
     ? doctors.find((d) => d.full_name === initialPatient.latest_appointment.doctor_name)
     : null;
@@ -2351,6 +2765,7 @@ function ReceptionNewPatientModal({
     initialPatient?.latest_appointment?.category || 'appointment'
   );
   const [dpdpConsent, setDpdpConsent] = useState(initialPatient?.dpdp_consent_given ?? true);
+  const [showNameSuggestions, setShowNameSuggestions] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [rxSuggestions] = useState(() => getClinicalSuggestions());
@@ -2418,9 +2833,24 @@ function ReceptionNewPatientModal({
         const nextHp = healthPlixId.trim();
         const prevRef = getReferredDocFromTags(initialPatient?.tags);
         const nextRef = referredDoctor.trim();
-        if (nextHp !== prevHp || nextRef !== prevRef) {
+        const prevVisitNo = getTagValueByPrefix(initialPatient?.tags, VISIT_NO_PREFIX);
+        const nextVisitNo = visitNo.trim();
+        const prevWeight = getTagValueByPrefix(initialPatient?.tags, WEIGHT_PREFIX);
+        const nextWeight = weightKg.trim();
+        const prevHc = getTagValueByPrefix(initialPatient?.tags, HEAD_CIRC_PREFIX);
+        const nextHc = headCircCm.trim();
+        if (
+          nextHp !== prevHp ||
+          nextRef !== prevRef ||
+          nextVisitNo !== prevVisitNo ||
+          nextWeight !== prevWeight ||
+          nextHc !== prevHc
+        ) {
           let nextTags = withHealthPlixIdTag(updatedAccount?.patient?.tags || initialPatient?.tags, nextHp);
           nextTags = withReferredDocTag(nextTags, nextRef);
+          nextTags = withTagValueByPrefix(nextTags, VISIT_NO_PREFIX, nextVisitNo);
+          nextTags = withTagValueByPrefix(nextTags, WEIGHT_PREFIX, nextWeight);
+          nextTags = withTagValueByPrefix(nextTags, HEAD_CIRC_PREFIX, nextHc);
           await updatePatientTags(initialPatient.id, nextTags);
           if (updatedAccount?.patient) {
             updatedAccount.patient = { ...updatedAccount.patient, tags: nextTags };
@@ -2469,9 +2899,19 @@ function ReceptionNewPatientModal({
         const createdPatient = created?.patient || created;
         const cleanHp = healthPlixId.trim();
         const cleanRef = referredDoctor.trim();
-        if ((cleanHp || cleanRef) && createdPatient?.id) {
+        const cleanVisitNo = visitNo.trim();
+        const cleanWeight = weightKg.trim();
+        const cleanHc = headCircCm.trim();
+        const cleanFromCenter = !isEdit && sourceCenterLabel ? sourceCenterLabel.trim() : '';
+        if ((cleanHp || cleanRef || cleanVisitNo || cleanWeight || cleanHc || cleanFromCenter) && createdPatient?.id) {
           let nextTags = withHealthPlixIdTag(createdPatient?.tags, cleanHp);
           nextTags = withReferredDocTag(nextTags, cleanRef);
+          nextTags = withTagValueByPrefix(nextTags, VISIT_NO_PREFIX, cleanVisitNo);
+          nextTags = withTagValueByPrefix(nextTags, WEIGHT_PREFIX, cleanWeight);
+          nextTags = withTagValueByPrefix(nextTags, HEAD_CIRC_PREFIX, cleanHc);
+          if (cleanFromCenter) {
+            nextTags = withTagValueByPrefix(nextTags, FROM_CENTER_PREFIX, cleanFromCenter);
+          }
           await updatePatientTags(createdPatient.id, nextTags);
           if (created?.patient) {
             created.patient = { ...created.patient, tags: nextTags };
@@ -2509,7 +2949,7 @@ function ReceptionNewPatientModal({
         style={{
           width: '100%',
           minWidth: 0,
-          maxWidth: '760px',
+          maxWidth: '980px',
           maxHeight: '100%',
           background: '#ffffff',
           borderRadius: '14px',
@@ -2566,11 +3006,32 @@ function ReceptionNewPatientModal({
             </div>
           )}
 
+          {sourceCenterLabel && (
+            <div
+              style={{
+                padding: '7px 12px',
+                borderRadius: '8px',
+                background: '#eef2ff',
+                border: '1px solid #c7d2fe',
+                color: '#3730a3',
+                fontSize: '12px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                width: 'fit-content',
+              }}
+            >
+              <Globe size={14} />
+              Taken from: {sourceCenterLabel}
+            </div>
+          )}
+
           <div
             className="sa-inline-form-grid"
-            style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px 12px' }}
           >
-            <div>
+            <div style={{ position: 'relative' }}>
               <label style={labelStyle}>Salutation &amp; Full Name *</label>
               <div style={{ display: 'flex', gap: '6px' }}>
                 <select
@@ -2586,12 +3047,146 @@ function ReceptionNewPatientModal({
                   <option value="Baby">Baby</option>
                 </select>
                 <input
+                  type="text"
+                  name="kc_pat_lookup_name"
+                  autoComplete="off"
+                  data-lpignore="true"
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  onFocus={() => {
+                    if (!isEdit) setShowNameSuggestions(true);
+                  }}
+                  onBlur={() => {
+                    setTimeout(() => setShowNameSuggestions(false), 180);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setShowNameSuggestions(false);
+                  }}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    if (!isEdit) setShowNameSuggestions(true);
+                  }}
                   placeholder="Enter patient full name"
                   style={{ ...inputStyle, flex: 1, minWidth: 0 }}
                 />
               </div>
+              {!isEdit && showNameSuggestions && (() => {
+                const q = fullName.trim().toLowerCase();
+                if (!q) return null;
+                const matches = existingPatients
+                  .filter((ep) => {
+                    const hp = getHealthPlixIdFromTags(ep.tags).toLowerCase();
+                    return (
+                      String(ep.full_name || '').toLowerCase().includes(q) ||
+                      String(ep.patient_code || '').toLowerCase().includes(q) ||
+                      hp.includes(q) ||
+                      String(ep.phone || '').toLowerCase().includes(q) ||
+                      String(ep.guardian_name || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .slice(0, 8);
+                if (matches.length === 0) return null;
+                return (
+                  <div
+                    onMouseDown={(e) => e.preventDefault()}
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      left: 0,
+                      right: 0,
+                      marginTop: '4px',
+                      background: '#ffffff',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '10px',
+                      boxShadow: '0 14px 32px rgba(15, 23, 42, 0.18)',
+                      maxHeight: '260px',
+                      overflowY: 'auto',
+                      zIndex: 60,
+                    }}
+                  >
+                    <div
+                      style={{
+                        padding: '6px 10px',
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.03em',
+                        color: '#475569',
+                        background: '#f8fafc',
+                        borderBottom: '1px solid #e2e8f0',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <span>Existing Patients ({matches.length})</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowNameSuggestions(false)}
+                        style={{ border: 'none', background: 'transparent', color: '#64748b', cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center' }}
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                    {matches.map((ep) => {
+                      const hpId = getHealthPlixIdFromTags(ep.tags);
+                      return (
+                        <div
+                          key={ep.id}
+                          onClick={() => {
+                            setSalutation(ep.salutation || 'Mr.');
+                            setFullName(ep.full_name || '');
+                            setPhone(ep.phone || '');
+                            setGender(ep.gender || 'Male');
+                            setDob(ep.date_of_birth || '');
+                            setAge(ep.age !== undefined && ep.age !== null ? String(ep.age) : '');
+                            setAgeUnit(ep.age_unit || 'Years');
+                            setGuardianName(ep.guardian_name || '');
+                            setCity(ep.city || clinic?.city || '');
+                            setAddress(ep.address || '');
+                            setPinCode(ep.pin_code || '');
+                            setEmail(ep.email || '');
+                            setHealthPlixId(hpId);
+                            setReferredDoctor(getReferredDocFromTags(ep.tags));
+                            setVisitNo(getNextVisitNoForPatient(ep, existingPatients));
+                            setVisitNoManuallyEdited(false);
+                            setWeightKg(getTagValueByPrefix(ep.tags, WEIGHT_PREFIX));
+                            setHeadCircCm(getTagValueByPrefix(ep.tags, HEAD_CIRC_PREFIX));
+                            if (ep.latest_appointment?.doctor_name) {
+                              const docMatch = doctors.find((d) => d.full_name === ep.latest_appointment.doctor_name);
+                              if (docMatch?.id) setDoctorId(String(docMatch.id));
+                            }
+                            setShowNameSuggestions(false);
+                          }}
+                          style={{
+                            padding: '8px 10px',
+                            borderBottom: '1px solid #f1f5f9',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f172a' }}>
+                              {ep.salutation ? `${ep.salutation} ` : ''}{ep.full_name}
+                            </span>
+                            <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#0369a1', background: '#e0f2fe', padding: '0 6px', borderRadius: '999px' }}>
+                              {ep.patient_code}
+                            </span>
+                            {hpId && (
+                              <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#1d4ed8', background: '#dbeafe', padding: '0 6px', borderRadius: '999px' }}>
+                                HP: {hpId}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '1px' }}>
+                            {ep.age} {ep.age_unit || 'Years'} • {ep.gender}
+                            {ep.phone ? ` • ${ep.phone}` : ''}
+                            {ep.city || ep.address ? ` • ${ep.city || ep.address}` : ''}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
 
             <div>
@@ -2769,6 +3364,39 @@ function ReceptionNewPatientModal({
                 ))}
               </datalist>
             </div>
+
+            <div>
+              <label style={labelStyle}>Visit No. (Auto by entry count)</label>
+              <input
+                value={visitNo}
+                onChange={(e) => {
+                  setVisitNo(e.target.value);
+                  setVisitNoManuallyEdited(true);
+                }}
+                placeholder="1"
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>Weight (kg)</label>
+              <input
+                value={weightKg}
+                onChange={(e) => setWeightKg(e.target.value)}
+                placeholder="e.g. 12"
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>Head Circumference (cm)</label>
+              <input
+                value={headCircCm}
+                onChange={(e) => setHeadCircCm(e.target.value)}
+                placeholder="e.g. 48"
+                style={inputStyle}
+              />
+            </div>
           </div>
 
           <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#475569', cursor: 'pointer' }}>
@@ -2857,7 +3485,7 @@ function ReceptionNewPatientModal({
   );
 }
 
-function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary = false, showViewBills = false, onClose, onUpdated, onToast }) {
+function PatientBillsModal({ patient, initialMode = 'add', clinic, doctors = [], showSummary = false, showViewBills = false, onClose, onUpdated, onToast }) {
   const [modalMode, setModalMode] = useState(showViewBills ? initialMode : 'add');
   const [account, setAccount] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -2890,6 +3518,8 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   const [editingQuickServiceName, setEditingQuickServiceName] = useState('');
   const [newQuickName, setNewQuickName] = useState('');
   const [newQuickPrice, setNewQuickPrice] = useState('');
+  const [newQuickOwner, setNewQuickOwner] = useState('');
+  const [customQuickOwner, setCustomQuickOwner] = useState('');
 
   const [serviceName, setServiceName] = useState(() => {
     const list = loadQuickServices();
@@ -2900,15 +3530,14 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     const list = loadQuickServices();
     return list[0]?.price !== undefined ? String(list[0].price) : '';
   });
-  const [discount, setDiscount] = useState(() => String(getFollowupDiscountFromTags(patient?.tags)));
+  const [discount, setDiscount] = useState('0');
+  const [pendingAmount, setPendingAmount] = useState('0');
   const [savedFollowupDiscount, setSavedFollowupDiscount] = useState(() => getFollowupDiscountFromTags(patient?.tags));
-  const [applyOngoingFollowup, setApplyOngoingFollowup] = useState(() => getFollowupDiscountFromTags(patient?.tags) > 0);
+  const [applyOngoingFollowup, setApplyOngoingFollowup] = useState(false);
   const [paidAmount, setPaidAmount] = useState(() => {
     const list = loadQuickServices();
     const basePrice = Number(list[0]?.price || 0);
-    return basePrice > 0
-      ? String(Math.max(0, basePrice - getFollowupDiscountFromTags(patient?.tags)))
-      : '';
+    return basePrice > 0 ? String(basePrice) : '';
   });
   const readRecPrefs = () => {
     try {
@@ -2927,6 +3556,133 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   };
   const [paymentMode, setPaymentMode] = useState(() => readRecPrefs().paymentMode || 'Cash');
   const [notes, setNotes] = useState('');
+  const [dueCollectionDate, setDueCollectionDate] = useState('');
+  const [dueCollectionDays, setDueCollectionDays] = useState('');
+  const [showDueInfo, setShowDueInfo] = useState(false);
+
+  // Monthly package start/end date & carry-forward tracking
+  const [monthlyStartDate, setMonthlyStartDate] = useState(() => getTodayLocalIso());
+  const [monthlyTotalDays, setMonthlyTotalDays] = useState('30');
+  const [monthlyEndDate, setMonthlyEndDate] = useState(() => addDaysToIso(getTodayLocalIso(), 29));
+  const [monthlyMissedDays, setMonthlyMissedDays] = useState('');
+  const [applyMonthlyCf, setApplyMonthlyCf] = useState(true);
+  const [cfEditBillId, setCfEditBillId] = useState(null);
+  const [cfEditDays, setCfEditDays] = useState('');
+  const [cfSavingBillId, setCfSavingBillId] = useState(null);
+
+  const activeServiceLabel = serviceName === '__custom__' ? customService.trim() : serviceName.trim();
+  const isMonthlySelected = isMonthlyServiceName(activeServiceLabel);
+  const patientTagsLive = account?.patient?.tags || patient?.tags || [];
+  const monthlyCfMap = useMemo(() => getMonthlyCarryForwardMap(patientTagsLive), [patientTagsLive]);
+  const matchedMonthlyCf = useMemo(() => {
+    if (!isMonthlySelected || !activeServiceLabel) return null;
+    const key = normalizeSvcKey(activeServiceLabel);
+    if (monthlyCfMap[key]) return monthlyCfMap[key];
+    const anyKeys = Object.keys(monthlyCfMap);
+    return anyKeys.length > 0 ? monthlyCfMap[anyKeys[0]] : null;
+  }, [isMonthlySelected, activeServiceLabel, monthlyCfMap]);
+
+  const monthlyDaysNum = Math.max(1, parseInt(monthlyTotalDays || '30', 10) || 30);
+  const missedDaysNum = Math.max(0, parseInt(monthlyMissedDays || '0', 10) || 0);
+  const monthlyUnitNum = Math.max(0, Number(unitPrice || 0));
+  const perDayRate = monthlyUnitNum / monthlyDaysNum;
+  const missedCreditAmt = Math.round(perDayRate * missedDaysNum);
+  const extendedEndDate = monthlyEndDate && missedDaysNum > 0 ? addDaysToIso(monthlyEndDate, missedDaysNum) : monthlyEndDate;
+  const cfAppliedDays = isMonthlySelected && applyMonthlyCf && matchedMonthlyCf ? matchedMonthlyCf.days : 0;
+  const cfAppliedAmount = isMonthlySelected && applyMonthlyCf && matchedMonthlyCf ? matchedMonthlyCf.amount : 0;
+
+  const handleMonthlyStartChange = (iso) => {
+    setMonthlyStartDate(iso);
+    if (iso) {
+      setMonthlyEndDate(addDaysToIso(iso, Math.max(0, monthlyDaysNum - 1) + cfAppliedDays));
+    }
+  };
+
+  const handleClearMonthlyCf = async () => {
+    if (!matchedMonthlyCf) return;
+    try {
+      const nextTags = (Array.isArray(patientTagsLive) ? patientTagsLive : []).filter(
+        (t) => !String(t || '').startsWith(`${MONTHLY_CF_PREFIX}${matchedMonthlyCf.key}:`)
+      );
+      await updatePatientTags(patient.id, nextTags);
+      setAccount((prev) => (prev?.patient ? { ...prev, patient: { ...prev.patient, tags: nextTags } } : prev));
+      setApplyMonthlyCf(false);
+      setDiscount('0');
+      setPaidAmount(String(Math.max(0, monthlyUnitNum - Number(pendingAmount || 0))));
+      onToast('Cleared carry-forward credit.');
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Failed to clear carry-forward credit.');
+    }
+  };
+
+  const handleSaveBillCarryForward = async (bill) => {
+    const days = Math.max(0, parseInt(cfEditDays || '0', 10) || 0);
+    if (days <= 0) {
+      setError('Please enter missed days greater than 0.');
+      return;
+    }
+    setCfSavingBillId(bill.id);
+    setError('');
+    try {
+      const basePrice = Math.max(0, Number(bill.unit_price || bill.net_amount || 0));
+      const cfAmount = Math.round((basePrice * days) / 30);
+      const baseStart = String(bill.bill_date || getTodayLocalIso()).slice(0, 10);
+      const origEnd = parseBillAuditMeta(bill).period.split('to')[0]
+        ? (parseBillAuditMeta(bill).period.split(/\s+to\s+/i)[1] || addDaysToIso(baseStart, 29)).trim()
+        : addDaysToIso(baseStart, 29);
+      const newEnd = addDaysToIso(origEnd.slice(0, 10), days);
+      const curTags = account?.patient?.tags || patient?.tags || [];
+      const nextTags = withMonthlyCarryForwardTag(curTags, bill.service_name, days, cfAmount, newEnd);
+      await updatePatientTags(patient.id, nextTags);
+      setAccount((prev) => (prev?.patient ? { ...prev, patient: { ...prev.patient, tags: nextTags } } : prev));
+      setCfEditBillId(null);
+      setCfEditDays('');
+      onToast(`Saved carry forward for next month: ${days} days (${formatCurrency(cfAmount)}) • New end: ${newEnd}`);
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Failed to save carry forward.');
+    } finally {
+      setCfSavingBillId(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!isMonthlySelected || editingBill) return;
+    const baseNet = Math.max(0, monthlyUnitNum - cfAppliedAmount);
+    setDiscount(String(cfAppliedAmount));
+    setPaidAmount(String(Math.max(0, baseNet - Math.max(0, Number(pendingAmount || 0)))));
+    if (monthlyStartDate) {
+      setMonthlyEndDate(addDaysToIso(monthlyStartDate, Math.max(0, monthlyDaysNum - 1) + cfAppliedDays));
+    }
+  }, [isMonthlySelected, cfAppliedAmount, cfAppliedDays, monthlyUnitNum, monthlyDaysNum, editingBill]);
+
+  const handleDueDaysChange = (rawVal) => {
+    setDueCollectionDays(rawVal);
+    const n = parseInt(rawVal, 10);
+    if (!Number.isFinite(n) || n < 0) {
+      if (rawVal === '') setDueCollectionDate('');
+      return;
+    }
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    setDueCollectionDate(iso);
+  };
+
+  const handleDueDateChange = (iso) => {
+    setDueCollectionDate(iso);
+    if (!iso) {
+      setDueCollectionDays('');
+      return;
+    }
+    const [y, m, d] = iso.split('-').map(Number);
+    if (!y || !m || !d) return;
+    const target = new Date(y, m - 1, d);
+    const today = new Date();
+    const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const diffDays = Math.round((target - todayMid) / (1000 * 60 * 60 * 24));
+    setDueCollectionDays(diffDays >= 0 ? String(diffDays) : '');
+  };
+  const [billDateFilter, setBillDateFilter] = useState('');
 
   const hiddenServicesKey = `uh_hidden_services_v3_${clinic?.id || 'default'}`;
   const loadHiddenServices = () => {
@@ -2948,7 +3704,21 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     }
   };
 
-  const upsertQuickService = (name, price, unhide = true) => {
+  const serviceOwnerOptions = useMemo(() => {
+    const seen = new Map();
+    const addOwner = (raw) => {
+      const val = String(raw || '').trim();
+      if (!val) return;
+      const key = val.toLowerCase();
+      if (!seen.has(key)) seen.set(key, val);
+    };
+    OFFICIAL_CLINIC_SERVICES.forEach((s) => addOwner(s.owner));
+    savedQuickServices.forEach((s) => addOwner(s.owner));
+    (Array.isArray(doctors) ? doctors : []).forEach((d) => addOwner(d?.name || d?.full_name));
+    return Array.from(seen.values());
+  }, [savedQuickServices, doctors]);
+
+  const upsertQuickService = (name, price, unhide = true, owner = undefined) => {
     const cleanName = String(name || '').trim();
     const cleanPrice = Math.max(0, Number(price || 0));
     if (!cleanName) return savedQuickServices;
@@ -2968,8 +3738,9 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     const existingObj = baseList.find(
       (s) => String(s.name || '').trim().toLowerCase() === cleanName.toLowerCase()
     );
+    const resolvedOwner = owner !== undefined ? String(owner || '').trim() : existingObj?.owner || '';
     const nextOut = [
-      { name: cleanName, price: cleanPrice, owner: existingObj?.owner || '' },
+      { name: cleanName, price: cleanPrice, owner: resolvedOwner },
       ...filtered,
     ].slice(0, 120);
     setSavedQuickServices(nextOut);
@@ -3002,17 +3773,18 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
       setServiceName(fallback?.name || '__custom__');
       setCustomService('');
       setUnitPrice(fallback?.price !== undefined ? String(fallback.price) : '');
+      setPendingAmount('0');
       setPaidAmount(fallback?.price !== undefined ? String(fallback.price) : '');
     }
   };
 
   const selectQuickService = (item) => {
-    const keepDisc = savedFollowupDiscount > 0 ? savedFollowupDiscount : Number(discount || 0);
     setServiceName(item.name);
     setCustomService('');
     setUnitPrice(String(item.price));
-    setDiscount(String(savedFollowupDiscount > 0 ? savedFollowupDiscount : 0));
-    setPaidAmount(String(Math.max(0, Number(item.price || 0) - (savedFollowupDiscount > 0 ? keepDisc : 0))));
+    setDiscount('0');
+    setPendingAmount('0');
+    setPaidAmount(String(Math.max(0, Number(item.price || 0))));
   };
 
   const startEditQuickService = (name) => {
@@ -3021,27 +3793,34 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     setEditingQuickServiceName(item.name);
     setNewQuickName(item.name);
     setNewQuickPrice(String(item.price ?? ''));
+    const itemOwner = String(item.owner || '').trim();
+    setNewQuickOwner(itemOwner);
+    setCustomQuickOwner('');
     setAddingQuickService(true);
   };
 
   const handleSaveQuickService = () => {
     const cleanName = newQuickName.trim();
     const cleanPrice = Math.max(0, Number(newQuickPrice || 0));
+    const cleanOwner = newQuickOwner === '__custom__' ? customQuickOwner.trim() : newQuickOwner.trim();
     if (!cleanName) return;
     const oldName = editingQuickServiceName;
     if (oldName && oldName.toLowerCase() !== cleanName.toLowerCase()) {
       removeQuickService(oldName);
     }
-    upsertQuickService(cleanName, cleanPrice, true);
+    upsertQuickService(cleanName, cleanPrice, true, cleanOwner);
     selectQuickService({ name: cleanName, price: cleanPrice });
     setEditingQuickServiceName('');
     setNewQuickName('');
     setNewQuickPrice('');
+    setNewQuickOwner('');
+    setCustomQuickOwner('');
     setAddingQuickService(false);
+    const ownerSuffix = cleanOwner ? ` • ${cleanOwner}` : '';
     onToast(
       oldName
-        ? `Updated "${cleanName}" (₹${cleanPrice}).`
-        : `Saved "${cleanName}" (₹${cleanPrice}) for future bills.`
+        ? `Updated "${cleanName}" (₹${cleanPrice}${ownerSuffix}).`
+        : `Saved "${cleanName}" (₹${cleanPrice}${ownerSuffix}) for future bills.`
     );
   };
 
@@ -3054,12 +3833,6 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
       mergeServicesFromBills(data?.bills || []);
       const disc = getFollowupDiscountFromTags(data?.patient?.tags || patient?.tags);
       setSavedFollowupDiscount(disc);
-      if (disc > 0) {
-        setDiscount(String(disc));
-        setApplyOngoingFollowup(true);
-        const curPrice = savedQuickServices.find((s) => s.name === serviceName)?.price ?? Number(unitPrice || 0);
-        setPaidAmount(curPrice > 0 ? String(Math.max(0, curPrice - disc)) : '');
-      }
     } catch (err) {
       setError(err?.response?.data?.detail || 'Failed to load patient bills.');
     } finally {
@@ -3081,22 +3854,31 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     setServiceName(val);
     const preset = savedQuickServices.find((s) => s.name === val);
     if (preset) {
-      const keepDisc = savedFollowupDiscount > 0 ? savedFollowupDiscount : Number(discount || 0);
       setUnitPrice(String(preset.price));
-      setDiscount(String(savedFollowupDiscount > 0 ? savedFollowupDiscount : 0));
-      setPaidAmount(String(Math.max(0, preset.price - (savedFollowupDiscount > 0 ? keepDisc : 0))));
+      setDiscount('0');
+      setPendingAmount('0');
+      setPaidAmount(String(Math.max(0, preset.price)));
     } else if (val === '__custom__') {
       setCustomService('');
       setUnitPrice('');
+      setDiscount('0');
+      setPendingAmount('0');
       setPaidAmount('');
     }
   };
 
-  const handleDiscountChange = (val) => {
-    setDiscount(val);
-    const dNum = Math.max(0, Number(val || 0));
-    const uNum = Math.max(0, Number(unitPrice || 0));
-    setPaidAmount(String(Math.max(0, uNum - dNum)));
+  const handlePendingChange = (val) => {
+    setPendingAmount(val);
+    const pNum = Math.max(0, Number(val || 0));
+    const baseNet = Math.max(0, Number(unitPrice || 0) - Number(discount || 0));
+    setPaidAmount(String(Math.max(0, baseNet - pNum)));
+  };
+
+  const handlePaidChange = (val) => {
+    setPaidAmount(val);
+    const paidNum = Math.max(0, Number(val || 0));
+    const baseNet = Math.max(0, Number(unitPrice || 0) - Number(discount || 0));
+    setPendingAmount(String(Math.max(0, baseNet - paidNum)));
   };
 
   const handleRemoveFollowupDiscount = async () => {
@@ -3128,13 +3910,52 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     setSaving(true);
     setError('');
     try {
-      const discAmt = Math.max(0, Number(discount || 0));
+      const discAmt = isMonthlySelected
+        ? Math.max(0, cfAppliedAmount)
+        : Math.max(0, Number(discount || 0));
       const modeTag = paymentMode ? `Mode: ${paymentMode}` : '';
-      const followupTag = applyOngoingFollowup && discAmt > 0 ? `Follow-up Discount: ₹${discAmt}` : '';
-      const combinedNotes = [modeTag, followupTag, notes.trim()].filter(Boolean).join(' • ');
+      const followupTag = applyOngoingFollowup && discAmt > 0 && !isMonthlySelected ? `Follow-up Discount: ₹${discAmt}` : '';
+      const dueDateTag = dueCalc > 0 && dueCollectionDate ? `Due Collection: ${dueCollectionDate}` : '';
+      const periodTag =
+        isMonthlySelected && monthlyStartDate && monthlyEndDate
+          ? `Period: ${monthlyStartDate} to ${extendedEndDate || monthlyEndDate}`
+          : '';
+      const cfTag =
+        isMonthlySelected && missedDaysNum > 0
+          ? `Carry Forward: ${missedDaysNum}d (${formatCurrency(missedCreditAmt)})`
+          : '';
+      const cfAppliedTag =
+        isMonthlySelected && cfAppliedAmount > 0
+          ? `CF Applied: ${cfAppliedDays}d (-${formatCurrency(cfAppliedAmount)})`
+          : '';
+      const combinedNotes = [modeTag, periodTag, cfAppliedTag, cfTag, followupTag, dueDateTag, notes.trim()]
+        .filter(Boolean)
+        .join(' • ');
 
       // Persist or clear ongoing follow-up discount on patient record for all future bills
       let latestTags = account?.patient?.tags || patient?.tags || [];
+      if (isMonthlySelected && matchedMonthlyCf && cfAppliedAmount > 0) {
+        // Consume the carried-forward credit now that it's applied to this month's bill
+        latestTags = latestTags.filter(
+          (t) => !String(t || '').startsWith(`${MONTHLY_CF_PREFIX}${matchedMonthlyCf.key}:`)
+        );
+      }
+      if (isMonthlySelected && missedDaysNum > 0) {
+        latestTags = withMonthlyCarryForwardTag(
+          latestTags,
+          finalService,
+          missedDaysNum,
+          missedCreditAmt,
+          extendedEndDate || monthlyEndDate
+        );
+      }
+      if ((isMonthlySelected && ((matchedMonthlyCf && cfAppliedAmount > 0) || missedDaysNum > 0))) {
+        try {
+          await updatePatientTags(patient.id, latestTags);
+        } catch {
+          // ignore
+        }
+      }
       if (applyOngoingFollowup && discAmt > 0) {
         if (discAmt !== savedFollowupDiscount) {
           latestTags = withFollowupDiscountTag(latestTags, discAmt);
@@ -3145,6 +3966,27 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
         latestTags = withFollowupDiscountTag(latestTags, 0);
         await updatePatientTags(patient.id, latestTags);
         setSavedFollowupDiscount(0);
+      }
+
+      if (dueCalc > 0 && dueCollectionDate) {
+        const cleanTag = `${DUE_REMINDER_PREFIX}${dueCollectionDate}:${dueCalc}:${finalService.replace(/:/g, '-')}`;
+        latestTags = [...latestTags.filter((t) => !String(t || '').startsWith(`${DUE_REMINDER_PREFIX}${dueCollectionDate}:`)), cleanTag];
+        try {
+          await updatePatientTags(patient.id, latestTags);
+        } catch {
+          // ignore
+        }
+        try {
+          await sendPatientReminder(patient.id, {
+            title: `Due Collection — ${finalService}`,
+            due_date: dueCollectionDate,
+            amount: dueCalc,
+            channel: 'Portal Notification',
+            message: `Balance due of ₹${dueCalc} for ${finalService} scheduled for collection on ${dueCollectionDate}.`,
+          });
+        } catch {
+          // non-blocking if reminders endpoint rejects
+        }
       }
 
       const prevIds = new Set((account?.bills || []).map((b) => b.id));
@@ -3198,24 +4040,28 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
         latestServices = upsertQuickService(finalService, Number(unitPrice || 0), true);
       }
 
-      // Reset Add New Bill form cleanly while preserving remembered payment mode & active ongoing follow-up discount
-      const nextFollowupDisc = applyOngoingFollowup ? discAmt : 0;
+      // Reset Add New Bill form cleanly while preserving remembered payment mode
       const firstSaved = latestServices[0];
       setServiceName(firstSaved?.name || '__custom__');
       setCustomService('');
       setUnitPrice(firstSaved?.price !== undefined ? String(firstSaved.price) : '');
-      setDiscount(String(nextFollowupDisc));
-      setPaidAmount(
-        firstSaved?.price !== undefined
-          ? String(Math.max(0, Number(firstSaved.price || 0) - nextFollowupDisc))
-          : ''
-      );
+      setDiscount('0');
+      setPendingAmount('0');
+      setPaidAmount(firstSaved?.price !== undefined ? String(Math.max(0, Number(firstSaved.price || 0))) : '');
       setNotes('');
+      setDueCollectionDate('');
+      setDueCollectionDays('');
+      setShowDueInfo(false);
+      setMonthlyStartDate(getTodayLocalIso());
+      setMonthlyTotalDays('30');
+      setMonthlyEndDate(addDaysToIso(getTodayLocalIso(), 29));
+      setMonthlyMissedDays('');
+      setApplyMonthlyCf(true);
       onToast(
         editingId
           ? `Bill updated for ${patient.full_name}.`
-          : nextFollowupDisc > 0
-          ? `Bill added & ₹${nextFollowupDisc} follow-up discount saved for future visits.`
+          : dueCalc > 0 && dueCollectionDate
+          ? `Bill added & due collection reminder set for ${dueCollectionDate}.`
           : `Bill added for ${patient.full_name}.`
       );
     } catch (err) {
@@ -3238,9 +4084,14 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
       setServiceName('__custom__');
       setCustomService(bill.service_name || '');
     }
+    const editUnit = Number(bill.unit_price ?? bill.net_amount ?? 0);
+    const editDisc = Number(bill.discount || 0);
+    const editNet = Number(bill.net_amount ?? Math.max(0, editUnit - editDisc));
+    const editPaid = Number(bill.paid_amount ?? editNet);
     setUnitPrice(String(bill.unit_price ?? bill.net_amount ?? ''));
-    setDiscount(String(bill.discount || 0));
-    setPaidAmount(String(bill.paid_amount ?? bill.net_amount ?? ''));
+    setDiscount(String(editDisc));
+    setPaidAmount(String(editPaid));
+    setPendingAmount(String(Math.max(0, editNet - editPaid)));
     const rawNotes = String(bill.notes || '');
     const modeMatch = rawNotes.match(/Mode:\s*([^•]+)/i);
     if (modeMatch && modeMatch[1]) {
@@ -3261,6 +4112,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
     setCustomService('');
     setUnitPrice(firstSaved?.price !== undefined ? String(firstSaved.price) : '');
     setDiscount('0');
+    setPendingAmount('0');
     setPaidAmount(firstSaved?.price !== undefined ? String(firstSaved.price) : '');
     setNotes('');
   };
@@ -3357,19 +4209,22 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   };
 
   const buildCombinedInvoiceHtml = (autoPrint = false) => {
+    const activeBills = billDateFilter
+      ? bills.filter((b) => String(b.bill_date || b.created_at || '').slice(0, 10) === billDateFilter)
+      : bills;
     const todayStr = new Date().toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
     });
     const fullPatientName = `${patient.salutation ? `${patient.salutation} ` : ''}${patient.full_name || ''}`.trim();
-    const totalUnit = bills.reduce((acc, b) => acc + Number(b.unit_price || 0), 0);
-    const totalDisc = bills.reduce((acc, b) => acc + Number(b.discount || 0), 0);
-    const totalNet = bills.reduce((acc, b) => acc + Number(b.net_amount || 0), 0);
-    const totalPaidVal = bills.reduce((acc, b) => acc + Number(b.paid_amount || 0), 0);
+    const totalUnit = activeBills.reduce((acc, b) => acc + Number(b.unit_price || 0), 0);
+    const totalDisc = activeBills.reduce((acc, b) => acc + Number(b.discount || 0), 0);
+    const totalNet = activeBills.reduce((acc, b) => acc + Number(b.net_amount || 0), 0);
+    const totalPaidVal = activeBills.reduce((acc, b) => acc + Number(b.paid_amount || 0), 0);
     const totalDueVal = Math.max(0, totalNet - totalPaidVal);
 
-    const rowsHtml = bills
+    const rowsHtml = activeBills
       .map((b, idx) => {
         const due = Math.max(0, Number(b.net_amount || 0) - Number(b.paid_amount || 0));
         const st = due <= 0 ? 'PAID' : String(b.status || 'DUE').toUpperCase();
@@ -3377,7 +4232,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
           <tr>
             <td style="text-align:center;">${idx + 1}</td>
             <td>${b.bill_number || '-'}</td>
-            <td>${b.bill_date || '-'}</td>
+            <td>${formatBillDateTime(b) || '-'}</td>
             <td>
               <div style="font-weight:700;color:#0f172a;">${b.service_name || '-'}</div>
               ${b.notes ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${b.notes}</div>` : ''}
@@ -3444,7 +4299,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
         <div style="margin-top:4px;"><strong>Phone:</strong> ${patient.phone || '-'}</div>
       </div>
       <div>
-        <div><strong>Total Bills:</strong> ${bills.length}</div>
+        <div><strong>Total Bills:</strong> ${activeBills.length}${billDateFilter ? ` (${billDateFilter})` : ''}</div>
         <div style="margin-top:4px;"><strong>Overall Status:</strong> ${totalDueVal <= 0 ? 'SETTLED' : 'BALANCE DUE'}</div>
       </div>
     </div>
@@ -3467,7 +4322,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
       <tbody>
         ${rowsHtml}
         <tr class="totals-row">
-          <td colspan="4" class="right">GRAND TOTAL (${bills.length} Bills)</td>
+          <td colspan="4" class="right">GRAND TOTAL (${activeBills.length} Bills)</td>
           <td class="right">₹${totalUnit.toLocaleString('en-IN')}</td>
           <td class="right">₹${totalDisc.toLocaleString('en-IN')}</td>
           <td class="right">₹${totalNet.toLocaleString('en-IN')}</td>
@@ -3503,7 +4358,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   };
 
   const handlePrintAllBills = () => {
-    if (bills.length === 0) return;
+    if (filteredBills.length === 0) return;
     const win = window.open('', '_blank', 'width=860,height=780');
     if (!win) return;
     win.document.write(buildCombinedInvoiceHtml(true));
@@ -3511,13 +4366,13 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   };
 
   const handleDownloadAllBills = () => {
-    if (bills.length === 0) return;
+    if (filteredBills.length === 0) return;
     const html = buildCombinedInvoiceHtml(false);
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${patient.patient_code || 'Patient'}_All_Bills.html`;
+    link.download = `${patient.patient_code || 'Patient'}_${billDateFilter ? `Bills_${billDateFilter}` : 'All_Bills'}.html`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -3532,6 +4387,10 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
       total_due: patient.total_due || 0,
     };
   const bills = account?.bills || [];
+  const filteredBills = useMemo(() => {
+    if (!billDateFilter) return bills;
+    return bills.filter((b) => String(b.bill_date || b.created_at || '').slice(0, 10) === billDateFilter);
+  }, [bills, billDateFilter]);
 
   return (
     <div
@@ -3598,6 +4457,8 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                 setEditingQuickServiceName('');
                 setNewQuickName('');
                 setNewQuickPrice('');
+                setNewQuickOwner('');
+                setCustomQuickOwner('');
                 setAddingQuickService(true);
               }}
               style={{
@@ -3642,38 +4503,34 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
 
         {/* Body */}
         <div style={{ padding: '14px 16px', overflowY: 'auto', display: 'grid', gap: '14px' }}>
-          {/* Billing Summary (hidden by default; follows KPI Summary Cards permission) */}
-          {showSummary && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
-            <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#eff6ff', border: '1px solid #bfdbfe' }}>
-              <div style={{ fontSize: '11px', fontWeight: 600, color: '#1d4ed8' }}>Total Billed</div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
-                {formatCurrency(summary.total_billed)}
-              </div>
-            </div>
-            <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#ecfdf5', border: '1px solid #a7f3d0' }}>
-              <div style={{ fontSize: '11px', fontWeight: 600, color: '#047857' }}>Paid</div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: '#047857', marginTop: '2px' }}>
-                {formatCurrency(summary.total_paid)}
-              </div>
-            </div>
-            <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#fffbeb', border: '1px solid #fde68a' }}>
-              <div style={{ fontSize: '11px', fontWeight: 600, color: '#b45309' }}>Pending Due</div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: '#b45309', marginTop: '2px' }}>
-                {formatCurrency(summary.total_due)}
-              </div>
-            </div>
-          </div>
-          )}
-
           {error && (
             <div style={{ padding: '9px 12px', borderRadius: '8px', background: '#fef2f2', color: '#b91c1c', fontSize: '12.5px', fontWeight: 600 }}>
               {error}
             </div>
           )}
 
-          {/* Separate Add Bill / View Bills Tabs */}
-          {showViewBills && (
+          {sourceCenterLabel && (
+            <div
+              style={{
+                padding: '7px 12px',
+                borderRadius: '8px',
+                background: '#eef2ff',
+                border: '1px solid #c7d2fe',
+                color: '#3730a3',
+                fontSize: '12px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                width: 'fit-content',
+              }}
+            >
+              <Globe size={14} />
+              Taken from: {sourceCenterLabel}
+            </div>
+          )}
+
+          {/* Separate Add Bill / View Bills Toggle */}
           <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px' }}>
             <button
               type="button"
@@ -3720,7 +4577,6 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
               View Bills ({bills.length})
             </button>
           </div>
-          )}
 
           {/* Add New Bill Form */}
           {modalMode === 'add' && (
@@ -3767,6 +4623,37 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                   }}
                   style={{ ...inputStyle, height: '32px', flex: '1 1 160px', fontSize: '12px', padding: '0 9px' }}
                 />
+                <select
+                  value={newQuickOwner}
+                  onChange={(e) => {
+                    setNewQuickOwner(e.target.value);
+                    if (e.target.value !== '__custom__') setCustomQuickOwner('');
+                  }}
+                  aria-label="Service owner"
+                  style={{ ...inputStyle, height: '32px', flex: '1 1 175px', minWidth: '150px', fontSize: '12px', padding: '0 8px' }}
+                >
+                  <option value="">Select owner (optional)</option>
+                  {serviceOwnerOptions.map((ownerName) => (
+                    <option key={ownerName} value={ownerName}>
+                      {ownerName}
+                    </option>
+                  ))}
+                  <option value="__custom__">+ Other Owner...</option>
+                </select>
+                {newQuickOwner === '__custom__' && (
+                  <input
+                    value={customQuickOwner}
+                    onChange={(e) => setCustomQuickOwner(e.target.value)}
+                    placeholder="Owner name"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSaveQuickService();
+                      }
+                    }}
+                    style={{ ...inputStyle, height: '32px', flex: '1 1 140px', fontSize: '12px', padding: '0 9px' }}
+                  />
+                )}
                 <input
                   type="number"
                   min="0"
@@ -3795,6 +4682,8 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                     setEditingQuickServiceName('');
                     setNewQuickName('');
                     setNewQuickPrice('');
+                    setNewQuickOwner('');
+                    setCustomQuickOwner('');
                   }}
                   title="Cancel"
                   style={{ height: '32px', width: '32px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#64748b', display: 'grid', placeItems: 'center', cursor: 'pointer', padding: 0 }}
@@ -3911,7 +4800,146 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                 </div>
               )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: serviceName === '__custom__' ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: '8px', gridColumn: '1 / -1' }}>
+              {isMonthlySelected && (
+                <div
+                  style={{
+                    gridColumn: '1 / -1',
+                    background: '#f0f9ff',
+                    border: '1px solid #bae6fd',
+                    borderRadius: '10px',
+                    padding: '10px 12px',
+                    display: 'grid',
+                    gap: '8px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 800, color: '#0369a1' }}>
+                      Monthly Package Period &amp; Carry Forward
+                    </div>
+                    <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#0c4a6e' }}>
+                      Per day: {formatCurrency(Math.round(perDayRate))}/day ({monthlyDaysNum} days)
+                    </div>
+                  </div>
+
+                  {matchedMonthlyCf && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        flexWrap: 'wrap',
+                        padding: '7px 10px',
+                        borderRadius: '8px',
+                        background: '#ecfdf5',
+                        border: '1px solid #6ee7b7',
+                        fontSize: '12px',
+                        color: '#065f46',
+                      }}
+                    >
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontWeight: 700, cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={applyMonthlyCf}
+                          onChange={(e) => setApplyMonthlyCf(e.target.checked)}
+                        />
+                        <span>
+                          Carried forward from previous month: <strong>+{matchedMonthlyCf.days} days</strong> (Credit:{' '}
+                          <strong>{formatCurrency(matchedMonthlyCf.amount)}</strong>)
+                        </span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleClearMonthlyCf}
+                        title="Remove saved carry forward"
+                        style={{
+                          border: '1px solid #6ee7b7',
+                          background: '#ffffff',
+                          color: '#047857',
+                          borderRadius: '6px',
+                          padding: '2px 7px',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        × Remove
+                      </button>
+                    </div>
+                  )}
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '8px' }}>
+                    <div>
+                      <label style={{ ...labelStyle, fontSize: '11px', color: '#0c4a6e' }}>Start Date</label>
+                      <input
+                        type="date"
+                        value={monthlyStartDate}
+                        onChange={(e) => handleMonthlyStartChange(e.target.value)}
+                        style={{ ...inputStyle, height: '33px', fontSize: '12px', borderColor: '#7dd3fc' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ ...labelStyle, fontSize: '11px', color: '#0c4a6e' }}>Package Days</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="365"
+                        value={monthlyTotalDays}
+                        onChange={(e) => {
+                          setMonthlyTotalDays(e.target.value);
+                          const dNum = Math.max(1, parseInt(e.target.value || '30', 10) || 30);
+                          if (monthlyStartDate) {
+                            setMonthlyEndDate(addDaysToIso(monthlyStartDate, Math.max(0, dNum - 1) + cfAppliedDays));
+                          }
+                        }}
+                        style={{ ...inputStyle, height: '33px', fontSize: '12px', borderColor: '#7dd3fc' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ ...labelStyle, fontSize: '11px', color: '#0c4a6e' }}>
+                        End Date{cfAppliedDays > 0 ? ` (+${cfAppliedDays}d CF)` : ''}
+                      </label>
+                      <input
+                        type="date"
+                        value={monthlyEndDate}
+                        onChange={(e) => setMonthlyEndDate(e.target.value)}
+                        style={{ ...inputStyle, height: '33px', fontSize: '12px', borderColor: '#0284c7', fontWeight: 700 }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ ...labelStyle, fontSize: '11px', color: '#6b21a8' }}>Missed Days (Next Month CF)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={monthlyMissedDays}
+                        onChange={(e) => setMonthlyMissedDays(e.target.value)}
+                        placeholder="e.g. 10"
+                        style={{ ...inputStyle, height: '33px', fontSize: '12px', borderColor: '#c4b5fd' }}
+                      />
+                    </div>
+                  </div>
+
+                  {missedDaysNum > 0 && (
+                    <div
+                      style={{
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                        color: '#5b21b6',
+                        background: '#f5f3ff',
+                        border: '1px solid #ddd6fe',
+                        borderRadius: '7px',
+                        padding: '6px 9px',
+                      }}
+                    >
+                      Carry Forward to Next Month: <strong>{missedDaysNum} days</strong> • Amount:{' '}
+                      <strong>{formatCurrency(missedCreditAmt)}</strong>
+                      {extendedEndDate ? ` • Extended End Date: ${extendedEndDate}` : ''}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: serviceName === '__custom__' ? 'repeat(3, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))', gap: '8px', gridColumn: '1 / -1' }}>
                 {serviceName === '__custom__' && (
                   <div>
                     <label style={labelStyle}>Amount (₹) *</label>
@@ -3921,23 +4949,136 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                       value={unitPrice}
                       onChange={(e) => {
                         setUnitPrice(e.target.value);
-                        setPaidAmount(e.target.value);
+                        const uNum = Math.max(0, Number(e.target.value || 0));
+                        const dNum = Math.max(0, Number(discount || 0));
+                        const pNum = Math.max(0, Number(pendingAmount || 0));
+                        const baseNet = Math.max(0, uNum - dNum);
+                        setPaidAmount(String(Math.max(0, baseNet - pNum)));
                       }}
                       style={inputStyle}
                     />
                   </div>
                 )}
                 <div>
+                  <label style={labelStyle}>Pending / Due (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={pendingAmount}
+                    onChange={(e) => handlePendingChange(e.target.value)}
+                    placeholder="0"
+                    style={inputStyle}
+                  />
+                </div>
+                <div>
                   <label style={labelStyle}>Paid Now (₹)</label>
                   <input
                     type="number"
                     min="0"
                     value={paidAmount}
-                    onChange={(e) => setPaidAmount(e.target.value)}
+                    onChange={(e) => handlePaidChange(e.target.value)}
                     style={inputStyle}
                   />
                 </div>
               </div>
+
+              {dueCalc > 0 && (
+                <div
+                  style={{
+                    gridColumn: '1 / -1',
+                    background: '#fffbeb',
+                    border: '1px solid #fcd34d',
+                    borderRadius: '10px',
+                    padding: '9px 12px',
+                    display: 'grid',
+                    gap: '6px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#92400e' }}>
+                      <span>Set Due Collection Date (Due: {formatCurrency(dueCalc)})</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowDueInfo((v) => !v)}
+                        title="You will get notified on this date about this collection."
+                        aria-label="Due collection notification info"
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          padding: 0,
+                          color: '#b45309',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Info size={14} />
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        {[3, 7, 15, 30].map((dNum) => {
+                          const active = String(dueCollectionDays) === String(dNum);
+                          return (
+                            <button
+                              key={dNum}
+                              type="button"
+                              onClick={() => handleDueDaysChange(String(dNum))}
+                              style={{
+                                height: '28px',
+                                padding: '0 8px',
+                                borderRadius: '6px',
+                                border: `1px solid ${active ? '#b45309' : '#fcd34d'}`,
+                                background: active ? '#d97706' : '#ffffff',
+                                color: active ? '#ffffff' : '#92400e',
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {dNum}d
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <input
+                        type="number"
+                        min="0"
+                        value={dueCollectionDays}
+                        onChange={(e) => handleDueDaysChange(e.target.value)}
+                        placeholder="Days"
+                        aria-label="Due collection days"
+                        style={{
+                          ...inputStyle,
+                          height: '32px',
+                          width: '72px',
+                          fontSize: '12px',
+                          borderColor: '#f59e0b',
+                          padding: '0 8px',
+                        }}
+                      />
+                      <input
+                        type="date"
+                        value={dueCollectionDate}
+                        min={getTodayLocalIso()}
+                        onChange={(e) => handleDueDateChange(e.target.value)}
+                        style={{
+                          ...inputStyle,
+                          height: '32px',
+                          width: '155px',
+                          fontSize: '12px',
+                          borderColor: '#f59e0b',
+                        }}
+                      />
+                    </div>
+                  </div>
+                  {showDueInfo && (
+                    <div style={{ fontSize: '11.5px', color: '#78350f', background: '#fef3c7', padding: '5px 8px', borderRadius: '6px' }}>
+                      You will get notified on this date about this due collection.
+                    </div>
+                  )}
+                </div>
+              )}
 
               {serviceName === '__custom__' && (
                 <div style={{ gridColumn: '1 / -1' }}>
@@ -3969,6 +5110,12 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', paddingTop: '4px' }}>
               <div style={{ fontSize: '12.5px', color: '#334155', fontWeight: 600 }}>
                 Net Payable: <strong style={{ color: '#0f172a' }}>{formatCurrency(netCalc)}</strong>
+                {dueCalc > 0 && (
+                  <>
+                    {' • '}
+                    Due: <strong style={{ color: '#b45309' }}>{formatCurrency(dueCalc)}</strong>
+                  </>
+                )}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <button
@@ -3991,28 +5138,6 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                 >
                   <Plus size={14} />
                   {saving ? (editingBill ? 'Saving...' : 'Adding...') : editingBill ? 'Save Changes' : 'Add Bill'}
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={(e) => handleAddBill(e, 'print')}
-                  style={{
-                    height: '36px',
-                    padding: '0 12px',
-                    borderRadius: '9px',
-                    border: '1px solid #cbd5e1',
-                    background: '#ffffff',
-                    color: '#0f172a',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    cursor: saving ? 'wait' : 'pointer',
-                  }}
-                >
-                  <Printer size={13} />
-                  Add &amp; Print
                 </button>
                 <button
                   type="button"
@@ -4066,17 +5191,103 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                     <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
                       {b.service_name}
                       <span style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 600, color: '#64748b' }}>
-                        {b.bill_number || ''} {b.bill_date ? `• ${b.bill_date}` : ''}
+                        {b.bill_number || ''} {formatBillDateTime(b) ? `• ${formatBillDateTime(b)}` : ''}
                       </span>
                     </div>
                     <div style={{ fontSize: '11.5px', color: '#475569', marginTop: '2px' }}>
                       Amount: <strong style={{ color: '#0f172a' }}>{formatCurrency(b.net_amount)}</strong>
                       {' • '}Paid: <strong style={{ color: '#059669' }}>{formatCurrency(b.paid_amount)}</strong>
-                      {b.notes ? ` • ${b.notes}` : ''}
+                      {Math.max(0, Number(b.net_amount || 0) - Number(b.paid_amount || 0)) > 0 && (
+                        <>
+                          {' • '}Due:{' '}
+                          <strong style={{ color: '#b45309' }}>
+                            {formatCurrency(Math.max(0, Number(b.net_amount || 0) - Number(b.paid_amount || 0)))}
+                          </strong>
+                        </>
+                      )}
+                      {b.notes && (() => {
+                        const meta = parseBillAuditMeta(b);
+                        return meta.cleanNotes ? ` • ${meta.cleanNotes}` : '';
+                      })()}
                     </div>
+                    {(() => {
+                      const meta = parseBillAuditMeta(b);
+                      if (!meta.dueDate && !meta.paidAt && !meta.period && !meta.carryForward && !meta.cfApplied) return null;
+                      return (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
+                          {meta.period && (
+                            <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#0369a1', background: '#e0f2fe', border: '1px solid #bae6fd', borderRadius: '999px', padding: '1px 8px' }}>
+                              Period: {meta.period}
+                            </span>
+                          )}
+                          {meta.cfApplied && (
+                            <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#065f46', background: '#d1fae5', border: '1px solid #6ee7b7', borderRadius: '999px', padding: '1px 8px' }}>
+                              CF Applied: {meta.cfApplied}
+                            </span>
+                          )}
+                          {meta.carryForward && (
+                            <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#5b21b6', background: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: '999px', padding: '1px 8px' }}>
+                              Carry Forward: {meta.carryForward}
+                            </span>
+                          )}
+                          {meta.dueDate && (
+                            <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#92400e', background: '#fef3c7', border: '1px solid #fde68a', borderRadius: '999px', padding: '1px 8px' }}>
+                              Due Set Date: {meta.dueDate}
+                            </span>
+                          )}
+                          {meta.paidAt && (
+                            <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#047857', background: '#dcfce7', border: '1px solid #a7f3d0', borderRadius: '999px', padding: '1px 8px' }}>
+                              Paid: {meta.paidAt}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
+                    {cfEditBillId === b.id && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
+                        <input
+                          type="number"
+                          min="1"
+                          value={cfEditDays}
+                          onChange={(e) => setCfEditDays(e.target.value)}
+                          placeholder="Missed days (e.g. 10)"
+                          style={{ ...inputStyle, height: '28px', width: '150px', fontSize: '11.5px', borderColor: '#c4b5fd' }}
+                        />
+                        {Number(cfEditDays || 0) > 0 && (
+                          <span style={{ fontSize: '11px', fontWeight: 700, color: '#5b21b6' }}>
+                            = {formatCurrency(Math.round((Math.max(0, Number(b.unit_price || b.net_amount || 0)) * Number(cfEditDays || 0)) / 30))} credit
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          disabled={cfSavingBillId === b.id}
+                          onClick={() => handleSaveBillCarryForward(b)}
+                          style={{ height: '28px', padding: '0 9px', borderRadius: '7px', border: 'none', background: '#7c3aed', color: '#ffffff', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          {cfSavingBillId === b.id ? 'Saving...' : 'Save CF'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setCfEditBillId(null); setCfEditDays(''); }}
+                          style={{ height: '28px', padding: '0 8px', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#475569', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
+                    {isMonthlyServiceName(b.service_name) && cfEditBillId !== b.id && confirmDeleteBillId !== b.id && (
+                      <button
+                        type="button"
+                        onClick={() => { setCfEditBillId(b.id); setCfEditDays(''); }}
+                        title="Carry forward missed days & amount to next month"
+                        style={{ height: '28px', padding: '0 9px', borderRadius: '7px', border: '1px solid #c4b5fd', background: '#f5f3ff', color: '#6d28d9', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        + Carry Fwd
+                      </button>
+                    )}
                     {confirmDeleteBillId === b.id ? (
                       <>
                         <button
@@ -4135,11 +5346,64 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
           {/* Existing Bills List */}
           {modalMode === 'view' && (
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
-              <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f172a' }}>
-                Patient Bills ({bills.length})
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f172a' }}>
+                  Patient Bills ({billDateFilter ? `${filteredBills.length} / ${bills.length}` : bills.length})
+                </div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <input
+                    type="date"
+                    value={billDateFilter}
+                    onChange={(e) => setBillDateFilter(e.target.value)}
+                    aria-label="Filter bills by date"
+                    style={{
+                      height: '30px',
+                      borderRadius: '7px',
+                      border: '1px solid #cbd5e1',
+                      padding: '0 8px',
+                      fontSize: '11.5px',
+                      color: '#0f172a',
+                      background: '#ffffff',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setBillDateFilter(getTodayLocalIso())}
+                    style={{
+                      height: '30px',
+                      padding: '0 9px',
+                      borderRadius: '7px',
+                      border: `1px solid ${billDateFilter === getTodayLocalIso() ? '#0f4c5c' : '#cbd5e1'}`,
+                      background: billDateFilter === getTodayLocalIso() ? '#0f4c5c' : '#ffffff',
+                      color: billDateFilter === getTodayLocalIso() ? '#ffffff' : '#334155',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillDateFilter('')}
+                    style={{
+                      height: '30px',
+                      padding: '0 9px',
+                      borderRadius: '7px',
+                      border: `1px solid ${!billDateFilter ? '#0f4c5c' : '#cbd5e1'}`,
+                      background: !billDateFilter ? '#0f4c5c' : '#ffffff',
+                      color: !billDateFilter ? '#ffffff' : '#334155',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    All
+                  </button>
+                </div>
               </div>
-              {bills.length > 0 && (
+              {filteredBills.length > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
@@ -4207,12 +5471,14 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                   <button
                     type="button"
                     onClick={() => {
-                      const dueAmt = Number(summary.total_due || 0);
+                      const netTotal = filteredBills.reduce((acc, b) => acc + Number(b.net_amount || 0), 0);
+                      const paidTotal = filteredBills.reduce((acc, b) => acc + Number(b.paid_amount || 0), 0);
+                      const dueAmt = billDateFilter ? Math.max(0, netTotal - paidTotal) : Number(summary.total_due || 0);
                       const msg = [
                         `Namaste ${patient.full_name},`,
-                        `Billing summary from ${clinic?.name || 'KindleCare'}:`,
-                        `Total Billed: ${formatCurrency(summary.total_billed)}`,
-                        `Paid: ${formatCurrency(summary.total_paid)}`,
+                        `Billing summary from ${clinic?.name || 'KindleCare'}${billDateFilter ? ` (${billDateFilter})` : ''}:`,
+                        `Total Billed: ${formatCurrency(billDateFilter ? netTotal : summary.total_billed)}`,
+                        `Paid: ${formatCurrency(billDateFilter ? paidTotal : summary.total_paid)}`,
                         dueAmt > 0 ? `Balance Due: ${formatCurrency(dueAmt)} (kindly clear at your convenience).` : `Status: Settled. Thank you!`,
                         `UHID: ${patient.patient_code || '-'}`,
                       ].join('\n');
@@ -4245,13 +5511,15 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
               <div style={{ padding: '18px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
                 Loading bills...
               </div>
-            ) : bills.length === 0 ? (
+            ) : filteredBills.length === 0 ? (
               <div style={{ padding: '18px', textAlign: 'center', color: '#64748b', fontSize: '12.5px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-                No bills recorded for this patient yet.
+                {billDateFilter
+                  ? `No bills found for ${billDateFilter}.`
+                  : 'No bills recorded for this patient yet.'}
               </div>
             ) : (
               <div style={{ display: 'grid', gap: '8px' }}>
-                {bills.map((b) => {
+                {filteredBills.map((b) => {
                   const due = Math.max(0, Number(b.net_amount || 0) - Number(b.paid_amount || 0));
                   const isPaid = due <= 0;
                   return (
@@ -4273,7 +5541,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                         <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
                           {b.service_name}
                           <span style={{ marginLeft: '8px', fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
-                            {b.bill_number} • {b.bill_date}
+                            {b.bill_number} {formatBillDateTime(b) ? `• ${formatBillDateTime(b)}` : ''}
                           </span>
                         </div>
                         <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
@@ -4285,9 +5553,45 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                             </>
                           )}
                         </div>
-                        {b.notes && (
-                          <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>{b.notes}</div>
-                        )}
+                        {(() => {
+                          const meta = parseBillAuditMeta(b);
+                          return (
+                            <>
+                              {meta.cleanNotes && (
+                                <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>{meta.cleanNotes}</div>
+                              )}
+                              {(meta.dueDate || meta.paidAt || meta.period || meta.carryForward || meta.cfApplied) && (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
+                                  {meta.period && (
+                                    <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#0369a1', background: '#e0f2fe', border: '1px solid #bae6fd', borderRadius: '999px', padding: '1px 8px' }}>
+                                      Period: {meta.period}
+                                    </span>
+                                  )}
+                                  {meta.cfApplied && (
+                                    <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#065f46', background: '#d1fae5', border: '1px solid #6ee7b7', borderRadius: '999px', padding: '1px 8px' }}>
+                                      CF Applied: {meta.cfApplied}
+                                    </span>
+                                  )}
+                                  {meta.carryForward && (
+                                    <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#5b21b6', background: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: '999px', padding: '1px 8px' }}>
+                                      Carry Forward: {meta.carryForward}
+                                    </span>
+                                  )}
+                                  {meta.dueDate && (
+                                    <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#92400e', background: '#fef3c7', border: '1px solid #fde68a', borderRadius: '999px', padding: '1px 8px' }}>
+                                      Due Set Date: {meta.dueDate}
+                                    </span>
+                                  )}
+                                  {meta.paidAt && (
+                                    <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#047857', background: '#dcfce7', border: '1px solid #a7f3d0', borderRadius: '999px', padding: '1px 8px' }}>
+                                      Paid: {meta.paidAt}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
@@ -4609,6 +5913,12 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
   const [doctorName, setDoctorName] = useState(initDraft?.doctorName || readRecRxPrefs().lastDoctorName || doctors[0]?.full_name || '');
   const [complaints, setComplaints] = useState(initDraft?.complaints || '');
   const [diagnosis, setDiagnosis] = useState(initDraft?.diagnosis || '');
+  const [weightKg, setWeightKg] = useState(initDraft?.weightKg || '');
+  const [headCircumferenceCm, setHeadCircumferenceCm] = useState(initDraft?.headCircumferenceCm || '');
+  const [visitNo, setVisitNo] = useState(initDraft?.visitNo || '');
+  const [referredBy, setReferredBy] = useState(initDraft?.referredBy || '');
+  const [nextFollowupDate, setNextFollowupDate] = useState(initDraft?.nextFollowupDate || '');
+  const [endNote, setEndNote] = useState(initDraft?.endNote || '');
   const [tests, setTests] = useState(initDraft?.tests || '');
   const [advice, setAdvice] = useState(initDraft?.advice || '');
   const [meds, setMeds] = useState(
@@ -4633,7 +5943,21 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
       }
       localStorage.setItem(
         rxDraftKey,
-        JSON.stringify({ patientId, doctorName, complaints, diagnosis, tests, advice, meds })
+        JSON.stringify({
+          patientId,
+          doctorName,
+          complaints,
+          diagnosis,
+          weightKg,
+          headCircumferenceCm,
+          visitNo,
+          referredBy,
+          nextFollowupDate,
+          endNote,
+          tests,
+          advice,
+          meds,
+        })
       );
       if (doctorName) {
         localStorage.setItem(
@@ -4644,7 +5968,7 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
     } catch {
       // ignore
     }
-  }, [rxDraftKey, patientId, doctorName, complaints, diagnosis, tests, advice, meds]);
+  }, [rxDraftKey, patientId, doctorName, complaints, diagnosis, weightKg, headCircumferenceCm, visitNo, referredBy, nextFollowupDate, endNote, tests, advice, meds]);
 
   const handleDiscardRxDraft = () => {
     try {
@@ -4654,6 +5978,12 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
     }
     setComplaints('');
     setDiagnosis('');
+    setWeightKg('');
+    setHeadCircumferenceCm('');
+    setVisitNo('');
+    setReferredBy('');
+    setNextFollowupDate('');
+    setEndNote('');
     setTests('');
     setAdvice('');
     setMeds([{ medicine: '', dosage: '', frequency: '1-0-1', duration: '7 days', timing: 'After food' }]);
@@ -4709,8 +6039,16 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
       patient_age: selectedPatient.age !== undefined ? `${selectedPatient.age} ${selectedPatient.age_unit || 'Years'}` : '',
       patient_gender: selectedPatient.gender || '',
       patient_phone: selectedPatient.phone || '',
+      patient_address: selectedPatient.address || selectedPatient.city || '',
+      patient_city: selectedPatient.city || '',
       clinic_id: clinic?.id || '',
       doctor_name: doctorName.trim() || 'Clinic Doctor',
+      visit_number: visitNo.trim() || '',
+      referred_to: referredBy.trim() || getReferredDocFromTags(selectedPatient.tags) || '',
+      weight: weightKg.trim(),
+      head_circumference: headCircumferenceCm.trim(),
+      next_visit_date: nextFollowupDate || '',
+      end_note: endNote.trim(),
       complaints: cleanComplaints,
       diagnosis: cleanDiag,
       prescriptions: cleanMeds,
@@ -4838,6 +6176,25 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
             </div>
           </div>
 
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', gap: '10px' }}>
+            <div>
+              <label style={labelStyle}>Visit No. (e.g. 1, 2, 3)</label>
+              <input value={visitNo} onChange={(e) => setVisitNo(e.target.value)} placeholder="e.g. 1 or 1st" style={inputStyle} />
+            </div>
+            <div>
+              <label style={labelStyle}>Referred Doctor</label>
+              <input value={referredBy} onChange={(e) => setReferredBy(e.target.value)} placeholder="e.g. Dr. Name" style={inputStyle} />
+            </div>
+            <div>
+              <label style={labelStyle}>Weight (kg)</label>
+              <input value={weightKg} onChange={(e) => setWeightKg(e.target.value)} placeholder="e.g. 12" style={inputStyle} />
+            </div>
+            <div>
+              <label style={labelStyle}>Head Circumference (cm)</label>
+              <input value={headCircumferenceCm} onChange={(e) => setHeadCircumferenceCm(e.target.value)} placeholder="e.g. 48" style={inputStyle} />
+            </div>
+          </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
             <div>
               <label style={labelStyle}>Chief Complaints (comma-separated)</label>
@@ -4892,6 +6249,16 @@ function ReceptionCreatePrescriptionModal({ clinic, patients = [], doctors = [],
             <div>
               <label style={labelStyle}>Advice / Instructions (Optional)</label>
               <input list="rx-sug-advice" value={advice} onChange={(e) => setAdvice(e.target.value)} placeholder="e.g. Review after 15 days" style={inputStyle} />
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
+            <div>
+              <label style={labelStyle}>Note (Printed at end)</label>
+              <input value={endNote} onChange={(e) => setEndNote(e.target.value)} placeholder="e.g. Continue same medicines" style={inputStyle} />
+            </div>
+            <div>
+              <label style={labelStyle}>Next Follow-up Date</label>
+              <input type="date" value={nextFollowupDate} onChange={(e) => setNextFollowupDate(e.target.value)} style={inputStyle} />
             </div>
           </div>
           <datalist id="rx-sug-complaints">{rxSuggestions.complaints.map((v) => <option key={v} value={v} />)}</datalist>
@@ -4982,7 +6349,30 @@ function PatientPrescriptionsModal({ patient, clinic, refreshKey = 0, onClose })
           if (!itemPid && !itemUhid && pname && itemName === pname) return true;
           return false;
         });
-        setRxList(matched);
+        // Prevent double entries (e.g. auto-save draft alongside finalized Doctor Rx)
+        const prioritized = [...matched].sort((a, b) => {
+          const aDoc = a?.source === 'doctor_visit' ? 0 : 1;
+          const bDoc = b?.source === 'doctor_visit' ? 0 : 1;
+          if (aDoc !== bDoc) return aDoc - bDoc;
+          return String(b?.saved_iso || '').localeCompare(String(a?.saved_iso || ''));
+        });
+        const seenKeys = new Set();
+        const deduped = [];
+        for (const item of prioritized) {
+          const medsSig = (item?.prescriptions || [])
+            .filter((m) => String(m?.medicine || '').trim())
+            .map((m) =>
+              `${String(m.medicine || '').trim().toLowerCase()}:${String(m.dosage || '').trim().toLowerCase()}:${String(m.frequency || '').trim().toLowerCase()}:${String(m.duration || '').trim().toLowerCase()}`
+            )
+            .sort()
+            .join('|');
+          const sigKey = `${String(item?.saved_at || '').trim()}::${medsSig}`;
+          if (medsSig && seenKeys.has(sigKey)) continue;
+          if (medsSig) seenKeys.add(sigKey);
+          deduped.push(item);
+        }
+        deduped.sort((a, b) => String(b?.saved_iso || '').localeCompare(String(a?.saved_iso || '')));
+        setRxList(deduped);
       } catch {
         if (active) setRxList([]);
       } finally {
@@ -5251,6 +6641,397 @@ function PatientPrescriptionsModal({ patient, clinic, refreshKey = 0, onClose })
                 )}
               </div>
             ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ========================= ALL CENTERS PATIENT SEARCH MODAL ========================= */
+
+function AllCentersPatientSearchModal({ currentClinicId, onClose, onSelectPatient, onViewBills, onViewRx }) {
+  const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query, 220);
+  const [centerFilter, setCenterFilter] = useState('all');
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const runSearch = useCallback(async (qStr) => {
+    setLoading(true);
+    setError('');
+    try {
+      const list = await searchAllCentersPatients(qStr);
+      setResults(list);
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Failed to search patients across all centers.');
+      setResults([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    runSearch(debouncedQuery);
+  }, [debouncedQuery, runSearch]);
+
+  const centerOptions = useMemo(() => {
+    const map = new Map();
+    results.forEach((p) => {
+      if (!p.clinic) return;
+      if (!map.has(String(p.clinic))) {
+        const label = p.clinic_city ? `${p.clinic_city} — ${p.clinic_name || ''}` : (p.clinic_name || `Center #${p.clinic}`);
+        map.set(String(p.clinic), label);
+      }
+    });
+    return Array.from(map.entries());
+  }, [results]);
+
+  const filteredResults = useMemo(() => {
+    if (centerFilter === 'all') return results;
+    return results.filter((p) => String(p.clinic) === String(centerFilter));
+  }, [results, centerFilter]);
+
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(15, 23, 42, 0.6)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 'max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)) 12px',
+        boxSizing: 'border-box',
+        zIndex: 85,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '940px',
+          maxHeight: '90vh',
+          background: '#ffffff',
+          borderRadius: '14px',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          boxShadow: '0 24px 60px rgba(15, 23, 42, 0.34)',
+        }}
+      >
+        {/* Header */}
+        <div
+          style={{
+            padding: '13px 16px',
+            background: 'linear-gradient(90deg, #1f2d52, #0369a1)',
+            color: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            flexShrink: 0,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+            <Globe size={18} color="#7dd3fc" />
+            <div>
+              <div style={{ fontSize: '15.5px', fontWeight: 800 }}>Search Patients — All Centers</div>
+              <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.8)' }}>
+                Lookup patient records, bills &amp; prescriptions across all KindleCare centers
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              border: 'none',
+              background: 'rgba(255,255,255,0.16)',
+              color: '#ffffff',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Search Toolbar */}
+        <div
+          style={{
+            padding: '12px 16px',
+            background: '#f8fafc',
+            borderBottom: '1px solid #e2e8f0',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            flexWrap: 'wrap',
+            flexShrink: 0,
+          }}
+        >
+          <div style={{ position: 'relative', flex: '1 1 280px', minWidth: 0 }}>
+            <Search
+              size={15}
+              color="#64748b"
+              style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+            />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search name, UHID, HealthPlix ID, phone, or guardian..."
+              autoFocus
+              style={{
+                width: '100%',
+                height: '38px',
+                borderRadius: '9px',
+                border: '1px solid #cbd5e1',
+                padding: '0 32px 0 34px',
+                fontSize: '13px',
+                color: '#0f172a',
+                background: '#ffffff',
+                boxSizing: 'border-box',
+              }}
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                title="Clear search"
+                style={{
+                  position: 'absolute',
+                  right: '8px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  border: 'none',
+                  background: 'transparent',
+                  color: '#64748b',
+                  cursor: 'pointer',
+                  padding: '2px',
+                  display: 'grid',
+                  placeItems: 'center',
+                }}
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <select
+            value={centerFilter}
+            onChange={(e) => setCenterFilter(e.target.value)}
+            aria-label="Filter by center"
+            style={{
+              height: '38px',
+              minWidth: '190px',
+              maxWidth: '280px',
+              borderRadius: '9px',
+              border: '1px solid #cbd5e1',
+              padding: '0 10px',
+              fontSize: '12.5px',
+              color: '#0f172a',
+              background: '#ffffff',
+            }}
+          >
+            <option value="all">All Centers ({results.length})</option>
+            {centerOptions.map(([cid, label]) => (
+              <option key={cid} value={cid}>
+                {label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => runSearch(query)}
+            disabled={loading}
+            style={{
+              height: '38px',
+              padding: '0 14px',
+              borderRadius: '9px',
+              border: 'none',
+              background: '#0369a1',
+              color: '#ffffff',
+              fontSize: '12.5px',
+              fontWeight: 700,
+              cursor: loading ? 'wait' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+            }}
+          >
+            <RefreshCw size={14} />
+            Refresh
+          </button>
+        </div>
+
+        {/* Results */}
+        <div style={{ padding: '14px 16px', overflowY: 'auto', display: 'grid', gap: '8px', flex: 1 }}>
+          {error && (
+            <div style={{ padding: '10px 12px', borderRadius: '9px', background: '#fef2f2', color: '#b91c1c', fontSize: '12.5px', fontWeight: 600 }}>
+              {error}
+            </div>
+          )}
+
+          {loading ? (
+            <div style={{ padding: '28px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+              Searching patients across all centers...
+            </div>
+          ) : filteredResults.length === 0 ? (
+            <div style={{ padding: '28px', textAlign: 'center', color: '#64748b', fontSize: '13px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+              {query.trim()
+                ? `No matching patients found across centers for "${query.trim()}".`
+                : 'No patients found across centers.'}
+            </div>
+          ) : (
+            filteredResults.map((p) => {
+              const isOwnCenter = String(p.clinic) === String(currentClinicId);
+              const hpId = getHealthPlixIdFromTags(p.tags);
+              const due = Number(p.total_due || 0);
+              const centerLabel = p.clinic_city
+                ? `${p.clinic_city}${p.clinic_name ? ` — ${p.clinic_name}` : ''}`
+                : (p.clinic_name || `Center #${p.clinic}`);
+              const appt = p.latest_appointment;
+              return (
+                <div
+                  key={p.id}
+                  onClick={() => onSelectPatient && onSelectPatient(p)}
+                  title="Click to load patient into New Patient Entry"
+                  style={{
+                    border: `1px solid ${isOwnCenter ? '#bae6fd' : '#e2e8f0'}`,
+                    background: isOwnCenter ? '#f0f9ff' : '#ffffff',
+                    borderRadius: '11px',
+                    padding: '11px 13px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    flexWrap: 'wrap',
+                    cursor: onSelectPatient ? 'pointer' : 'default',
+                  }}
+                >
+                  <div style={{ minWidth: 0, flex: '1 1 320px', display: 'grid', gap: '3px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f172a' }}>
+                        {p.salutation ? `${p.salutation} ` : ''}{p.full_name}
+                      </span>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#0369a1', background: '#e0f2fe', padding: '1px 7px', borderRadius: '999px' }}>
+                        {p.patient_code}
+                      </span>
+                      {hpId && (
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: '#1d4ed8', background: '#dbeafe', padding: '1px 7px', borderRadius: '999px' }}>
+                          HP: {hpId}
+                        </span>
+                      )}
+                      <span
+                        style={{
+                          fontSize: '10.5px',
+                          fontWeight: 700,
+                          color: isOwnCenter ? '#047857' : '#4338ca',
+                          background: isOwnCenter ? '#d1fae5' : '#e0e7ff',
+                          padding: '1px 8px',
+                          borderRadius: '999px',
+                        }}
+                      >
+                        {centerLabel}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#475569' }}>
+                      {p.age} {p.age_unit || 'Years'} • {p.gender} • Phone: <strong>{p.phone || '-'}</strong>
+                      {p.guardian_name ? ` • Guardian: ${p.guardian_name}` : ''}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                      Billed: <strong style={{ color: '#0f172a' }}>{formatCurrency(p.total_billed || 0)}</strong>
+                      {' • '}Paid: <strong style={{ color: '#059669' }}>{formatCurrency(p.total_paid || 0)}</strong>
+                      {' • '}Due: <strong style={{ color: due > 0 ? '#b45309' : '#059669' }}>{formatCurrency(due)}</strong>
+                      {appt?.scheduled_date && (
+                        <>
+                          {' • '}Last: {appt.doctor_name ? `${appt.doctor_name} ` : ''}({appt.scheduled_date}
+                          {appt.scheduled_time ? ` • ${formatTime24To12(appt.scheduled_time)}` : ''})
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', flexShrink: 0 }}
+                  >
+                    {isOwnCenter && (
+                      <button
+                        type="button"
+                        onClick={() => onViewBills(p, 'add')}
+                        style={{
+                          height: '32px',
+                          padding: '0 11px',
+                          borderRadius: '8px',
+                          border: 'none',
+                          background: '#059669',
+                          color: '#ffffff',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Plus size={13} />
+                        Add Bill
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onViewBills(p, 'view')}
+                      style={{
+                        height: '32px',
+                        padding: '0 11px',
+                        borderRadius: '8px',
+                        border: '1px solid #cbd5e1',
+                        background: '#ffffff',
+                        color: '#1f2d52',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Receipt size={13} />
+                      View Bills
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onViewRx(p)}
+                      style={{
+                        height: '32px',
+                        padding: '0 11px',
+                        borderRadius: '8px',
+                        border: '1px solid #c4b5fd',
+                        background: '#f5f3ff',
+                        color: '#6d28d9',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Pill size={13} />
+                      View Rx
+                    </button>
+                  </div>
+                </div>
+              );
+            })
           )}
         </div>
       </div>

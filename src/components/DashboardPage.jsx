@@ -189,9 +189,9 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
 
   const dateInputRef = useRef(null);
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async (silent = false) => {
     if (!clinic?.id) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const data = await fetchDashboard({
         clinicId: clinic.id,
@@ -207,11 +207,29 @@ export default function DashboardPage({ user, clinic, onSwitchClinic, onLogout }
       });
       setDashboardData(data);
     } catch (err) {
-      console.error('Failed to fetch dashboard:', err);
+      if (!silent) console.error('Failed to fetch dashboard:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [clinic?.id, selectedDate, activeCategory, statusFilter, searchQuery]);
+
+  // Keep doctor dashboard live without manual refresh when new patients/appointments are added
+  useEffect(() => {
+    if (!clinic?.id) return undefined;
+    const refreshSilently = () => {
+      if (document.visibilityState === 'visible') {
+        loadDashboard(true);
+      }
+    };
+    const timer = setInterval(refreshSilently, 10000);
+    window.addEventListener('focus', refreshSilently);
+    document.addEventListener('visibilitychange', refreshSilently);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refreshSilently);
+      document.removeEventListener('visibilitychange', refreshSilently);
+    };
+  }, [clinic?.id, loadDashboard]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -2249,8 +2267,24 @@ const toolbarActionBtnStyle = {
 export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = null, refreshKey = 0 }) {
   const [items, setItems] = useState(() => getSavedPrescriptions());
   const [query, setQuery] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const [viewingRx, setViewingRx] = useState(null);
+
+  const getTodayIso = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  const getItemIsoDate = (item) => {
+    const rawIso = String(item?.saved_iso || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(rawIso)) return rawIso.slice(0, 10);
+    const rawAt = String(item?.saved_at || '').trim();
+    if (!rawAt) return '';
+    const parsed = new Date(rawAt);
+    if (Number.isNaN(parsed.getTime())) return '';
+    return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+  };
 
   useEffect(() => {
     setItems(getSavedPrescriptions());
@@ -2271,6 +2305,9 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
       if (filterClinicId && item.clinic_id && String(item.clinic_id) !== String(filterClinicId)) {
         return false;
       }
+      if (dateFilter && getItemIsoDate(item) !== dateFilter) {
+        return false;
+      }
       if (!q) return true;
       const meds = (item.prescriptions || []).map((m) => m.medicine).join(' ').toLowerCase();
       const diag = (item.diagnosis || []).join(' ').toLowerCase();
@@ -2283,7 +2320,7 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
         diag.includes(q)
       );
     });
-  }, [items, query, filterClinicId]);
+  }, [items, query, filterClinicId, dateFilter]);
 
   return (
     <div style={{ display: 'grid', gap: '14px' }}>
@@ -2308,27 +2345,83 @@ export function SavedPrescriptionsLibraryView({ clinic = null, filterClinicId = 
             All saved prescriptions across patients{clinic?.name ? ` • ${clinic.name}` : ''}.
           </div>
         </div>
-        <div style={{ position: 'relative', minWidth: '250px', flex: '0 1 320px' }}>
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search patient, UHID, phone, medicine, diagnosis..."
-            style={{
-              width: '100%',
-              height: '36px',
-              borderRadius: '8px',
-              border: '1px solid #cbd5e1',
-              padding: '0 32px 0 12px',
-              fontSize: '12.5px',
-              outline: 'none',
-            }}
-          />
-          <Search
-            size={14}
-            color="#64748b"
-            style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
-          />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: '1 1 360px', justifyContent: 'flex-end' }}>
+          <div style={{ position: 'relative', minWidth: '210px', flex: '1 1 240px', maxWidth: '300px' }}>
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search patient, UHID, phone, medicine..."
+              style={{
+                width: '100%',
+                height: '36px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                padding: '0 32px 0 12px',
+                fontSize: '12.5px',
+                outline: 'none',
+                boxSizing: 'border-box',
+              }}
+            />
+            <Search
+              size={14}
+              color="#64748b"
+              style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+            />
+          </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+            <input
+              type="date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              aria-label="Filter prescriptions by date"
+              style={{
+                height: '36px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                padding: '0 8px',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                color: '#0f172a',
+                background: '#ffffff',
+                boxSizing: 'border-box',
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setDateFilter(getTodayIso())}
+              style={{
+                height: '32px',
+                padding: '0 10px',
+                borderRadius: '8px',
+                border: `1px solid ${dateFilter === getTodayIso() ? '#0f4c5c' : '#cbd5e1'}`,
+                background: dateFilter === getTodayIso() ? '#0f4c5c' : '#ffffff',
+                color: dateFilter === getTodayIso() ? '#ffffff' : '#334155',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateFilter('')}
+              style={{
+                height: '32px',
+                padding: '0 10px',
+                borderRadius: '8px',
+                border: `1px solid ${!dateFilter ? '#1f2d52' : '#cbd5e1'}`,
+                background: !dateFilter ? '#1f2d52' : '#ffffff',
+                color: !dateFilter ? '#ffffff' : '#334155',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              All
+            </button>
+          </div>
         </div>
       </div>
 

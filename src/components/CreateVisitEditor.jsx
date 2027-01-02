@@ -119,6 +119,9 @@ export default function CreateVisitEditor({
   const [diagnosisChips, setDiagnosisChips] = useState([]);
   const [diagnosisInput, setDiagnosisInput] = useState('');
 
+  const [weightKg, setWeightKg] = useState('');
+  const [headCircumferenceCm, setHeadCircumferenceCm] = useState('');
+
   const [rxRows, setRxRows] = useState([{ ...EMPTY_ROW }]);
   const [newMedicineText, setNewMedicineText] = useState('');
 
@@ -431,6 +434,9 @@ export default function CreateVisitEditor({
         .filter(Boolean)
     );
     setNextVisitDate(editingVisit.next_visit_date || '');
+    const fr = editingVisit.form_responses && typeof editingVisit.form_responses === 'object' ? editingVisit.form_responses : {};
+    setWeightKg(fr.weight || '');
+    setHeadCircumferenceCm(fr.head_circumference || '');
     if (editingVisit.referred_to) {
       setRefDoctorName(String(editingVisit.referred_to).replace(/^Dr\.\s*/i, '').split(',')[0].trim());
     }
@@ -761,6 +767,10 @@ export default function CreateVisitEditor({
         referred_to: referredParts.join(', ') || 'PRASHANT UTAGE',
         tests_requested: allTests.join(', '),
         next_visit_date: nextVisitDate || null,
+        form_responses: {
+          weight: weightKg.trim(),
+          head_circumference: headCircumferenceCm.trim(),
+        },
         mark_reviewed: endConsultation,
       },
       endConsultation
@@ -966,6 +976,45 @@ export default function CreateVisitEditor({
                   ))}
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Weight & Head Circumference (printed before Diagnosis) */}
+        <div style={fieldRowGrid}>
+          <div style={fieldLabelCol}>
+            <span>Weight / HC</span>
+          </div>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              value={weightKg}
+              onChange={(e) => setWeightKg(e.target.value)}
+              placeholder="Weight (kg)"
+              style={{
+                height: '36px',
+                width: '150px',
+                borderRadius: '6px',
+                border: '1px solid #d5dde7',
+                background: '#ffffff',
+                padding: '0 10px',
+                fontSize: '13px',
+                color: '#0f172a',
+              }}
+            />
+            <input
+              value={headCircumferenceCm}
+              onChange={(e) => setHeadCircumferenceCm(e.target.value)}
+              placeholder="Head Circumference (cm)"
+              style={{
+                height: '36px',
+                width: '210px',
+                borderRadius: '6px',
+                border: '1px solid #d5dde7',
+                background: '#ffffff',
+                padding: '0 10px',
+                fontSize: '13px',
+                color: '#0f172a',
+              }}
+            />
           </div>
         </div>
 
