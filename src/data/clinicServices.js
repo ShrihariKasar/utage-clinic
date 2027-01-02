@@ -10,10 +10,10 @@ export const OFFICIAL_CLINIC_SERVICES = [
   { name: 'ONLINE CONSULTATION [DR. PRASHANT R UTAGE]', price: 1500, owner: 'Dr. Prashant R Utage' },
   { name: 'MEDICAL LETTER', price: 1000, owner: 'Dr. Prashant R Utage' },
 
-  { name: 'SPEECH THERAPY', price: 1100, owner: 'Miss Ramya' },
-  { name: 'SPEECH ASSESSMENT', price: 700, owner: 'Miss Ramya' },
-  { name: 'SPEECH THERAPY MONTHLY', price: 17000, owner: 'Miss Ramya' },
-  { name: 'BERA', price: 3000, owner: 'Miss Ramya' },
+  { name: 'SPEECH THERAPY', price: 1100, owner: 'Miss Rammya M. Shri' },
+  { name: 'SPEECH ASSESSMENT', price: 700, owner: 'Miss Rammya M. Shri' },
+  { name: 'SPEECH THERAPY MONTHLY', price: 17000, owner: 'Miss Rammya M. Shri' },
+  { name: 'BERA', price: 3000, owner: 'Miss Rammya M. Shri' },
 
   { name: 'PHYSIOTHERAPY', price: 1100, owner: 'Dr. Aparna P Utage / Dr. Srilatha Reddy' },
   { name: 'PHYSIOTHERAPY ASSESSMENT', price: 700, owner: 'Dr. Aparna P Utage / Dr. Srilatha Reddy' },

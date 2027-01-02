@@ -8,6 +8,7 @@ import SuperAdminDashboard from './components/SuperAdminDashboard';
 import ReceptionistDashboard from './components/ReceptionistDashboard';
 import EegTechnicianDashboard from './components/EegTechnicianDashboard';
 import HelpAssistantWidget from './components/HelpAssistantWidget';
+import SearchableSelectEnhancer from './components/SearchableSelectEnhancer';
 
 function safeParseStorage(key) {
   try {
@@ -250,6 +251,7 @@ export default function App() {
         portalKey={assistantPortalKey}
         role={user?.role || 'guest'}
       />
+      <SearchableSelectEnhancer />
     </>
   );
 }

@@ -2852,7 +2852,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   const [error, setError] = useState('');
   const [rxSuggestions] = useState(() => getClinicalSuggestions());
 
-  const quickServicesKey = `uh_clinic_services_v2_${clinic?.id || 'default'}`;
+  const quickServicesKey = `uh_clinic_services_v3_${clinic?.id || 'default'}`;
   const loadQuickServices = () => {
     try {
       const raw = localStorage.getItem(quickServicesKey);
@@ -2909,7 +2909,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
   const [paymentMode, setPaymentMode] = useState(() => readRecPrefs().paymentMode || 'Cash');
   const [notes, setNotes] = useState('');
 
-  const hiddenServicesKey = `uh_hidden_services_v2_${clinic?.id || 'default'}`;
+  const hiddenServicesKey = `uh_hidden_services_v3_${clinic?.id || 'default'}`;
   const loadHiddenServices = () => {
     try {
       const raw = localStorage.getItem(hiddenServicesKey);
