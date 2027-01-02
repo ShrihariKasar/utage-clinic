@@ -141,6 +141,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
   const [apptTypeFilter, setApptTypeFilter] = useState('all'); // 'all' | 'appointment' | 'consult' | 'tele_consult'
   const [queueDate, setQueueDate] = useState(() => getTodayLocalIso());
   const [patientDateFilter, setPatientDateFilter] = useState(() => getTodayLocalIso());
+  const [serviceFilter, setServiceFilter] = useState('all');
   const [queueDoctor, setQueueDoctor] = useState('all');
   const [queueStatusFilter, setQueueStatusFilter] = useState('all');
   const [busyApptId, setBusyApptId] = useState(null);
@@ -205,10 +206,33 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
     loadPatients();
   }, [loadPatients]);
 
+  const allServiceFilterOptions = useMemo(() => {
+    const names = new Set(OFFICIAL_CLINIC_SERVICES.map((s) => s.name));
+    try {
+      const saved = JSON.parse(localStorage.getItem(`uh_clinic_services_v3_${clinic?.id || 'default'}`) || '[]');
+      if (Array.isArray(saved)) {
+        saved.forEach((s) => {
+          const nm = String(s?.name || '').trim();
+          if (nm) names.add(nm);
+        });
+      }
+    } catch {
+      // ignore
+    }
+    patients.forEach((p) => {
+      (p.service_names || []).forEach((nm) => {
+        const clean = String(nm || '').trim();
+        if (clean) names.add(clean);
+      });
+    });
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [clinic?.id, patients]);
+
   const filteredPatients = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
+    const sFilter = serviceFilter !== 'all' ? serviceFilter.trim().toLowerCase() : '';
     return patients.filter((p) => {
-      if (!q && patientDateFilter) {
+      if (!q && !sFilter && patientDateFilter) {
         const createdIso = p.created_at ? (() => {
           const d = new Date(p.created_at);
           if (Number.isNaN(d.getTime())) return String(p.created_at).slice(0, 10);
@@ -216,6 +240,13 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         })() : '';
         const apptIso = String(p.latest_appointment?.scheduled_date || '');
         if (createdIso !== patientDateFilter && apptIso !== patientDateFilter) return false;
+      }
+      if (sFilter) {
+        const svcList = Array.isArray(p.service_names) ? p.service_names.map((x) => String(x || '').toLowerCase()) : [];
+        const complaintStr = String(p.latest_appointment?.chief_complaint || '').toLowerCase();
+        if (!svcList.some((x) => x === sFilter || x.includes(sFilter)) && !complaintStr.includes(sFilter)) {
+          return false;
+        }
       }
       if (effectiveFilterMode === 'due' && Number(p.total_due || 0) <= 0) return false;
       if (effectiveFilterMode === 'settled' && Number(p.total_due || 0) > 0) return false;
@@ -229,7 +260,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
         String(p.guardian_name || '').toLowerCase().includes(q)
       );
     });
-  }, [patients, debouncedSearch, effectiveFilterMode, patientDateFilter]);
+  }, [patients, debouncedSearch, effectiveFilterMode, patientDateFilter, serviceFilter]);
 
   const matchesQueueStatus = (statusVal, filterKey) => {
     if (filterKey === 'all') return true;
@@ -410,6 +441,9 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                 total_paid: totalPaid,
                 total_due: totalDue,
                 bill_count: billsList.length,
+                service_names: Array.from(
+                  new Set(billsList.map((b) => String(b?.service_name || '').trim()).filter(Boolean))
+                ),
               }
             : p
         )
@@ -423,6 +457,9 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                 total_paid: totalPaid,
                 total_due: totalDue,
                 bill_count: billsList.length,
+                service_names: Array.from(
+                  new Set(billsList.map((b) => String(b?.service_name || '').trim()).filter(Boolean))
+                ),
               }
             : a
         )
@@ -565,49 +602,7 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
           alignContent: 'start',
         }}
       >
-        {/* Summary KPI Strip (hidden by default; controlled by Admin/Super Admin permission) */}
-        {canSeeKpi && (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
-            gap: '10px',
-          }}
-        >
-          <KpiCard
-            label="Center Patients"
-            value={String(totals.count)}
-            sub={clinic?.city || 'Assigned Center'}
-            icon={<Users size={18} color="#2563eb" />}
-            iconBg="#eff6ff"
-            accent="#1d4ed8"
-          />
-          <KpiCard
-            label="Total Billed"
-            value={formatCurrency(totals.billed)}
-            sub="All invoices"
-            icon={<Receipt size={18} color="#0f4c5c" />}
-            iconBg="#ecfeff"
-            accent="#0f4c5c"
-          />
-          <KpiCard
-            label="Collected"
-            value={formatCurrency(totals.paid)}
-            sub="Payments received"
-            icon={<CheckCircle2 size={18} color="#059669" />}
-            iconBg="#ecfdf5"
-            accent="#059669"
-          />
-          <KpiCard
-            label="Pending Due"
-            value={formatCurrency(totals.due)}
-            sub="Outstanding balance"
-            icon={<IndianRupee size={18} color="#d97706" />}
-            iconBg="#fffbeb"
-            accent="#b45309"
-          />
-        </div>
-        )}
+        {/* Summary KPI Strip removed from Receptionist Portal */}
 
         {/* Patients List Card */}
         <section
@@ -866,6 +861,30 @@ export default function ReceptionistDashboard({ user, clinic, onLogout }) {
                   >
                     All
                   </button>
+                  <select
+                    value={serviceFilter}
+                    onChange={(e) => setServiceFilter(e.target.value)}
+                    title="Filter by Service"
+                    style={{
+                      height: '36px',
+                      maxWidth: '210px',
+                      padding: '0 8px',
+                      borderRadius: '9px',
+                      border: `1px solid ${serviceFilter !== 'all' ? '#059669' : '#cbd5e1'}`,
+                      background: serviceFilter !== 'all' ? '#ecfdf5' : '#ffffff',
+                      color: serviceFilter !== 'all' ? '#047857' : '#0f172a',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <option value="all">All Services</option>
+                    {allServiceFilterOptions.map((nm) => (
+                      <option key={nm} value={nm}>
+                        {nm}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )}
 
@@ -3799,7 +3818,7 @@ function PatientBillsModal({ patient, initialMode = 'add', clinic, showSummary =
                   >
                     {savedQuickServices.map((s) => (
                       <option key={s.name} value={s.name}>
-                        {s.name} (₹{s.price}){s.owner ? ` — ${s.owner}` : ''}
+                        {s.name} (₹{s.price})
                       </option>
                     ))}
                     <option value="__custom__">
